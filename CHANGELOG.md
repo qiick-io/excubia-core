@@ -31,6 +31,8 @@ First release candidate of 1.0. The feature freeze has held since 1.0.0-beta.4 (
 
 ### Changed
 
+- Require PHP 8.4 or later.
+
 - The Composer dist archive ships only what an install uses (#235): a `.gitattributes` with `export-ignore` leaves out the tests, CI and agent files, the Markdown docs and guides, the GitHub Action files and the dev tool configs. `src/`, `bin/excubia`, the CLI banner, `excubia.schema.json`, the `docs/*.json` schemas, `README.md`, `CHANGELOG.md` and `LICENSE` stay. The GitHub Action runs from a checkout of the tag, so it is unaffected.
 
 ### Documentation

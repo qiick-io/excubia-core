@@ -55,15 +55,15 @@ it('keeps the action lock in sync with composer.json', function () {
     }
 });
 
-it('locks only runtime dependencies that install on the PHP 8.2 floor', function () {
+it('locks only runtime dependencies that install on the PHP 8.4 floor', function () {
     $lock = decodedJsonFile('.github/action-install/composer.lock');
 
     expect($lock['packages-dev'])->toBe([])
-        ->and($lock['platform-overrides'] ?? null)->toBe(['php' => '8.2.0']);
+        ->and($lock['platform-overrides'] ?? null)->toBe(['php' => '8.4.0']);
 
     foreach (actionLockedPackages() as $name => $package) {
         $constraint = $package['require']['php'] ?? '*';
 
-        expect(Semver::satisfies('8.2.0', $constraint))->toBeTrue("{$name} requires PHP {$constraint}");
+        expect(Semver::satisfies('8.4.0', $constraint))->toBeTrue("{$name} requires PHP {$constraint}");
     }
 });

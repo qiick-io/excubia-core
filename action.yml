@@ -58,7 +58,7 @@ runs:
     # installed version always matches the ref the action is used at and the
     # project's own code and dependencies are never installed or executed.
     # The dependencies come from the committed lock in .github/action-install
-    # (resolved for PHP 8.2), so a SHA-pinned action runs exactly the reviewed
+    # (resolved for PHP 8.4), so a SHA-pinned action runs exactly the reviewed
     # versions; plugins and scripts are off because nothing needs them.
     - name: Install Excubia
       shell: bash

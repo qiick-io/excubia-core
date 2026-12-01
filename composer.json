@@ -27,7 +27,7 @@
         "docs": "https://docs.qiick.io/excubia"
     },
     "require": {
-        "php": "^8.2",
+        "php": "^8.4",
         "composer/semver": "^3.4",
         "symfony/console": "^7.2 || ^8.0",
         "symfony/http-client": "^7.2 || ^8.0"
