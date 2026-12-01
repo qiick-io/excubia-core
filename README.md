@@ -31,7 +31,7 @@ Optional, and off by default: push the report to your own self-hosted [`excubia-
 
 | Requirement | Notes |
 | --- | --- |
-| PHP `^8.2` | To run Excubia. The scanned project may use any PHP version. |
+| PHP `^8.4` | To run Excubia. The scanned project may use any PHP version. |
 | Composer 2 | `composer.lock` is required in the scanned project. |
 | Laravel 12 or 13 (optional) | Only for the Artisan commands and the opt-in features. Laravel 11 is not supported for the Artisan integration (D19); the standalone CLI still scans Laravel 11 projects and reports them as end of life. |
 

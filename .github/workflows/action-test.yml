@@ -42,11 +42,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 8.4 is the default php-version input; 8.2 is the package floor and
-        # proves the locked action dependencies install there.
+        # 8.4 is the default php-version input and the package floor; 8.5 proves
+        # the upper bound of the supported range.
         php:
-          - '8.2'
           - '8.4'
+          - '8.5'
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

@@ -28,7 +28,7 @@ concurrency:
 # - pull_request → develop with code: the three `stable` legs run; the three `lowest` legs
 #   stub, because the lowest resolution only moves when the constraints move - and a change
 #   to composer.json / composer.lock puts the pull request into full mode. The Laravel
-#   integration matrix runs its two corners (Laravel 12 / PHP 8.3 and Laravel 13 / PHP 8.5).
+#   integration matrix runs its two corners (Laravel 12 / PHP 8.4 and Laravel 13 / PHP 8.5).
 # - pull_request → develop with docs only: every heavy job stubs and the Laravel matrix is
 #   skipped entirely (it is not a required check).
 jobs:
@@ -99,7 +99,6 @@ jobs:
       fail-fast: false
       matrix:
         php:
-          - '8.3'
           - '8.4'
           - '8.5'
         dependency-version:
@@ -191,7 +190,6 @@ jobs:
           - '12'
           - '13'
         php:
-          - '8.3'
           - '8.4'
           - '8.5'
         include:
@@ -204,7 +202,7 @@ jobs:
         # only attach `testbench` to the combinations that survive.
         exclude: >-
           ${{ needs.changes.outputs.mode == 'lite'
-          && fromJSON('[{"laravel":"12","php":"8.4"},{"laravel":"12","php":"8.5"},{"laravel":"13","php":"8.3"},{"laravel":"13","php":"8.4"}]')
+          && fromJSON('[{"laravel":"12","php":"8.5"},{"laravel":"13","php":"8.4"}]')
           || fromJSON('[]') }}
     steps:
       - name: Checkout
