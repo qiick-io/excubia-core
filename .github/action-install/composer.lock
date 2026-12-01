@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "cf3b7d0bddef2c70e0ce2082d1dc3e8b",
+    "content-hash": "b8e5286d5ce03697e31dfea297acfc55",
     "packages": [
         {
             "name": "composer/semver",
@@ -195,13 +195,14 @@
             },
             "require": {
                 "composer/semver": "^3.4",
-                "php": "^8.2",
+                "php": "^8.4",
                 "symfony/console": "^7.2 || ^8.0",
                 "symfony/http-client": "^7.2 || ^8.0"
             },
             "require-dev": {
                 "justinrainbow/json-schema": "^6.14",
                 "larastan/larastan": "^3.3.1",
+                "laravel/ai": "^1.3",
                 "laravel/pint": "^1.30.4 <1.31.0",
                 "nunomaduro/collision": "^8.5",
                 "orchestra/testbench": "^10.0|^11.0",
@@ -254,7 +255,7 @@
                 }
             ],
             "description": "Health checks for Laravel apps.",
-            "homepage": "https://github.com/qiick-io/excubia-core",
+            "homepage": "https://qiick.io/en/excubia",
             "keywords": [
                 "cli",
                 "composer",
@@ -267,7 +268,8 @@
             ],
             "support": {
                 "issues": "https://github.com/qiick-io/excubia-core/issues",
-                "source": "https://github.com/qiick-io/excubia-core"
+                "source": "https://github.com/qiick-io/excubia-core",
+                "docs": "https://docs.qiick.io/excubia"
             },
             "transport-options": {
                 "symlink": false,
@@ -1231,7 +1233,7 @@
     "platform": {},
     "platform-dev": {},
     "platform-overrides": {
-        "php": "8.2.0"
+        "php": "8.4.0"
     },
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }
