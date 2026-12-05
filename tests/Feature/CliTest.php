@@ -7,6 +7,7 @@ use Qiick\Excubia\Console\CheckCommand;
 use Qiick\Excubia\Console\ClearCacheCommand;
 use Qiick\Excubia\Enums\ReportFormatEnum;
 use Qiick\Excubia\Laravel\ExcubiaCheckCommand;
+use Qiick\Excubia\Services\ReleaseService;
 use Qiick\Excubia\Tests\Support\FakeHttpClient;
 use Symfony\Component\Console\Tester\CommandTester;
 
@@ -79,6 +80,7 @@ it('shows the effective scan scope and oldest cached Packagist fetch in human re
     }
 
     $project = temporaryProject([
+        '.git/HEAD' => str_repeat('a', 40),
         'composer.json' => '{"require": {"laravel/framework": "^13.0", "acme/widget": "^1.0"}, "require-dev": {"acme/test-helper": "^1.0"}}',
         'composer.lock' => json_encode([
             'packages' => [['name' => 'laravel/framework', 'version' => 'v13.44.1'], $lockedPackages['acme/widget']],
@@ -89,7 +91,9 @@ it('shows the effective scan scope and oldest cached Packagist fetch in human re
     $client = new FakeHttpClient([]);
     $tester = cliCheck($client);
     $options = ['path' => $project, '--only' => 'laravel-next-blocker', '--offline' => true, '--no-banner' => true];
-    $revision = InstalledVersions::getReference('qiick/excubia-core') ?? 'unknown';
+    $revision = (new ReleaseService)->gitCommit(dirname(__DIR__, 2))
+        ?? InstalledVersions::getReference('qiick/excubia-core')
+        ?? 'unknown';
 
     expect($tester->execute($options))->toBe(0)
         ->and($tester->getDisplay())->toContain('includeDev=true', 'Collector revision '.$revision, 'Next Laravel major 14', 'Oldest Packagist fetch '.$developmentFetch->format('Y-m-d\TH:i:s\Z'));

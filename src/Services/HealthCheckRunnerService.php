@@ -175,7 +175,7 @@ final class HealthCheckRunnerService
                 environment: $report->environment,
                 comparison: new ReportComparisonData(
                     shouldIncludeDevelopmentDependencies: $configuration->isDevelopmentDependencyIncluded,
-                    collectorRevision: self::hasInstalledPackage() ? InstalledVersions::getReference(self::PACKAGE_NAME) : null,
+                    collectorRevision: self::collectorRevision(),
                     targetLaravelMajor: $snapshot->nextLaravelMajor(),
                     oldestPackagistFetch: $packagist->oldestMetadataFetchedAt(),
                 ),
@@ -209,6 +209,16 @@ final class HealthCheckRunnerService
     public static function excubiaVersion(): string
     {
         return self::hasInstalledPackage() ? (InstalledVersions::getPrettyVersion(self::PACKAGE_NAME) ?? 'dev') : 'dev';
+    }
+
+    /**
+     * A source checkout can move ahead of Composer's installed reference.
+     * Read the collector's own checkout, regardless of the project being scanned.
+     */
+    private static function collectorRevision(): ?string
+    {
+        return (new ReleaseService)->gitCommit(dirname(__DIR__, 2))
+            ?? (self::hasInstalledPackage() ? InstalledVersions::getReference(self::PACKAGE_NAME) : null);
     }
 
     private static function hasInstalledPackage(): bool
