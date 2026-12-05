@@ -56,6 +56,7 @@ use Qiick\Excubia\Data\HealthReportData;
 use Qiick\Excubia\Data\LaravelPostureData;
 use Qiick\Excubia\Data\ProjectSnapshotData;
 use Qiick\Excubia\Data\ProjectVersionsData;
+use Qiick\Excubia\Data\ReportComparisonData;
 use Qiick\Excubia\Enums\SkipReasonEnum;
 use Qiick\Excubia\Exceptions\DataSourceUnavailableException;
 use Qiick\Excubia\Exceptions\InvalidConfigurationException;
@@ -72,6 +73,8 @@ use Qiick\Excubia\Registries\HealthCheckRegistry;
  */
 final class HealthCheckRunnerService
 {
+    private const PACKAGE_NAME = 'qiick/excubia-core';
+
     public function __construct(
         private readonly HttpClientContract $httpClient,
         private readonly DateTimeImmutable $today,
@@ -137,7 +140,8 @@ final class HealthCheckRunnerService
             $isOffline,
             $isCacheBypassed,
         );
-        $registry = new HealthCheckRegistry($this->healthChecks($cache));
+        $packagist = new PackagistApiService($this->httpClient, $cache);
+        $registry = new HealthCheckRegistry($this->healthChecks($cache, $packagist));
         $checkResults = [];
 
         foreach ($registry->healthChecksFor($onlyCheckIds, $skippedCheckIds) as $healthCheck) {
@@ -169,6 +173,12 @@ final class HealthCheckRunnerService
                 javascriptLockfile: $report->javascriptLockfile,
                 schedule: $report->schedule,
                 environment: $report->environment,
+                comparison: new ReportComparisonData(
+                    shouldIncludeDevelopmentDependencies: $configuration->isDevelopmentDependencyIncluded,
+                    collectorRevision: self::hasInstalledPackage() ? InstalledVersions::getReference(self::PACKAGE_NAME) : null,
+                    targetLaravelMajor: $snapshot->nextLaravelMajor(),
+                    oldestPackagistFetch: $packagist->oldestMetadataFetchedAt(),
+                ),
             ),
             'expiredIgnoreWarnings' => $configuration->expiredIgnoreWarnings($raw->findings(), $this->today),
         ];
@@ -185,7 +195,8 @@ final class HealthCheckRunnerService
     public function runCheck(ProjectSnapshotData $snapshot, ExcubiaConfigurationData $configuration, string $checkId): CheckResultData
     {
         $cache = new ResponseCacheService(null, $configuration->cacheTtlHours, true, false);
-        $healthCheck = (new HealthCheckRegistry($this->healthChecks($cache)))->healthChecksFor([$checkId], null)[0];
+        $packagist = new PackagistApiService($this->httpClient, $cache);
+        $healthCheck = (new HealthCheckRegistry($this->healthChecks($cache, $packagist)))->healthChecksFor([$checkId], null)[0];
         $report = (new HealthReportData([$healthCheck->run($snapshot, $configuration)], []))->withoutIgnoredFindings($configuration, $this->today);
 
         return $report->checkResults[0];
@@ -197,11 +208,12 @@ final class HealthCheckRunnerService
      */
     public static function excubiaVersion(): string
     {
-        if (! class_exists(InstalledVersions::class) || ! InstalledVersions::isInstalled('qiick/excubia-core')) {
-            return 'dev';
-        }
+        return self::hasInstalledPackage() ? (InstalledVersions::getPrettyVersion(self::PACKAGE_NAME) ?? 'dev') : 'dev';
+    }
 
-        return InstalledVersions::getPrettyVersion('qiick/excubia-core') ?? 'dev';
+    private static function hasInstalledPackage(): bool
+    {
+        return class_exists(InstalledVersions::class) && InstalledVersions::isInstalled(self::PACKAGE_NAME);
     }
 
     /**
@@ -240,10 +252,9 @@ final class HealthCheckRunnerService
     /**
      * @return list<HealthCheckContract>
      */
-    private function healthChecks(ResponseCacheService $cache): array
+    private function healthChecks(ResponseCacheService $cache, PackagistApiService $packagist): array
     {
         $endOfLife = new EndOfLifeApiService($this->httpClient, $cache);
-        $packagist = new PackagistApiService($this->httpClient, $cache);
         $constraints = new ComposerConstraintService;
 
         return [

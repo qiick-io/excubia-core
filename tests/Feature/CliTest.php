@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Composer\InstalledVersions;
 use Qiick\Excubia\Console\CheckCommand;
 use Qiick\Excubia\Console\ClearCacheCommand;
 use Qiick\Excubia\Enums\ReportFormatEnum;
@@ -59,6 +60,46 @@ it('returns zero when fail-on is none and writes json to a file', function () {
     expect($exitCode)->toBe(0)
         ->and($tester->getDisplay())->toBe('')
         ->and(file_get_contents($output))->toContain('"schemaVersion": 1');
+});
+
+it('shows the effective scan scope and oldest cached Packagist fetch in human reports', function () {
+    $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+    $productionFetch = $now->modify('-1 hour');
+    $developmentFetch = $now->modify('-2 hours');
+    $cacheFiles = [];
+    $lockedPackages = [];
+
+    foreach (['acme/widget' => $productionFetch, 'acme/test-helper' => $developmentFetch] as $packageName => $fetchedAt) {
+        $url = 'https://repo.packagist.org/p2/'.$packageName.'.json';
+        $cacheFiles[hash('sha256', $url).'.json'] = json_encode([
+            'storedAt' => $fetchedAt->format(DateTimeImmutable::ATOM),
+            'body' => ['packages' => [$packageName => [['version' => '1.0.0', 'require' => ['illuminate/support' => '^14.0']]]]],
+        ], JSON_THROW_ON_ERROR);
+        $lockedPackages[$packageName] = ['name' => $packageName, 'version' => '1.0.0', 'notification-url' => 'https://packagist.org/downloads/'];
+    }
+
+    $project = temporaryProject([
+        'composer.json' => '{"require": {"laravel/framework": "^13.0", "acme/widget": "^1.0"}, "require-dev": {"acme/test-helper": "^1.0"}}',
+        'composer.lock' => json_encode([
+            'packages' => [['name' => 'laravel/framework', 'version' => 'v13.44.1'], $lockedPackages['acme/widget']],
+            'packages-dev' => [$lockedPackages['acme/test-helper']],
+        ], JSON_THROW_ON_ERROR),
+        'excubia.json' => json_encode(['cache' => ['directory' => temporaryProject($cacheFiles)]], JSON_THROW_ON_ERROR),
+    ]);
+    $client = new FakeHttpClient([]);
+    $tester = cliCheck($client);
+    $options = ['path' => $project, '--only' => 'laravel-next-blocker', '--offline' => true, '--no-banner' => true];
+    $revision = InstalledVersions::getReference('qiick/excubia-core') ?? 'unknown';
+
+    expect($tester->execute($options))->toBe(0)
+        ->and($tester->getDisplay())->toContain('includeDev=true', 'Collector revision '.$revision, 'Next Laravel major 14', 'Oldest Packagist fetch '.$developmentFetch->format('Y-m-d\TH:i:s\Z'));
+
+    expect($tester->execute($options + ['--no-dev' => true, '--format' => 'markdown']))->toBe(0)
+        ->and($tester->getDisplay())->toContain('includeDev=false', 'Collector revision '.$revision, 'Next Laravel major 14', 'Oldest Packagist fetch '.$productionFetch->format('Y-m-d\TH:i:s\Z'));
+
+    expect($tester->execute($options + ['--format' => 'json']))->toBe(0)
+        ->and($tester->getDisplay())->not->toContain('includeDev', 'collectorRevision', 'oldestPackagistFetch')
+        ->and($client->calls)->toBe(0);
 });
 
 it('exits 2 for a missing lock, an unknown check, and a bad format', function () {

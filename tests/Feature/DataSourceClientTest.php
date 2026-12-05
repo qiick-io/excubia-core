@@ -80,6 +80,23 @@ it('asks Packagist for every package in one request', function () {
         ->and($versions[0]->sourceUrl)->toBe('https://github.com/swiftmailer/swiftmailer.git');
 });
 
+it('reconstructs Packagist requirements in response order with replacement and deletion', function () {
+    $packageName = 'qiick/laravel-api-keys';
+    $document = recorded('packagist-p2-minified.json');
+    $document['packages'] = [$packageName => $document['packages'][$packageName]];
+    $client = new FakeHttpClient(['https://repo.packagist.org/p2/'.$packageName.'.json' => $document]);
+    $service = new PackagistApiService($client, cacheIn('', isBypassed: true));
+
+    expect(array_column($service->versions($packageName), 'requirements'))->toBe([
+        ['php' => '^8.4', 'illuminate/support' => '^13.0'],
+        ['php' => '^8.4', 'illuminate/support' => '^13.0'],
+        ['illuminate/support' => '^13.0'],
+        [],
+        [],
+        ['illuminate/support' => '^12.0'],
+    ]);
+});
+
 it('reads an OSV batch result', function () {
     $directory = sys_get_temp_dir().'/excubia-cache-'.bin2hex(random_bytes(4));
     $client = new FakeHttpClient([

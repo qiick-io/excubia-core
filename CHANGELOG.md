@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Expand minified Packagist release metadata before checking constraints (#310). This restores blockers hidden by inherited requirements and corrects false pre-release-only warnings. Table and Markdown reports show the dependency scope, collector revision, Laravel target major, and oldest Packagist metadata fetch time, including in offline replays.
+
 ## [1.0.0-rc.2] - 2026-11-19
 
 Second release candidate of 1.0. It carries one additive report change since rc.1 — structured upgrade plan steps (#276), optional schema fields with `schemaVersion` still 1 — which the 1.0.0 checklist requires a new pre-release for (#88), and one fix: in-app reports carry the running PHP version (#273).
