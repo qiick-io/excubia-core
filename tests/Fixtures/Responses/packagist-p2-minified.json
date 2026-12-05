@@ -1,0 +1,18 @@
+{
+    "minified": "composer/2.0",
+    "packages": {
+        "inertiajs/inertia-laravel": [
+            {"version": "v3.0.0-beta6", "require": {"laravel/framework": "^11.0 || ^12.0 || ^13.0"}},
+            {"version": "v3.0.0-beta5"},
+            {"version": "v2.0.0", "require": {"laravel/framework": "^10.0 || ^11.0 || ^12.0 || ^13.0"}}
+        ],
+        "qiick/laravel-api-keys": [
+            {"version": "v0.3.0-beta.1", "require": {"php": "^8.4", "illuminate/support": "^13.0"}},
+            {"version": "v0.2.0"},
+            {"version": "v0.1.0", "require": {"illuminate/support": "^13.0"}},
+            {"version": "v0.0.3", "require": "__unset"},
+            {"version": "v0.0.2"},
+            {"version": "v0.0.1", "require": {"illuminate/support": "^12.0"}}
+        ]
+    }
+}

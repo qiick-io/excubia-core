@@ -88,7 +88,7 @@ final class LaravelBackupsCheck implements HealthCheckContract
 
         $message = match (true) {
             ! $destination['isReachable'] => 'Backup destination '.$disk.' could not be reached.',
-            $ageSeconds === null || $ageHours === null => 'Backup destination '.$disk.' has no backup.',
+            $ageSeconds === null => 'Backup destination '.$disk.' has no backup.',
             $ageSeconds > $maxAgeHours * 3600 => 'The newest backup on '.$disk.' is '.$ageHours.' hours old; the limit is '.$maxAgeHours.' hours.',
             default => null,
         };

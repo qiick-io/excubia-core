@@ -141,6 +141,8 @@ vendor/bin/excubia --version
 | `markdown` | For pull requests, job summaries and AI agents |
 | `sarif` | SARIF 2.1.0 for GitHub code scanning, see [CI guide](./docs/guides/ci.md#sarif) |
 
+Table and Markdown reports show the effective `includeDev` setting, the collector revision, the next major after the locked Laravel version, and the oldest fetch time in UTC among the Packagist package metadata responses used in the run. The revision comes from the collector's own Git checkout or Composer's installed package reference. Cache hits, including offline replays, keep their original fetch times. To compare blocker findings, run `excubia check --only=laravel-next-blocker --offline` against the same populated cache and compare reports with the same scope, collector revision and target.
+
 In the JSON report every `skipped` finding has a `skipReason`: `data-source-failure`, `offline` (`--offline` found no cached response) or `not-applicable` (the check does not apply or is disabled).
 
 The JSON report also carries, as optional fields of schema version 1:

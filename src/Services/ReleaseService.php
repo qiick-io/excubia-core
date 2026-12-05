@@ -78,7 +78,7 @@ final class ReleaseService
      * project in a subdirectory of a monorepo gets no git fallback; walk up
      * to the filesystem root if that case shows up (set EXCUBIA_RELEASE meanwhile).
      */
-    private function gitCommit(string $projectRoot): ?string
+    public function gitCommit(string $projectRoot): ?string
     {
         $gitPath = rtrim($projectRoot, '/\\').DIRECTORY_SEPARATOR.'.git';
 

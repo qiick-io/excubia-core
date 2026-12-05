@@ -6,6 +6,7 @@ namespace Qiick\Excubia\Services;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use Qiick\Excubia\Data\CachedResponseData;
 use Qiick\Excubia\Exceptions\DataSourceUnavailableException;
 use Qiick\Excubia\Exceptions\InvalidConfigurationException;
 
@@ -43,6 +44,19 @@ final class ResponseCacheService
      */
     public function remember(string $cacheKey, callable $resolve): array
     {
+        return $this->rememberWithTimestamp($cacheKey, $resolve)->body;
+    }
+
+    /**
+     * Retain the fetch time when reading an existing cache entry.
+     *
+     * @param  callable(): array<int|string, mixed>  $resolve
+     *
+     * @throws DataSourceUnavailableException
+     * @throws InvalidConfigurationException
+     */
+    public function rememberWithTimestamp(string $cacheKey, callable $resolve): CachedResponseData
+    {
         $isUsable = ! $this->isBypassed && $this->isTrustedDirectory();
 
         if ($isUsable) {
@@ -57,13 +71,13 @@ final class ResponseCacheService
             throw new DataSourceUnavailableException($cacheKey, 'No cached response is available for offline mode.');
         }
 
-        $body = $resolve();
+        $response = new CachedResponseData($resolve(), new DateTimeImmutable('now', new DateTimeZone('UTC')));
 
         if ($isUsable) {
-            $this->write($cacheKey, $body);
+            $this->write($cacheKey, $response);
         }
 
-        return $body;
+        return $response;
     }
 
     /**
@@ -98,10 +112,7 @@ final class ResponseCacheService
         }
     }
 
-    /**
-     * @return array<int|string, mixed>|null
-     */
-    private function read(string $cacheKey): ?array
+    private function read(string $cacheKey): ?CachedResponseData
     {
         $path = $this->path($cacheKey);
 
@@ -137,13 +148,10 @@ final class ResponseCacheService
             return null;
         }
 
-        return $decoded['body'];
+        return new CachedResponseData($decoded['body'], $storedAt);
     }
 
-    /**
-     * @param  array<int|string, mixed>  $body
-     */
-    private function write(string $cacheKey, array $body): void
+    private function write(string $cacheKey, CachedResponseData $response): void
     {
         $directory = $this->directory();
 
@@ -157,8 +165,8 @@ final class ResponseCacheService
         }
 
         $payload = json_encode([
-            'storedAt' => (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format(DateTimeImmutable::ATOM),
-            'body' => $body,
+            'storedAt' => $response->fetchedAt->format(DateTimeImmutable::ATOM),
+            'body' => $response->body,
         ], JSON_THROW_ON_ERROR);
 
         if (file_put_contents($this->path($cacheKey), $payload) === false) {
