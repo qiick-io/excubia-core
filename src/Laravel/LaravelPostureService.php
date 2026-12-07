@@ -26,6 +26,7 @@ use Qiick\Excubia\Data\LaravelPostureData;
 use Qiick\Excubia\Exceptions\InvalidConfigurationException;
 use Qiick\Excubia\Services\DatabaseStatisticsService;
 use Qiick\Excubia\Services\DiskSpaceService;
+use SensitiveParameter;
 use Throwable;
 
 /**
@@ -76,9 +77,9 @@ use Throwable;
  * a route reaches Cashier's webhook controller: booleans only.
  *
  * For `laravel-api-tokens` (#219), when Laravel Sanctum or Passport is
- * installed, it reads their token settings and key files and counts
+ * installed, it reads their token settings and signing key sources and counts
  * tokens and personal access clients with read-only queries (3 s statement
- * timeout on MySQL and PostgreSQL): counts and booleans only.
+ * timeout on MySQL and PostgreSQL). No token or key material is returned.
  *
  * For `php-opcache` and `php-production-ini` (#172) it reads the web-SAPI
  * snapshot the health endpoint stores (`PhpWebRuntimeSnapshotService`).
@@ -174,6 +175,10 @@ final class LaravelPostureService
     private const SANCTUM_TOKEN_TABLE = 'personal_access_tokens';
 
     private const PASSPORT_CLIENT_TABLE = 'oauth_clients';
+
+    private const MCP_OAUTH_READINESS = 'Qiick\\McpOAuth\\McpOAuthReadiness';
+
+    private const PASSPORT_MINIMUM_RSA_BITS = 2048;
 
     /**
      * The private key file modes league/oauth2-server (Passport's OAuth
@@ -468,8 +473,9 @@ final class LaravelPostureService
     /**
      * Passport's keys, token lifetimes and personal access clients. A key
      * comes from `passport.private_key` / `passport.public_key`, else from
-     * the file `Passport::keyPath()` names, as Passport's provider loads it;
-     * the private key file is too open when its mode is not one that
+     * the file `Passport::keyPath()` names, as Passport's provider loads it.
+     * An app with neither can use the MCP OAuth package's managed key store.
+     * The private key file is too open when its mode is not one that
      * league/oauth2-server accepts (0400, 0440, 0600, 0640, 0660; not
      * checked on Windows). The lifetimes are `Passport::$tokensExpireIn`,
      * `$refreshTokensExpireIn` and `$personalAccessTokensExpireIn`, one year
@@ -478,37 +484,30 @@ final class LaravelPostureService
      * `personal_access` (Passport 13), or `personal_access_client`
      * (Passport 12). Never a key, a path, a client name, id or secret.
      *
-     * @return array{provider: 'passport', hasKeys: bool, isPrivateKeyTooOpen: bool|null, accessTokenLifetimeMinutes: int, refreshTokenLifetimeMinutes: int, personalAccessTokenLifetimeMinutes: int, personalAccessClientCount: int|null}
+     * @return array{provider: 'passport', hasKeys: bool, keySource: string|null, isPrivateKeyTooOpen: bool|null, accessTokenLifetimeMinutes: int, refreshTokenLifetimeMinutes: int, personalAccessTokenLifetimeMinutes: int, personalAccessClientCount: int|null}
      */
     private function passport(Application $application, Repository $config): array
     {
-        $passport = self::PASSPORT;
-        $keyFile = static function (string $type) use ($passport, $config): ?string {
-            $key = $config->get('passport.'.$type.'_key');
-
-            if (is_string($key) && trim($key) !== '') {
-                return null;
-            }
-
-            try {
-                $file = $passport::keyPath('oauth-'.$type.'.key');
-            } catch (Throwable) {
-                return '';
-            }
-
-            return is_string($file) && is_file($file) ? $file : '';
-        };
-        $privateKeyFile = $keyFile('private');
-        $publicKeyFile = $keyFile('public');
+        $privateKey = $this->passportKey($config, 'private');
+        $publicKey = $this->passportKey($config, 'public');
         $connection = $config->get('passport.connection');
         $connection = is_string($connection) && $connection !== '' ? $connection : $config->get('database.default');
+        $keySource = null;
+
+        if ($privateKey['publicKey'] !== null && $privateKey['publicKey'] === $publicKey['publicKey']) {
+            $keySource = $privateKey['source'] === $publicKey['source'] ? $privateKey['source'] : 'configuration and files';
+        } elseif ($privateKey['source'] === null && $publicKey['source'] === null && is_string($connection)
+            && $this->hasManagedPassportKeys($application, $config, $connection)) {
+            $keySource = 'the managed MCP OAuth key store';
+        }
+
+        $privateKeyMode = $privateKey['file'] !== null && PHP_OS_FAMILY !== 'Windows' ? @fileperms($privateKey['file']) : false;
 
         return [
             'provider' => 'passport',
-            'hasKeys' => $privateKeyFile !== '' && $publicKeyFile !== '',
-            'isPrivateKeyTooOpen' => is_string($privateKeyFile) && $privateKeyFile !== '' && PHP_OS_FAMILY !== 'Windows'
-                ? ! in_array(@fileperms($privateKeyFile) & 0777, self::PASSPORT_KEY_MODES, true)
-                : null,
+            'hasKeys' => $keySource !== null,
+            'keySource' => $keySource,
+            'isPrivateKeyTooOpen' => $privateKeyMode === false ? null : ! in_array($privateKeyMode & 0777, self::PASSPORT_KEY_MODES, true),
             'accessTokenLifetimeMinutes' => $this->passportLifetimeMinutes('tokensExpireIn'),
             'refreshTokenLifetimeMinutes' => $this->passportLifetimeMinutes('refreshTokensExpireIn'),
             'personalAccessTokenLifetimeMinutes' => $this->passportLifetimeMinutes('personalAccessTokensExpireIn'),
@@ -530,6 +529,95 @@ final class LaravelPostureService
                 return (int) ($row['client_count'] ?? 0);
             }) : null,
         ];
+    }
+
+    /**
+     * Resolve each key as Passport does and keep only its public identity for
+     * matching. An invalid configured key still takes precedence over a file.
+     *
+     * @param  'private'|'public'  $type
+     * @return array{publicKey: string|null, file: string|null, source: 'configuration'|'files'|null}
+     */
+    private function passportKey(Repository $config, string $type): array
+    {
+        $passport = self::PASSPORT;
+        $configured = $config->get('passport.'.$type.'_key');
+        if ($configured !== null && ! is_scalar($configured)) {
+            return ['publicKey' => null, 'file' => null, 'source' => 'configuration'];
+        }
+
+        $key = str_replace('\\n', "\n", (string) $configured);
+        $file = null;
+        $source = 'configuration';
+
+        try {
+            if (! $key) {
+                $file = $passport::keyPath('oauth-'.$type.'.key');
+
+                if (! stream_is_local($file) || ! is_file($file)) {
+                    return ['publicKey' => null, 'file' => null, 'source' => null];
+                }
+            } elseif (! str_contains($key, "\n") && stream_is_local($key) && is_file($key)) {
+                $file = $key;
+            }
+
+            if ($file !== null) {
+                $source = 'files';
+                $contents = @file_get_contents($file);
+                $key = is_string($contents) ? $contents : '';
+            }
+
+            return ['publicKey' => $this->passportPublicKey($key, $type), 'file' => $file, 'source' => $source];
+        } catch (Throwable) {
+            return ['publicKey' => null, 'file' => $file, 'source' => $source];
+        }
+    }
+
+    /**
+     * Passport's access tokens use RS256 and the signer requires RSA keys of
+     * at least 2048 bits.
+     *
+     * @param  'private'|'public'  $type
+     */
+    private function passportPublicKey(#[SensitiveParameter] string $key, string $type): ?string
+    {
+        $parsed = $type === 'private' ? openssl_pkey_get_private($key) : openssl_pkey_get_public($key);
+        $details = $parsed === false ? false : openssl_pkey_get_details($parsed);
+
+        return is_array($details) && $details['type'] === OPENSSL_KEYTYPE_RSA && $details['bits'] >= self::PASSPORT_MINIMUM_RSA_BITS
+            ? $details['key']
+            : null;
+    }
+
+    /**
+     * Readiness only reports usable managed keys while OAuth is enabled. Its
+     * probe can provision an empty store, so only call it for an existing
+     * issuer row. Use the same primary connection as the key store.
+     */
+    private function hasManagedPassportKeys(Application $application, Repository $config, string $name): bool
+    {
+        if (! $application->bound(self::MCP_OAUTH_READINESS)) {
+            return false;
+        }
+
+        return $this->probeDatabase($application, $config, $name, function (ConnectionInterface $connection) use ($application): bool {
+            $issuerKey = $connection->table('oauth_signing_keys')->useWritePdo()
+                ->selectRaw($this->queryTimeoutHint($connection).'id')->where('id', 'issuer');
+
+            if ($this->withQueryTimeout($connection, static fn (): mixed => $issuerKey->first()) === null) {
+                return false;
+            }
+
+            $readiness = $application->make(self::MCP_OAUTH_READINESS);
+
+            if (! is_object($readiness) || ! method_exists($readiness, 'checks')) {
+                return false;
+            }
+
+            $checks = $readiness->checks();
+
+            return is_array($checks) && ($checks['passport_keys'] ?? null) === 'ok';
+        }) === true;
     }
 
     /**

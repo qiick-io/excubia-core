@@ -6,11 +6,13 @@ use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\GenericUser;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Schema;
 use JsonSchema\Validator;
 use Laravel\Passport\Passport;
 use Laravel\Sanctum\Events\TokenAuthenticated;
@@ -25,6 +27,7 @@ use Qiick\Excubia\Laravel\ExcubiaServiceProvider;
 use Qiick\Excubia\Laravel\LaravelPostureService;
 use Qiick\Excubia\Services\RuntimeBufferService;
 use Qiick\Excubia\Tests\Support\FakeHttpClient;
+use Qiick\McpOAuth\McpOAuthReadiness;
 
 require_once dirname(__DIR__).'/Support/FakeApiTokenClasses.php';
 
@@ -123,16 +126,38 @@ function insertSanctumToken(string $createdAt, ?string $lastUsedAt, ?string $exp
 }
 
 /**
+ * A real key pair so tests distinguish key material from a nonempty setting.
+ *
+ * @return array{private_key: string, public_key: string}
+ */
+function passportKeyPair(): array
+{
+    static $pair;
+
+    if ($pair === null) {
+        $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048]);
+        expect($key)->not->toBeFalse();
+        expect(openssl_pkey_export($key, $privateKey))->toBeTrue();
+        $pair = ['private_key' => $privateKey, 'public_key' => openssl_pkey_get_details($key)['key']];
+    }
+
+    return $pair;
+}
+
+/**
  * Passport keys in a fresh directory, the private one with this mode.
  */
-function passportKeys(int $privateKeyMode): void
+function passportKeys(int $privateKeyMode): string
 {
+    $pair = passportKeyPair();
     $directory = temporaryProject([
-        'oauth-private.key' => '-----BEGIN PRIVATE KEY-----'.API_TOKENS_MARKER,
-        'oauth-public.key' => '-----BEGIN PUBLIC KEY-----'.API_TOKENS_MARKER,
+        'oauth-private.key' => $pair['private_key'],
+        'oauth-public.key' => $pair['public_key'],
     ]);
     chmod($directory.'/oauth-private.key', $privateKeyMode);
     Passport::$keyPath = $directory;
+
+    return $directory;
 }
 
 function tokenTimestamp(string $modifier): string
@@ -244,13 +269,14 @@ describe('laravel-api-tokens', function () {
         passportKeys(0600);
 
         $files = apiTokensCheckResult(null, ['private_key' => null, 'public_key' => null, 'connection' => null]);
+        chmod(Passport::$keyPath.'/oauth-private.key', 0644);
+        $configured = apiTokensCheckResult(null, array_map(fn (string $key): string => str_replace("\n", '\\n', $key), passportKeyPair()));
         Passport::$keyPath = '/nonexistent';
-        $configured = apiTokensCheckResult(null, ['private_key' => "-----BEGIN PRIVATE KEY-----\n".API_TOKENS_MARKER, 'public_key' => "-----BEGIN PUBLIC KEY-----\n".API_TOKENS_MARKER]);
         Passport::$personalAccessTokensExpireIn = new DateInterval('P5Y');
         $long = apiTokensCheckResult(null, ['private_key' => null, 'public_key' => null]);
 
         expect($files->status)->toBe(FindingStatusEnum::Pass)
-            ->and($files->findings[0]->message)->toBe('Passport keys are in place and token lifetimes are bounded; 1 personal access client.')
+            ->and($files->findings[0]->message)->toContain('1 personal access client.', 'keys from files')
             ->and($files->findings[0]->details)->toBe([
                 'provider' => 'passport',
                 'hasKeys' => true,
@@ -261,6 +287,8 @@ describe('laravel-api-tokens', function () {
                 'personalAccessClientCount' => 1,
             ])
             ->and($configured->status)->toBe(FindingStatusEnum::Pass)
+            ->and($configured->findings[0]->message)->toContain('keys from configuration')
+            ->and(json_encode($configured, JSON_THROW_ON_ERROR))->not->toContain('BEGIN PRIVATE KEY', 'BEGIN PUBLIC KEY')
             ->and($configured->findings[0]->details)->toMatchArray(['hasKeys' => true, 'isPrivateKeyTooOpen' => null])
             ->and(apiTokensFindingsBySubject($long))->toBe([
                 'passport.keys' => ['severity' => SeverityEnum::High, 'status' => FindingStatusEnum::Fail],
@@ -268,6 +296,88 @@ describe('laravel-api-tokens', function () {
             ])
             ->and($long->findings[1]->message)->toStartWith('Passport personal access tokens live very long');
     })->skip(PHP_OS_FAMILY === 'Windows', 'file modes');
+
+    it('reads Passport keys in the default storage path and can mix configured and mounted keys', function () {
+        $directory = passportKeys(0600);
+        Passport::$keyPath = null;
+        $this->app->useStoragePath($directory);
+        Passport::$tokensExpireIn = new DateInterval('PT1H');
+
+        $files = apiTokensCheckResult(null, []);
+        $mixed = apiTokensCheckResult(null, ['public_key' => passportKeyPair()['public_key']]);
+
+        expect($files->status)->toBe(FindingStatusEnum::Pass)
+            ->and($files->findings[0]->message)->toContain('keys from files')
+            ->and($mixed->status)->toBe(FindingStatusEnum::Pass)
+            ->and($mixed->findings[0]->message)->toContain('keys from configuration and files');
+    });
+
+    it('fails when configured keys are invalid even if file keys exist', function () {
+        passportKeys(0600);
+        Passport::$tokensExpireIn = new DateInterval('PT1H');
+
+        $result = apiTokensCheckResult(null, ['private_key' => API_TOKENS_MARKER]);
+
+        expect(apiTokensFindingsBySubject($result))->toBe([
+            'passport.keys' => ['severity' => SeverityEnum::High, 'status' => FindingStatusEnum::Fail],
+        ])->and(json_encode($result, JSON_THROW_ON_ERROR))->not->toContain(API_TOKENS_MARKER);
+    });
+
+    it('fails when the configured public key does not match the signing key', function () {
+        Passport::$tokensExpireIn = new DateInterval('PT1H');
+        $otherKey = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048]);
+        expect($otherKey)->not->toBeFalse();
+
+        $result = apiTokensCheckResult(null, [
+            ...passportKeyPair(),
+            'public_key' => openssl_pkey_get_details($otherKey)['key'],
+        ]);
+
+        expect(apiTokensFindingsBySubject($result))->toBe([
+            'passport.keys' => ['severity' => SeverityEnum::High, 'status' => FindingStatusEnum::Fail],
+        ]);
+    });
+
+    it('reports the stored key pair only when MCP OAuth confirms it is usable', function (array $checks, bool $isUsable) {
+        Passport::$tokensExpireIn = new DateInterval('PT1H');
+        config(['database.connections.passport' => ['driver' => 'sqlite', 'database' => ':memory:']]);
+        Schema::connection('passport')->create('oauth_signing_keys', function (Blueprint $table): void {
+            $table->string('id')->primary();
+            $table->text('ciphertext');
+        });
+        DB::connection('passport')->table('oauth_signing_keys')->insert(['id' => 'issuer', 'ciphertext' => API_TOKENS_MARKER]);
+        $readiness = Mockery::mock(McpOAuthReadiness::class);
+        $readiness->shouldReceive('checks')->once()->andReturn($checks);
+        $this->app->instance(McpOAuthReadiness::class, $readiness);
+
+        $result = apiTokensCheckResult(null, ['connection' => 'passport']);
+
+        expect($result->status)->toBe($isUsable ? FindingStatusEnum::Pass : FindingStatusEnum::Fail)
+            ->and($result->findings[0]->subject)->toBe($isUsable ? 'passport' : 'passport.keys')
+            ->and($result->findings[0]->details)->toMatchArray(['hasKeys' => $isUsable, 'isPrivateKeyTooOpen' => null])
+            ->and(json_encode($result, JSON_THROW_ON_ERROR))->not->toContain(API_TOKENS_MARKER);
+
+        if ($isUsable) {
+            expect($result->findings[0]->message)->toContain('the managed MCP OAuth key store');
+        }
+    })->with([
+        'usable current key' => [['passport_keys' => 'ok'], true],
+        'unusable key' => [['passport_keys' => 'fail'], false],
+        'OAuth off' => [[], false],
+    ]);
+
+    it('keeps an empty managed key store empty during the posture check', function () {
+        Passport::$tokensExpireIn = new DateInterval('PT1H');
+        Schema::create('oauth_signing_keys', function (Blueprint $table): void {
+            $table->string('id')->primary();
+        });
+        $readiness = Mockery::mock(McpOAuthReadiness::class);
+        $readiness->shouldNotReceive('checks');
+        $this->app->instance(McpOAuthReadiness::class, $readiness);
+
+        expect(apiTokensCheckResult(null, [])->findings[0]->subject)->toBe('passport.keys')
+            ->and(DB::table('oauth_signing_keys')->count())->toBe(0);
+    });
 
     it('counts personal access clients on the Passport 12 schema', function () {
         $this->loadMigrationsFrom(dirname(__DIR__).'/Fixtures/Migrations/Passport12');
@@ -278,13 +388,13 @@ describe('laravel-api-tokens', function () {
             [...$client, 'name' => API_TOKENS_MARKER, 'personal_access_client' => false, 'revoked' => false],
         ]);
 
-        $result = apiTokensCheckResult(null, ['private_key' => 'a', 'public_key' => 'b']);
+        $result = apiTokensCheckResult(null, passportKeyPair());
 
         expect($result->findings[0]->details['personalAccessClientCount'])->toBe(2);
     });
 
     it('reports Sanctum and Passport side by side, valid against the report schema', function () {
-        $result = apiTokensCheckResult(sanctumConfiguration(['expiration' => 60]), ['private_key' => 'a', 'public_key' => 'b']);
+        $result = apiTokensCheckResult(sanctumConfiguration(['expiration' => 60]), passportKeyPair());
         $validator = new Validator;
         $schema = json_decode((string) file_get_contents(dirname(__DIR__, 2).'/docs/report-schema.json'), false, 512, JSON_THROW_ON_ERROR);
 
