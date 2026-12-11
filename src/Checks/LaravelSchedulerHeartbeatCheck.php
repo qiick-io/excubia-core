@@ -18,7 +18,7 @@ use Qiick\Excubia\Enums\SeverityEnum;
  * the service provider schedules every minute) for more than
  * `checks.laravel-scheduler-heartbeat.staleAfterMinutes` (default 10), or
  * has never run it. Also warns at medium when an excubia-app URL is set but
- * the schedule does not run `excubia:push` at least once a day (#219): the
+ * the schedule does not run `excubia:push` at least once a day: the
  * app then only receives reports at deploys and shows them as stale.
  */
 final class LaravelSchedulerHeartbeatCheck implements HealthCheckContract

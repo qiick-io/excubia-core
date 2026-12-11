@@ -1511,7 +1511,7 @@ final class LaravelPostureService
     }
 
     /**
-     * Whether the schedule runs `excubia:push` at least once a day (#219):
+     * Whether the schedule runs `excubia:push` at least once a day:
      * without it excubia-app only receives a report when someone pushes by
      * hand or at deploy, and shows it as stale. A task counts when its cron
      * day-of-month, month and day-of-week fields are all `*`, so `hourly()`,

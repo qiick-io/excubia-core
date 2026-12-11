@@ -10,7 +10,7 @@ use Qiick\Excubia\Data\ProjectSnapshotData;
 use Qiick\Excubia\Laravel\LaravelPostureService;
 
 /**
- * The `laravel-scheduler-heartbeat` finding about `excubia:push` (#219), for
+ * The `laravel-scheduler-heartbeat` finding about `excubia:push` for
  * the app's schedule as it stands, with or without an excubia-app URL.
  */
 function pushScheduleFinding(bool $isAppUrlSet = true): ?FindingData
