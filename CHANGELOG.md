@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Warn when the app's schedule does not push reports. With an excubia-app URL set (`EXCUBIA_APP_URL` or `app.url`), `php artisan excubia:check` and `excubia:push` read the Laravel schedule and, when no `excubia:push` runs at least once a day, add a medium `laravel-scheduler-heartbeat` finding with the subject `excubia:push` and the fix `Add Schedule::command('excubia:push')->daily(); to routes/console.php.` Without it excubia-app only received reports at deploys and showed them as stale with no reason. No new check id or schema field.
 - Expand minified Packagist release metadata before checking constraints (#310). This restores blockers hidden by inherited requirements and corrects false pre-release-only warnings. Table and Markdown reports show the dependency scope, collector revision, Laravel target major, and oldest Packagist metadata fetch time, including in offline replays.
 
 ## [1.0.0-rc.2] - 2026-11-19
