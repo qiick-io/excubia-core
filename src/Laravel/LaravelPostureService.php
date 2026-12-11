@@ -283,6 +283,7 @@ final class LaravelPostureService
             reverb: $isProbed('laravel-reverb') ? $this->reverb($config) : null,
             cashier: $isProbed('laravel-cashier') ? $this->cashier($application, $config) : null,
             apiTokens: $isProbed('laravel-api-tokens') ? $this->apiTokens($application, $config, $now) : null,
+            isExcubiaPushScheduledDaily: $checkIds === null ? $this->isExcubiaPushScheduledDaily($application, $configuration) : null,
         );
     }
 
@@ -1507,6 +1508,41 @@ final class LaravelPostureService
         }
 
         return $tasks;
+    }
+
+    /**
+     * Whether the schedule runs `excubia:push` at least once a day (#219):
+     * without it excubia-app only receives a report when someone pushes by
+     * hand or at deploy, and shows it as stale. A task counts when its cron
+     * day-of-month, month and day-of-week fields are all `*`, so `hourly()`,
+     * `daily()` and `twiceDaily()` count and `weekly()` or `weekdays()` do not.
+     * Null when no excubia-app URL is configured (pushing is opt-in) or the
+     * schedule could not be read.
+     */
+    private function isExcubiaPushScheduledDaily(Application $application, ExcubiaConfigurationData $configuration): ?bool
+    {
+        $environmentAppUrl = getenv('EXCUBIA_APP_URL');
+
+        if (($environmentAppUrl === false || $environmentAppUrl === '') && ($configuration->appUrl === null || $configuration->appUrl === '')) {
+            return null;
+        }
+
+        try {
+            $events = $application->make(Schedule::class)->events();
+        } catch (Throwable) {
+            return null;
+        }
+
+        foreach ($events as $event) {
+            $isPushCommand = is_string($event->command) && preg_match('/\bexcubia:push(?![\w:-])/', $event->command) === 1;
+            $dateFields = array_slice(preg_split('/\s+/', trim((string) $event->expression)) ?: [], 2, 3);
+
+            if ($isPushCommand && $dateFields === ['*', '*', '*']) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

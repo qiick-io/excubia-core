@@ -55,6 +55,8 @@ use Illuminate\Support\Facades\Schedule;
 Schedule::command('excubia:push')->daily();
 ```
 
+When an excubia-app URL is set and no scheduled `excubia:push` runs at least once a day (hourly is fine, weekly is not), `excubia:check` and `excubia:push` add a medium `laravel-scheduler-heartbeat` finding with the subject `excubia:push` and this line as its fix (#219), so a report that only arrives at deploys explains why it goes stale.
+
 The server needs the usual scheduler cron:
 
 ```

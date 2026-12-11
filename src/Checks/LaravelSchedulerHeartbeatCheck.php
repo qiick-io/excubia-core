@@ -17,7 +17,9 @@ use Qiick\Excubia\Enums\SeverityEnum;
  * Warns at medium when the scheduler has not run `excubia:heartbeat` (which
  * the service provider schedules every minute) for more than
  * `checks.laravel-scheduler-heartbeat.staleAfterMinutes` (default 10), or
- * has never run it.
+ * has never run it. Also warns at medium when an excubia-app URL is set but
+ * the schedule does not run `excubia:push` at least once a day (#219): the
+ * app then only receives reports at deploys and shows them as stale.
  */
 final class LaravelSchedulerHeartbeatCheck implements HealthCheckContract
 {
@@ -43,35 +45,47 @@ final class LaravelSchedulerHeartbeatCheck implements HealthCheckContract
             return CheckResultData::skipped($this->id(), $this->name(), 'scheduler', 'The cache store that holds the scheduler heartbeat could not be read.');
         }
 
+        $findings = [];
+
         if ($posture->schedulerHeartbeatAt === null) {
-            return $this->warned('The scheduler has never run excubia:heartbeat.', null);
+            $findings[] = $this->heartbeatFinding('The scheduler has never run excubia:heartbeat.', null);
+        } else {
+            $ageMinutes = intdiv(max(0, $posture->collectedAt->getTimestamp() - $posture->schedulerHeartbeatAt->getTimestamp()), 60);
+
+            if ($ageMinutes > $configuration->schedulerHeartbeatStaleAfterMinutes) {
+                $findings[] = $this->heartbeatFinding('The scheduler last ran '.$ageMinutes.' minutes ago.', $ageMinutes);
+            }
         }
 
-        $ageMinutes = intdiv(max(0, $posture->collectedAt->getTimestamp() - $posture->schedulerHeartbeatAt->getTimestamp()), 60);
-
-        if ($ageMinutes <= $configuration->schedulerHeartbeatStaleAfterMinutes) {
-            return CheckResultData::fromFindings($this->id(), $this->name(), []);
+        if ($posture->isExcubiaPushScheduledDaily === false) {
+            $findings[] = new FindingData(
+                checkId: $this->id(),
+                severity: SeverityEnum::Medium,
+                status: FindingStatusEnum::Warn,
+                subject: 'excubia:push',
+                message: 'An excubia-app URL is set, but the schedule does not run excubia:push at least once a day, so excubia-app only receives reports when you push by hand or deploy.',
+                fixHint: "Add Schedule::command('excubia:push')->daily(); to routes/console.php.",
+                evidenceUrl: 'https://laravel.com/docs/scheduling#scheduling-artisan-commands',
+            );
         }
 
-        return $this->warned('The scheduler last ran '.$ageMinutes.' minutes ago.', $ageMinutes);
+        return CheckResultData::fromFindings($this->id(), $this->name(), $findings);
     }
 
     /**
      * `$minutesSinceLastRun` is null when the heartbeat was never written.
      */
-    private function warned(string $message, ?int $minutesSinceLastRun): CheckResultData
+    private function heartbeatFinding(string $message, ?int $minutesSinceLastRun): FindingData
     {
-        return CheckResultData::fromFindings($this->id(), $this->name(), [
-            new FindingData(
-                checkId: $this->id(),
-                severity: SeverityEnum::Medium,
-                status: FindingStatusEnum::Warn,
-                subject: 'scheduler',
-                message: $message,
-                fixHint: 'Run php artisan schedule:run every minute (cron) or keep php artisan schedule:work running.',
-                evidenceUrl: 'https://laravel.com/docs/scheduling#running-the-scheduler',
-                details: ['minutesSinceLastRun' => $minutesSinceLastRun],
-            ),
-        ]);
+        return new FindingData(
+            checkId: $this->id(),
+            severity: SeverityEnum::Medium,
+            status: FindingStatusEnum::Warn,
+            subject: 'scheduler',
+            message: $message,
+            fixHint: 'Run php artisan schedule:run every minute (cron) or keep php artisan schedule:work running.',
+            evidenceUrl: 'https://laravel.com/docs/scheduling#running-the-scheduler',
+            details: ['minutesSinceLastRun' => $minutesSinceLastRun],
+        );
     }
 }
