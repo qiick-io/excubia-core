@@ -139,6 +139,11 @@ jobs:
           coverage: pcov
           tools: composer:v2
 
+      # Packagist publishes the tagged composer.json as is; the fleet packages validate it on every PR.
+      - name: Validate composer.json
+        if: steps.gate.outputs.run == 'true'
+        run: composer validate --strict
+
       - name: Install dependencies
         if: steps.gate.outputs.run == 'true'
         run: |
@@ -225,7 +230,7 @@ jobs:
 
   # The qiick standards pack (agent files, architecture test) must match app-ui.
   standards:
-    uses: qiick-io/app-ui/.github/workflows/drift-check.yml@v0.11.0
+    uses: qiick-io/app-ui/.github/workflows/drift-check.yml@cbb1843eb1f50ef5a38e7e7bdf9b8dbec7b48bed # v0.11.0
     with:
       standards: true
       registry: false

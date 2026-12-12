@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- CI checks every pull request title as a Conventional Commit with the fleet's shared commitlint workflow (`pr-title / commitlint`, item 210), validates `composer.json` strictly before installing, and pins the standards drift check to the commit of app-ui `v0.11.0` instead of the tag.
+
 ### Fixed
 
 - Warn when the app's schedule does not push reports. With an excubia-app URL set (`EXCUBIA_APP_URL` or `app.url`), `php artisan excubia:check` and `excubia:push` read the Laravel schedule and, when no `excubia:push` runs at least once a day, add a medium `laravel-scheduler-heartbeat` finding with the subject `excubia:push` and the fix `Add Schedule::command('excubia:push')->daily(); to routes/console.php.` Without it excubia-app only received reports at deploys and showed them as stale with no reason. No new check id or schema field.

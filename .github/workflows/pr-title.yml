@@ -1,0 +1,19 @@
+name: PR title
+
+# PRs are squash-merged, so the title becomes the commit on develop. A
+# workflow of its own, so that editing a title (or a description) reruns only
+# this check, not the whole CI matrix. Required check: `pr-title / commitlint`.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  pr-title:
+    uses: qiick-io/app-ui/.github/workflows/pr-title.yml@0d97ae1429a856411c76e6de1ec258cae0eabab6 # v0.15.0
