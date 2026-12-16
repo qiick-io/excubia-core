@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Require patched Symfony HttpClient releases (7.4.27+, 8.1.15+ within 8.1, or 8.2.2+) and refresh the development and GitHub Action lockfiles for the upstream security fixes.
+
 ### Changed
 
 - CI checks every pull request title as a Conventional Commit with the fleet's shared commitlint workflow (`pr-title / commitlint`, item 210), validates `composer.json` strictly before installing, and pins the standards drift check to the commit of app-ui `v0.11.0` instead of the tag.

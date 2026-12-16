@@ -10,7 +10,7 @@ Use the same command without `--dev` if you turn on one of the opt-ins that run 
 
 ## Symfony 8 is supported
 
-`symfony/console` and `symfony/http-client` accept `^7.2 || ^8.0`. On a Laravel 13 app that already locks Symfony 8 components, `composer require` works without `-W`, and Composer no longer downgrades the app's own Symfony packages. If you added `-W` (`--with-all-dependencies`) to install 0.x or an earlier 1.0 pre-release, drop it. Symfony 8 needs PHP 8.4 or newer; on PHP 8.2 and 8.3 Composer keeps Symfony 7, which still works.
+`symfony/console` accepts `^7.2 || ^8.0`. For the upstream security fixes, `symfony/http-client` requires `^7.4.27 || ~8.1.15 || ^8.2.2`. If your lockfile has an older HttpClient version, include `symfony/http-client` in the Composer update when you upgrade Excubia.
 
 ## Laravel 11 is no longer supported for the Artisan integration (D19)
 
