@@ -1,4 +1,4 @@
-# Dist archive (#235): Packagist installs get only what runs, plus LICENSE,
+# Dist archive (#235): Packagist installs get runtime sources and Boost resources, plus LICENSE,
 # README, CHANGELOG, excubia.schema.json and the public payload schemas in
 # docs/*.json. Kept on purpose: src/, bin/, composer.json and
 # brand/excubia/cli/banner.txt (read by the CLI banner). Everything below is

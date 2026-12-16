@@ -69,6 +69,8 @@ vendor/bin/excubia cache:clear
 vendor/bin/excubia --version
 ```
 
+In an application with Laravel Boost, run `php artisan boost:install` and select the package when prompted to install its [guidelines](resources/boost/guidelines/core.blade.php) and [skill](resources/boost/skills/qiick-excubia-configure-report-push/SKILL.md).
+
 ## Checks
 
 | ID | Name | Data source | Fails or warns when (severity) |
