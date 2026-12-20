@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A request whose route has no name is recorded under its URI template (`/mcp/{server}`, from `Route::uri()`, never the URL, an id or a query string) instead of `unnamed` (#326). The `route` dimension of `request` and `requestMemory` entries changes value only; `unnamed` stays for a request without a matched route.
 - CI checks every pull request title as a Conventional Commit with the fleet's shared commitlint workflow (`pr-title / commitlint`, item 210), validates `composer.json` strictly before installing, and pins the standards drift check to the commit of app-ui `v0.11.0` instead of the tag.
 
 ### Fixed
