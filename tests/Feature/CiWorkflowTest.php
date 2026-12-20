@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-it('keeps Pest on PHP 8.3 and newer and does not call the reusable workflow', function () {
+it('keeps Pest on PHP 8.4 and newer and does not call the reusable workflow', function () {
     $workflow = (string) file_get_contents(dirname(__DIR__, 2).'/.github/workflows/ci.yml');
 
-    expect($workflow)->toContain("- '8.3'")
+    expect($workflow)->not->toContain("- '8.3'")
         ->and($workflow)->toContain("- '8.4'")
         ->and($workflow)->toContain("- '8.5'")
         ->and($workflow)->not->toContain('8.2')

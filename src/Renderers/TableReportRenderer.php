@@ -23,6 +23,11 @@ final class TableReportRenderer implements ReportRendererContract
     {
         $lines = [$healthReport->summaryLine(), ''];
 
+        if ($healthReport->comparison !== null) {
+            $lines[] = $healthReport->comparison->summaryLine();
+            $lines[] = '';
+        }
+
         foreach ([SeverityEnum::Critical, SeverityEnum::High, SeverityEnum::Medium, SeverityEnum::Low] as $severity) {
             $findings = $this->findingsFor($healthReport, $severity);
 

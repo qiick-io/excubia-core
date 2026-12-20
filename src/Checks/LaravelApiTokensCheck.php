@@ -24,8 +24,8 @@ use Qiick\Excubia\Enums\SeverityEnum;
  * (medium) or no domain (low). Passport: missing keys (high in production,
  * medium elsewhere), a private key file readable by others (high in
  * production, low elsewhere), and very long token lifetimes (low). One info
- * row per package when there is no problem. Counts and booleans only: never
- * a token, a name, an ability, a user id, a key, a path or a domain.
+ * row per package when there is no problem. Never a token, a name, an
+ * ability, a user id, key material, a path or a domain.
  */
 final class LaravelApiTokensCheck implements HealthCheckContract
 {
@@ -144,8 +144,8 @@ final class LaravelApiTokensCheck implements HealthCheckContract
                 $isProduction ? SeverityEnum::High : SeverityEnum::Medium,
                 $isProduction ? FindingStatusEnum::Fail : FindingStatusEnum::Warn,
                 'passport.keys',
-                'Passport has no encryption keys: it cannot issue or verify tokens.',
-                'Run php artisan passport:keys, or set PASSPORT_PRIVATE_KEY and PASSPORT_PUBLIC_KEY.',
+                'Passport needs a usable signing key pair to issue and verify tokens.',
+                'Run php artisan passport:keys or set a valid PASSPORT_PRIVATE_KEY and PASSPORT_PUBLIC_KEY pair. For managed keys, run php artisan mcp-oauth:check.',
                 self::PASSPORT_EVIDENCE_URL,
                 $details,
             );
@@ -203,6 +203,13 @@ final class LaravelApiTokensCheck implements HealthCheckContract
      */
     private function finding(SeverityEnum $severity, FindingStatusEnum $status, string $subject, string $message, string $fixHint, ?string $evidenceUrl, array $details): FindingData
     {
+        $keySource = $details['keySource'] ?? null;
+        unset($details['keySource']);
+
+        if (is_string($keySource)) {
+            $message .= ' Passport loads its keys from '.$keySource.'.';
+        }
+
         return new FindingData(
             checkId: $this->id(),
             severity: $severity,

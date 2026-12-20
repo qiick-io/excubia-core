@@ -8,10 +8,14 @@
 
 # Excubia
 
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/qiick-io/excubia-core/badge)](https://scorecard.dev/viewer/?uri=github.com/qiick-io/excubia-core)
+
+PHPStan at `max` and the existing CI checks cover PHP. CodeQL covers GitHub Actions and JavaScript/TypeScript.
+
 [![Docs](https://img.shields.io/badge/docs-docs.qiick.io%2Fexcubia-1375a7)](https://docs.qiick.io/excubia)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/qiick-io/excubia-core/ci.yml?branch=main&label=CI)](https://github.com/qiick-io/excubia-core/actions/workflows/ci.yml)
-[![PHP](https://img.shields.io/badge/PHP-%5E8.2-777BB4?logo=php&logoColor=white)](./composer.json)
+[![PHP](https://img.shields.io/badge/PHP-%5E8.4-777BB4?logo=php&logoColor=white)](./composer.json)
 
 > **Status:** 1.0.0-beta. The public contracts (CLI options, report JSON, check ids, exit codes, `excubia.json`, push payloads, health endpoint, SARIF ids, Action inputs) are frozen for 1.0.0-beta: [`docs/CONTRACTS.md`](./docs/CONTRACTS.md). See [`docs/ROADMAP.md`](./docs/ROADMAP.md) and [`docs/VERSIONING.md`](./docs/VERSIONING.md).
 
@@ -31,7 +35,7 @@ Optional, and off by default: push the report to your own self-hosted [`excubia-
 
 | Requirement | Notes |
 | --- | --- |
-| PHP `^8.2` | To run Excubia. The scanned project may use any PHP version. |
+| PHP `^8.4` | To run Excubia. The scanned project may use any PHP version. |
 | Composer 2 | `composer.lock` is required in the scanned project. |
 | Laravel 12 or 13 (optional) | Only for the Artisan commands and the opt-in features. Laravel 11 is not supported for the Artisan integration (D19); the standalone CLI still scans Laravel 11 projects and reports them as end of life. |
 
@@ -64,6 +68,8 @@ vendor/bin/excubia check ../other-project --offline
 vendor/bin/excubia cache:clear
 vendor/bin/excubia --version
 ```
+
+In an application with Laravel Boost, run `php artisan boost:install` and select the package when prompted to install its [guidelines](resources/boost/guidelines/core.blade.php) and [skill](resources/boost/skills/qiick-excubia-configure-report-push/SKILL.md).
 
 ## Checks
 
@@ -136,6 +142,8 @@ vendor/bin/excubia --version
 | `json` | Versioned report, `schemaVersion` `1`, schema in [`docs/report-schema.json`](./docs/report-schema.json). Parse this, not the text formats |
 | `markdown` | For pull requests, job summaries and AI agents |
 | `sarif` | SARIF 2.1.0 for GitHub code scanning, see [CI guide](./docs/guides/ci.md#sarif) |
+
+Table and Markdown reports show the effective `includeDev` setting, the collector revision, the next major after the locked Laravel version, and the oldest fetch time in UTC among the Packagist package metadata responses used in the run. The revision comes from the collector's own Git checkout or Composer's installed package reference. Cache hits, including offline replays, keep their original fetch times. To compare blocker findings, run `excubia check --only=laravel-next-blocker --offline` against the same populated cache and compare reports with the same scope, collector revision and target.
 
 In the JSON report every `skipped` finding has a `skipReason`: `data-source-failure`, `offline` (`--offline` found no cached response) or `not-applicable` (the check does not apply or is disabled).
 

@@ -13,7 +13,7 @@
         "docs/runtime-schema.json": {
             "$id": "https://raw.githubusercontent.com/qiick-io/excubia-core/main/docs/runtime-schema.json",
             "x-excubia-version": 1,
-            "sha256": "45f662851b88def7953cdd2f28b37749ac4265f9e89b2839b4f47a4aa47fb687"
+            "sha256": "fc2d5ffa6137fed73324c653eb19d6842c6e882579fd6d253d6d709c30c5a2f9"
         },
         "docs/exception-schema.json": {
             "$id": "https://raw.githubusercontent.com/qiick-io/excubia-core/main/docs/exception-schema.json",

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Qiick\Excubia\Services;
 
+use DateTimeImmutable;
+use Generator;
 use Qiick\Excubia\Contracts\HttpClientContract;
 use Qiick\Excubia\Data\ComposerAdvisoryData;
 use Qiick\Excubia\Data\PackagistVersionData;
@@ -23,6 +25,8 @@ final class PackagistApiService
 {
     /** @var array<string, list<PackagistVersionData>> */
     private array $versionsByPackageName = [];
+
+    private ?DateTimeImmutable $oldestMetadataFetchedAt = null;
 
     public function __construct(
         private readonly HttpClientContract $httpClient,
@@ -107,18 +111,28 @@ final class PackagistApiService
         }
 
         $url = 'https://repo.packagist.org/p2/'.$packageName.'.json';
-        $document = $this->responseCache->remember($url, fn (): array => $this->httpClient->getJson($url));
+        $response = $this->responseCache->rememberWithTimestamp($url, fn (): array => $this->httpClient->getJson($url));
+
+        if ($this->oldestMetadataFetchedAt === null || $response->fetchedAt < $this->oldestMetadataFetchedAt) {
+            $this->oldestMetadataFetchedAt = $response->fetchedAt;
+        }
+
+        $document = $response->body;
         $packages = $document['packages'] ?? null;
 
-        $published = is_array($packages) ? ($packages[$packageName] ?? null) : null;
+        $publishedVersions = is_array($packages) ? ($packages[$packageName] ?? null) : null;
 
-        if (! is_array($published)) {
+        if (! is_array($publishedVersions)) {
             return $this->versionsByPackageName[$packageName] = [];
+        }
+
+        if (($document['minified'] ?? null) === 'composer/2.0') {
+            $publishedVersions = $this->expandVersions($publishedVersions);
         }
 
         $versions = [];
 
-        foreach ($published as $version) {
+        foreach ($publishedVersions as $version) {
             if (! is_array($version) || ! is_string($version['version'] ?? null)) {
                 continue;
             }
@@ -148,6 +162,47 @@ final class PackagistApiService
         }
 
         return $this->versionsByPackageName[$packageName] = $versions;
+    }
+
+    /**
+     * The earliest fetch time of any p2 response read during this run.
+     * A cache hit contributes the original fetch time, including in offline mode.
+     */
+    public function oldestMetadataFetchedAt(): ?DateTimeImmutable
+    {
+        return $this->oldestMetadataFetchedAt;
+    }
+
+    /**
+     * Composer p2 deltas replace or remove entire top-level fields in response order.
+     * See https://getcomposer.org/doc/05-repositories.md#metadata-url-available-packages-and-available-package-patterns.
+     *
+     * @param  array<array-key, mixed>  $publishedVersions
+     * @return Generator<int, array<array-key, mixed>>
+     */
+    private function expandVersions(array $publishedVersions): Generator
+    {
+        $expandedVersion = [];
+
+        foreach ($publishedVersions as $version) {
+            if (! is_array($version)) {
+                continue;
+            }
+
+            if ($expandedVersion === []) {
+                $expandedVersion = $version;
+            } else {
+                foreach ($version as $field => $value) {
+                    if ($value === '__unset') {
+                        unset($expandedVersion[$field]);
+                    } else {
+                        $expandedVersion[$field] = $value;
+                    }
+                }
+            }
+
+            yield $expandedVersion;
+        }
     }
 
     /**

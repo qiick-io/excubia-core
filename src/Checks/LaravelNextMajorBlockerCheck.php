@@ -40,13 +40,12 @@ final class LaravelNextMajorBlockerCheck implements HealthCheckContract
 
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
-        $locked = $projectSnapshot->laravelFrameworkVersion;
+        $nextMajor = $projectSnapshot->nextLaravelMajor();
 
-        if ($locked === null || preg_match('/^v?(\d+)/i', $locked, $matches) !== 1) {
+        if ($nextMajor === null) {
             return CheckResultData::skipped($this->id(), $this->name(), 'laravel/framework', 'laravel/framework is not locked.');
         }
 
-        $nextMajor = (int) $matches[1] + 1;
         $target = $nextMajor.'.0.0';
         $directPackages = array_values(array_filter(
             $projectSnapshot->composerPackages,

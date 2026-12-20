@@ -28,6 +28,7 @@ use Qiick\Excubia\Enums\SeverityEnum;
  * `environment` is the Laravel environment (`app.env`, #203), set by the
  * runner from the same posture, so it is null and omitted for the
  * standalone CLI too.
+ * `comparison` records the context shown in human-readable reports.
  */
 final readonly class HealthReportData
 {
@@ -57,6 +58,7 @@ final readonly class HealthReportData
         public ?string $javascriptLockfile = null,
         public ?array $schedule = null,
         public ?string $environment = null,
+        public ?ReportComparisonData $comparison = null,
     ) {
         $this->schemaVersion = self::SCHEMA_VERSION;
     }
@@ -164,12 +166,12 @@ final readonly class HealthReportData
             );
         }
 
-        return new self($checkResults, $this->upgradeSteps, $this->generatedAt, $this->excubiaVersion, $this->project, $this->release, $this->deployedAt, $this->javascriptLockfile, $this->schedule, $this->environment);
+        return new self($checkResults, $this->upgradeSteps, $this->generatedAt, $this->excubiaVersion, $this->project, $this->release, $this->deployedAt, $this->javascriptLockfile, $this->schedule, $this->environment, $this->comparison);
     }
 
     public function withRelease(?string $release): self
     {
-        return new self($this->checkResults, $this->upgradeSteps, $this->generatedAt, $this->excubiaVersion, $this->project, $release, $this->deployedAt, $this->javascriptLockfile, $this->schedule, $this->environment);
+        return new self($this->checkResults, $this->upgradeSteps, $this->generatedAt, $this->excubiaVersion, $this->project, $release, $this->deployedAt, $this->javascriptLockfile, $this->schedule, $this->environment, $this->comparison);
     }
 
     /**
@@ -178,7 +180,7 @@ final readonly class HealthReportData
      */
     public function withDeployedAt(DateTimeImmutable $deployedAt): self
     {
-        return new self($this->checkResults, $this->upgradeSteps, $this->generatedAt, $this->excubiaVersion, $this->project, $this->release, $deployedAt, $this->javascriptLockfile, $this->schedule, $this->environment);
+        return new self($this->checkResults, $this->upgradeSteps, $this->generatedAt, $this->excubiaVersion, $this->project, $this->release, $deployedAt, $this->javascriptLockfile, $this->schedule, $this->environment, $this->comparison);
     }
 
     /**

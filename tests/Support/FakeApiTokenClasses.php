@@ -59,3 +59,14 @@ namespace Laravel\Passport {
         }
     }
 }
+
+namespace Qiick\McpOAuth {
+    class McpOAuthReadiness
+    {
+        /** @return array<string, string> */
+        public function checks(): array
+        {
+            return [];
+        }
+    }
+}

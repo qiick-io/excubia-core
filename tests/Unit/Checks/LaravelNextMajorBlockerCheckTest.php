@@ -80,6 +80,26 @@ it('warns when only a pre-release allows the next major', function () {
         ->and($result->findings[0]->fixHint)->toContain('Laravel 11');
 });
 
+it('fails releases whose inherited Packagist constraints exclude the target major', function () {
+    $document = json_decode((string) file_get_contents(dirname(__DIR__, 2).'/Fixtures/Responses/packagist-p2-minified.json'), true, flags: JSON_THROW_ON_ERROR);
+    $documents = [];
+    $lockedPackages = [];
+
+    foreach ($document['packages'] as $packageName => $versions) {
+        $documents['https://repo.packagist.org/p2/'.$packageName.'.json'] = [
+            'minified' => $document['minified'],
+            'packages' => [$packageName => $versions],
+        ];
+        $lockedPackages[] = new LockedPackageData($packageName, '1.0.0', true, false);
+    }
+
+    $snapshot = new ProjectSnapshotData(null, 'v13.44.1', $lockedPackages, [], null);
+    $result = blockerCheck($documents)->run($snapshot, ExcubiaConfigurationData::defaults());
+
+    expect(array_column($result->findings, 'subject'))->toBe(['inertiajs/inertia-laravel', 'qiick/laravel-api-keys'])
+        ->and(array_column($result->findings, 'status'))->toBe([FindingStatusEnum::Fail, FindingStatusEnum::Fail]);
+});
+
 it('passes when the latest release allows the next major and skips an outage', function () {
     $documents = [
         'https://repo.packagist.org/p2/acme/widget.json' => [

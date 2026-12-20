@@ -43,6 +43,18 @@ final readonly class ProjectSnapshotData
     ) {}
 
     /**
+     * The next-major blocker targets the major immediately after the locked framework.
+     */
+    public function nextLaravelMajor(): ?int
+    {
+        if ($this->laravelFrameworkVersion === null || preg_match('/^v?(\d+)/i', $this->laravelFrameworkVersion, $matches) !== 1) {
+            return null;
+        }
+
+        return (int) $matches[1] + 1;
+    }
+
+    /**
      * The JavaScript lockfile the npm packages came from. A snapshot built
      * by hand (the web scanner) with npm packages but no file name came
      * from `package-lock.json`, the only format it accepts.
