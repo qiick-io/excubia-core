@@ -241,16 +241,20 @@ it('aggregates requests by route name, method and status class', function () {
     bootRuntimeProject($this->app, ['enabled' => true]);
     Route::get('/users/{id}', fn () => 'ok')->name('users.show');
     Route::post('/broken', fn () => abort(500));
+    Route::get('/mcp/{server}', fn () => 'ok');
 
     $this->get('/users/1')->assertOk();
     $this->get('/users/2')->assertOk();
     $this->post('/broken')->assertStatus(500);
+    $this->get('/mcp/secret-id-42?token=abc')->assertOk();
+    $this->get('/no-such-page')->assertNotFound();
 
     $aggregates = RuntimeBufferService::merge(bufferedRuntime($this->app));
     $named = collect($aggregates)->firstWhere('route', 'users.show');
-    $unnamed = collect($aggregates)->firstWhere('route', 'unnamed');
+    $unnamed = collect($aggregates)->firstWhere('route', '/broken');
 
-    expect($aggregates)->toHaveCount(2)
+    expect(collect($aggregates)->pluck('route')->sort()->values()->all())->toBe(['/broken', '/mcp/{server}', 'unnamed', 'users.show'])
+        ->and(json_encode($aggregates))->not->toContain('secret-id-42')->not->toContain('token=abc')
         ->and($named)->toMatchArray(['type' => 'request', 'method' => 'GET', 'statusClass' => '2xx', 'count' => 2, 'errorCount' => 0, 'sampleRate' => 1.0])
         ->and($named['bucket'])->toMatch('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00Z$/')
         ->and($named['totalMs'])->toBeGreaterThanOrEqual($named['maxMs'])

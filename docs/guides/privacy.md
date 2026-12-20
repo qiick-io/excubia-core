@@ -69,7 +69,7 @@ Each check that would send names (`composer-advisories`, `npm-advisories`, `comp
 
 Off until `runtime.enabled` is true. Sends only these aggregates per UTC minute, each with `count`, `errorCount`, `totalMs`, `maxMs`, a latency `histogram` (counts per fixed duration bucket, no individual timings) and its `sampleRate` (`docs/runtime-schema.json`):
 
-- requests: route name (or `unnamed`), HTTP method, status class (`2xx`, …);
+- requests: route name (the URI template, such as `/users/{user}`, for a route without a name; `unnamed` without a matched route), HTTP method, status class (`2xx`, …);
 - slow queries: SQL text without bindings, with inline literals (single-quoted strings, numbers, hex and dollar-quoted literals) replaced by `?`; double-quoted and backtick-quoted identifiers stay, and the connection name;
 - jobs: job class, queue and connection names, `processed` or `failed`;
 - scheduled tasks (with a `taskId`, sha256 of the name and the cron expression, #146): the description you set (paths relative to the project, secrets such as `token=…` masked as in exception messages), else `artisan <command name>` for Artisan commands or the executable's file name for `exec()` tasks, never their arguments, else `Closure`; `finished`, `failed` or `skipped`;
@@ -77,7 +77,7 @@ Off until `runtime.enabled` is true. Sends only these aggregates per UTC minute,
 
 Added in 1.0.0-beta.2 and off until each one is switched on (each with `count`, `errorCount`, its `sampleRate` and the metrics named here):
 
-- request memory (`requestMemory`): route name (or `unnamed`), HTTP method, peak MB (`totalMb`, `maxMb`);
+- request memory (`requestMemory`): route name (the URI template, such as `/users/{user}`, for a route without a name; `unnamed` without a matched route), HTTP method, peak MB (`totalMb`, `maxMb`);
 - job memory (`jobMemory`): job class and queue name, peak MB;
 - queue wait (`queueWait`): job class and queue name, wait in ms. To measure it, Excubia adds an `excubiaQueuedAt` timestamp to every job payload it pushes;
 - cache (`cache`): store name and the key prefix before the first `:` or `.`, through the exception message masks; a prefix that still holds a digit, `@`, a space or other punctuation, hex-only text or only a mask placeholder is `[masked]`. Counts of hits, misses, writes and deletes. Never the whole key or the value;
@@ -85,7 +85,7 @@ Added in 1.0.0-beta.2 and off until each one is switched on (each with `count`, 
 - notifications (`notifications`): notification class and channel name, sent and failed counts. Never the notifiable or the content;
 - log levels (`logLevels`): the level, the name of the configured log channel (#174) and a count. Never the message or the context;
 - PHP deprecations (`deprecations`): the source (`app`, `vendor/<vendor>/<package>` or `unknown`), the deprecation message through the exception message masks (paths made relative or reduced to the file name, secrets, emails, ids and long numbers masked) and cut to 300 characters, the PHP major and minor version, and a count. Never the file path, the line or the stack;
-- duplicate queries (`duplicateQueries`, 1.0.0-beta.2): for a query that runs at least `threshold` times in one request or job, whether it was a `request` or a `job`, the route name (or `unnamed`) or the job class, the SQL text with inline literals replaced by `?`, `IN (…)` for lists and whitespace collapsed, the connection name, and how many times it ran (`totalRepeats`, `maxRepeats`). Never the bindings;
+- duplicate queries (`duplicateQueries`, 1.0.0-beta.2): for a query that runs at least `threshold` times in one request or job, whether it was a `request` or a `job`, the route name (the URI template, such as `/users/{user}`, for a route without a name; `unnamed` without a matched route) or the job class, the SQL text with inline literals replaced by `?`, `IN (…)` for lists and whitespace collapsed, the connection name, and how many times it ran (`totalRepeats`, `maxRepeats`). Never the bindings;
 - server metrics (`server`, 1.0.0-beta.2): `EXCUBIA_SERVER_NAME` or `runtime.server.name`, else the first 12 hex characters of sha256(hostname + sha256(app key)), with the load average over 1, 5 and 15 minutes, the CPU core count, memory used and total in MiB, and used and total size in GiB of the disk that holds `storage/`; inside a container (#173) also the CPU quota in cores (`cpuLimit`) and the boolean `isContainer`, with the container's memory. Never the hostname, an IP address, the storage path or the cgroup path;
 - Artisan commands (`commands`, 1.0.0-beta.2): the command name, the exit code class (`0`, `1` or `other`) and the duration. Never the arguments or options.
 - health samples (`health`, 1.0.0-beta.3, #188): the server name as for server metrics, and per check of `runtime.health.checks` the check id, its status, the most serious severity, the number of warn and fail findings and their fingerprints (sha256 of check id, subject and advisory id, as in the report). Never a finding message, subject, fix hint or detail value, so never a connection, queue, store or disk name; the probes only touch local services and never call a data source.

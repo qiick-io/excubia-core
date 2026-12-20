@@ -112,7 +112,7 @@ use WeakReference;
  * when it stops). Nothing is sent from here: `excubia:push-runtime` sends
  * the buffer.
  *
- * What is kept: route names (or `unnamed`), HTTP methods and status classes,
+ * What is kept: route names (or the URI template of a route without a name, such as `/users/{user}`, and `unnamed` without a matched route), HTTP methods and status classes,
  * SQL text without bindings (quoted literals masked) and the connection name,
  * job class, queue and connection names, scheduled task names and ids
  * (`ScheduledTaskIdentityService`), outgoing hosts, peak memory, queue wait
@@ -682,9 +682,8 @@ final class RuntimeCollectorService
     {
         $this->guard(function () use ($event): void {
             $route = $event->request->route();
-            $routeName = $route instanceof Route ? $route->getName() : null;
             $dimensions = [
-                'route' => is_string($routeName) && $routeName !== '' ? $routeName : 'unnamed',
+                'route' => self::routeLabel($route),
                 'method' => strtoupper($event->request->getMethod()),
             ];
 
@@ -706,6 +705,21 @@ final class RuntimeCollectorService
                 $this->recordQueryShapes('request', $dimensions['route']);
             }
         });
+    }
+
+    /**
+     * The route name, else its URI template (`Route::uri()`, parameters stay `{placeholders}`), so an app
+     * of unnamed routes still shows which endpoint is slow without a raw URL, id or query string.
+     */
+    private static function routeLabel(mixed $route): string
+    {
+        if (! $route instanceof Route) {
+            return 'unnamed';
+        }
+
+        $name = $route->getName();
+
+        return is_string($name) && $name !== '' ? $name : '/'.ltrim($route->uri(), '/');
     }
 
     public function recordQuery(QueryExecuted $event): void
