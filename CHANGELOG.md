@@ -7,12 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-rc.3] - 2026-12-20
+
+Third release candidate of 1.0. Runtime requests of routes without a name now carry their URI template instead of `unnamed` (#327): the value of an existing dimension changes, no field is added or removed, `schemaVersion` of the push contracts stays 1. The package now requires PHP 8.4 (#293). The rest are fixes and dependency updates.
+
 ### Security
 
 - Require patched Symfony HttpClient releases (7.4.27+, 8.1.15+ within 8.1, or 8.2.2+) and refresh the development and GitHub Action lockfiles for the upstream security fixes.
 
 ### Changed
 
+- Require PHP 8.4 or later (`composer.json` `php` is `^8.4`, was `^8.2`) (#293). Projects on PHP 8.2 or 8.3 stay on rc.2.
 - A request whose route has no name is recorded under its URI template (`/mcp/{server}`, from `Route::uri()`, never the URL, an id or a query string) instead of `unnamed` (#326). The `route` dimension of `request` and `requestMemory` entries changes value only; `unnamed` stays for a request without a matched route.
 - CI checks every pull request title as a Conventional Commit with the fleet's shared commitlint workflow (`pr-title / commitlint`, item 210), validates `composer.json` strictly before installing, and pins the standards drift check to the commit of app-ui `v0.11.0` instead of the tag.
 
@@ -209,7 +214,8 @@ First beta of 1.0. Every 1.0 feature is in, and the public contracts listed in [
 
 - Initial `qiick/excubia-core` release: standalone `vendor/bin/excubia check` CLI, optional Artisan alias `excubia:check`, nine health checks, `table` / `json` / `markdown` formats, `excubia.json` config, and local response cache.
 
-[Unreleased]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.2...HEAD
+[Unreleased]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.3...HEAD
+[1.0.0-rc.3]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.2...v1.0.0-rc.3
 [1.0.0-rc.2]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.1...v1.0.0-rc.2
 [1.0.0-rc.1]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-beta.4...v1.0.0-rc.1
 [1.0.0-beta.4]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-beta.3...v1.0.0-beta.4
