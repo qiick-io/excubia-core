@@ -211,5 +211,5 @@ Everything not in the table is internal and can change in any release:
 
 1. Check [`docs/VERSIONING.md`](./VERSIONING.md): an addition is a minor, a removal or an incompatible change waits for a major (with a deprecation first).
 2. Update `tests/Fixtures/Contracts/public-contracts.json` with the new values from the test failure.
-3. Update this table, the user docs and the schema `description`s, and add a CHANGELOG entry.
+3. Update this table, the user docs and the schema `description`s, and add a `changelog.d/` fragment.
 4. When a schema's version field changes (`schemaVersion`, `protocolVersion`), bump its `x-excubia-version` too.

@@ -232,7 +232,7 @@ Run all three before every push. CI (`.github/workflows/ci.yml`) runs PHP 8.3/8.
 - `declare(strict_types=1);` in every PHP file. The package floor is PHP `^8.2`; Pest runs on PHP 8.3+, there is no PHP 8.2 Pest job.
 - Tests: no real network (fake `HttpClientContract` + recorded responses in `tests/Fixtures/Responses/`).
 - Privacy is a feature: only package names and versions leave the machine toward public data sources. The only other destination is the user's own `excubia-app`, through the opt-in push (`docs/SPEC.md` section 13). Never send file contents, absolute paths, hostnames or `.env` values. No telemetry to qiick or third parties.
-- Report JSON shape (`docs/report-schema.json`), check ids and exit codes are public contracts: change them only when the issue says so, and update schema, README and CHANGELOG together.
+- Report JSON shape (`docs/report-schema.json`), check ids and exit codes are public contracts: change them only when the issue says so, and update schema and README and add a `changelog.d/` fragment together.
 - Releases also cover Packagist publishing. Claiming the Packagist vendor `qiick` and the trademark search before `v0.1.0` are human steps (`docs/SPEC.md` D5 and D13).
 
 ## Git and PR workflow
@@ -247,6 +247,8 @@ One issue → one branch → one PR. Never commit directly to `develop` or `main
 6. `gh pr create --base develop --title "<conventional title>" --body "Closes #<issue>…"` using `.github/pull_request_template.md`.
 7. `gh pr merge --auto --squash` and move on to the next issue. Do not wait for CI; if it goes red, fix it in the same branch.
 8. `git checkout develop && git pull --ff-only && git branch -d <branch>`.
+
+For a user-visible change, add a fragment `changelog.d/<pr-or-branch-slug>.md` (see [`changelog.d/README.md`](changelog.d/README.md)). Never add entries to `CHANGELOG.md`.
 
 `develop` is the integration branch (PR required, no review). `main` is releases only (1 review).
 
