@@ -23,7 +23,7 @@ That is all that is needed. Each type can be switched off or sampled:
 {
   "runtime": {
     "enabled": true,
-    "bufferMaxBytes": 1048576,
+    "bufferMaxBytes": 8388608,
     "requests": { "enabled": true, "sampleRate": 1 },
     "slowQueries": { "enabled": true, "sampleRate": 1, "thresholdMs": 1000 },
     "jobs": { "enabled": true, "sampleRate": 1 },
@@ -75,11 +75,11 @@ The provider reads `excubia.json` at boot. With `php artisan config:cache` that 
 php artisan schedule:list
 ```
 
-With `runtime.enabled` true you see `php artisan excubia:push-runtime` every minute, next to `php artisan excubia:heartbeat`.
+With `runtime.enabled` true you see `php artisan excubia:push-runtime` every 15 minutes, next to `php artisan excubia:heartbeat`.
 
 ## 3. Send
 
-The scheduler sends every minute. To send by hand:
+The scheduler sends every 15 minutes; change it with [`schedule.pushRuntimeMinutes`](./configuration.md#schedule). To send by hand:
 
 ```bash
 php artisan excubia:push-runtime
@@ -101,7 +101,7 @@ It prints `Sent N runtime batches to excubia-app.`, `No runtime data to send.`, 
 - The aggregates are written to a local buffer under `storage/excubia/runtime/` when the request or command ends, and after each queued job or scheduled task. Nothing is sent during a request.
 - `excubia:push-runtime` claims the buffer into batch files and sends them oldest first to `POST {url}/api/runtime`. A batch is deleted only after a 2xx answer. When the app is down, batches are kept and resent with the same `batchId`, so the app stores each once.
 - A batch holds at most 512 KB of entries, measured as the push body encodes them (it escapes `/` and non-ASCII characters, so it is larger than the buffer file). That is half of excubia-app's default body limit (`EXCUBIA_PUSH_MAX_KILOBYTES`, 1024 KB), so a full buffer is sent as several batches. If the app still answers `413` (payload too large), for example because its limit is lower, the batch is split in two halves, and so on down to single entries. Each half gets a batch id derived from its parent, so a half that is kept after a failure is resent with the same id and stored once. An entry the app refuses even alone is dropped, and the command prints how many on stderr (`Dropped 1 runtime aggregate larger than excubia-app accepts (HTTP 413).`). The exception buffer works the same way.
-- The buffer is capped by `runtime.bufferMaxBytes` (default 1 MiB). Past the cap the oldest entries are dropped, so an unreachable app never fills the disk.
+- The buffer is capped by `runtime.bufferMaxBytes` (default 8 MiB). Past the cap the oldest entries are dropped, so an unreachable app never fills the disk.
 - Every listener catches its own errors: an error inside Excubia never reaches your app. The collector costs about 0.15–0.5 ms per request with every type on, cache and log listeners included (`vendor/bin/pest --group=benchmark`).
 
 | Type | Laravel event | Error when |
@@ -151,7 +151,7 @@ Notes on the newer types:
 
 ### Server metrics
 
-With `runtime.server.enabled`, every `excubia:push-runtime` run (each minute, on every server that runs the scheduler) first takes one sample of the machine and sends it with the batch, as `server` aggregates (1.0.0-beta.2, #149):
+With `runtime.server.enabled`, every `excubia:push-runtime` run (every `schedule.pushRuntimeMinutes`, on every server that runs the scheduler) first takes one sample of the machine and sends it with the batch, as `server` aggregates (1.0.0-beta.2, #149):
 
 | Field | Linux | macOS and others |
 | --- | --- | --- |

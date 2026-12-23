@@ -21,8 +21,12 @@ use Qiick\Excubia\Exceptions\InvalidConfigurationException;
  * `isStrict` is the `strict` key: data-source failures exit 3 (`--strict`).
  * `isHealthEndpointEnabled` and `healthEndpointPath` are the `healthEndpoint`
  * keys read by the Laravel provider (`docs/health-endpoint.md`).
- * The posture thresholds default to a scheduler heartbeat older than 10
- * minutes and failed jobs older than 24 hours (high instead of medium).
+ * `heartbeatIntervalMinutes` and `pushRuntimeIntervalMinutes` are the
+ * `schedule` keys: how often the Laravel provider schedules
+ * `excubia:heartbeat` and `excubia:push-runtime` (default 15, a divisor of 60
+ * up to 30, so every app runs them at the same minutes of the hour).
+ * The posture thresholds default to a scheduler heartbeat older than two
+ * heartbeat intervals (30 minutes) and failed jobs older than 24 hours (high instead of medium).
  * The infrastructure thresholds default to a disk warning at 80 % used and
  * a failure at 90 %, and a queue backlog warning when the oldest pending job
  * waits 15 minutes or a queue holds 1000 pending jobs.
@@ -56,6 +60,12 @@ final readonly class ExcubiaConfigurationData
 {
     public const DEFAULT_HEALTH_ENDPOINT_PATH = 'excubia/health';
 
+    /** Minutes between two runs of `excubia:heartbeat` and `excubia:push-runtime`: low, so a database that suspends when idle can. */
+    public const DEFAULT_INTERVAL_MINUTES = 15;
+
+    /** A longer interval would leave less than two samples in the hour excubia-app judges health on. */
+    public const INTERVAL_MINUTES = [1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30];
+
     private const PACKAGE_PATTERN_SYNTAX = '#^[A-Za-z0-9@/._~*?-]+$#';
 
     /**
@@ -87,7 +97,7 @@ final readonly class ExcubiaConfigurationData
         public bool $isStrict = false,
         public bool $isHealthEndpointEnabled = false,
         public string $healthEndpointPath = self::DEFAULT_HEALTH_ENDPOINT_PATH,
-        public int $schedulerHeartbeatStaleAfterMinutes = 10,
+        public int $schedulerHeartbeatStaleAfterMinutes = 2 * self::DEFAULT_INTERVAL_MINUTES,
         public int $failedJobHighSeverityAfterHours = 24,
         public RuntimeConfigurationData $runtime = new RuntimeConfigurationData,
         public ExceptionConfigurationData $exceptions = new ExceptionConfigurationData,
@@ -110,7 +120,15 @@ final readonly class ExcubiaConfigurationData
         public int $redisMemoryWarnAtPercentUsed = 80,
         public int $redisMemoryFailAtPercentUsed = 90,
         public array $redisMemoryConnectionNames = [],
+        public int $heartbeatIntervalMinutes = self::DEFAULT_INTERVAL_MINUTES,
+        public int $pushRuntimeIntervalMinutes = self::DEFAULT_INTERVAL_MINUTES,
     ) {
+        foreach (['heartbeatMinutes' => $this->heartbeatIntervalMinutes, 'pushRuntimeMinutes' => $this->pushRuntimeIntervalMinutes] as $key => $minutes) {
+            if (! in_array($minutes, self::INTERVAL_MINUTES, true)) {
+                throw new InvalidConfigurationException('schedule.'.$key.' must be one of '.implode(', ', self::INTERVAL_MINUTES).'.');
+            }
+        }
+
         if ($this->staleAfterMonths < 1) {
             throw new InvalidConfigurationException('staleAfterMonths must be at least 1.');
         }

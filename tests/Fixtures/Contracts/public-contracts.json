@@ -13,7 +13,7 @@
         "docs/runtime-schema.json": {
             "$id": "https://raw.githubusercontent.com/qiick-io/excubia-core/main/docs/runtime-schema.json",
             "x-excubia-version": 1,
-            "sha256": "fc2d5ffa6137fed73324c653eb19d6842c6e882579fd6d253d6d709c30c5a2f9"
+            "sha256": "124b79679ef07d0f555a2208a31c95454ca1f8589e35501138101e9e46a0cae2"
         },
         "docs/exception-schema.json": {
             "$id": "https://raw.githubusercontent.com/qiick-io/excubia-core/main/docs/exception-schema.json",
@@ -23,7 +23,7 @@
         "excubia.schema.json": {
             "$id": "https://raw.githubusercontent.com/qiick-io/excubia-core/main/excubia.schema.json",
             "x-excubia-version": 1,
-            "sha256": "b402381ce4736bd0dcc136096be6acda3619f7d24a15f691b57cd92722643bf8"
+            "sha256": "71b024c6bd0eddf3e3f7800aa1a0ce0a55ea244ec82d36346a0ab6fd4b3479eb"
         }
     },
     "checkIds": [
@@ -263,8 +263,8 @@
     },
     "laravel": {
         "schedule": {
-            "excubia:heartbeat": "* * * * *",
-            "excubia:push-runtime": "* * * * *"
+            "excubia:heartbeat": "*/15 * * * *",
+            "excubia:push-runtime": "*/15 * * * *"
         },
         "routes": {
             "excubia.health": {
