@@ -102,7 +102,7 @@ Symfony Console's global options (`-q`, `-v`, `--version`, …) come with the fr
 
 ### Scheduled entries and heartbeat keys
 
-The service provider schedules `excubia:heartbeat` every minute (`* * * * *`), always, and `excubia:push-runtime` every minute when `runtime.enabled` or `exceptions.enabled` is true.
+The service provider schedules `excubia:heartbeat` every `schedule.heartbeatMinutes`, always, and `excubia:push-runtime` every `schedule.pushRuntimeMinutes` when `runtime.enabled` or `exceptions.enabled` is true. Both default to 15 (`*/15 * * * *`); up to 1.0.0-rc.3 both ran every minute.
 
 Scheduler heartbeat (#205): `excubia:heartbeat` stores the time of its run under the cache key `excubia:scheduler-heartbeat` in the app's default cache store. Value: an integer, the Unix time in seconds (UTC); no expiry, overwritten on every run. Readers in the same app and cache store, such as `laravel-scheduler-heartbeat` and the excubia-app System page, take a missing or non-integer value as "the scheduler never ran". The key name and the value format are stable (`ExcubiaHeartbeatCommand::CACHE_KEY`, snapshot `artisan.heartbeatCacheKey`, and `tests/Laravel/ScheduleAndRouteContractTest.php` checks this paragraph against the constant and the stored value).
 
@@ -112,7 +112,7 @@ The health endpoint (#172, additive) stores a web-SAPI snapshot of the OPcache s
 
 ### Configuration and environment
 
-- `excubia.json` keys: every key in `excubia.schema.json` (`failOn`, `includeDev`, `strict`, `checks.*`, `ignore[]`, `cache`, `release`, `app`, `privacy`, `healthEndpoint`, `runtime`, `exceptions`), with the types and defaults in the [configuration reference](./guides/configuration.md). Unknown keys stay a configuration error.
+- `excubia.json` keys: every key in `excubia.schema.json` (`failOn`, `includeDev`, `strict`, `checks.*`, `ignore[]`, `cache`, `release`, `app`, `privacy`, `healthEndpoint`, `runtime`, `exceptions`, `schedule`), with the types and defaults in the [configuration reference](./guides/configuration.md). Unknown keys stay a configuration error.
 - Environment variables: `EXCUBIA_APP_URL` and `EXCUBIA_APP_TOKEN` (override `app.url` / `app.token`), `EXCUBIA_RELEASE` (release identifier, #129), `EXCUBIA_HEALTH_SECRET` (health endpoint secret, at least 32 characters), `EXCUBIA_SERVER_NAME` (server name of `server` runtime aggregates, wins over `runtime.server.name`, #162; an invalid value falls back to the hashed id with a warning), `EXCUBIA_INSIDE_SCHEDULER` (set to `1` by Excubia itself while `schedule:run`, `schedule:work` or `schedule:test` runs, so the task processes it starts are not counted as `command`, #152; not meant to be set by hand), `GITHUB_TOKEN` (optional, GitHub API rate limit). The release is also read, in this order, from `GITHUB_SHA`, `CI_COMMIT_SHA`, `VERCEL_GIT_COMMIT_SHA`, `FORGE_DEPLOY_COMMIT` and `LARAVEL_CLOUD_COMMIT` (`ReleaseService::PLATFORM_VARIABLES`); this list and order are part of the contract.
 
 ### Push protocol

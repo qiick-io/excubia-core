@@ -38,8 +38,8 @@ use Throwable;
  * `docs/runtime-schema.json`) and the buffered exception groups
  * (`POST {url}/api/exceptions`, `docs/exception-schema.json`). Each buffer
  * is sent only when its opt-in is on (`runtime.enabled`,
- * `exceptions.enabled`); the provider schedules the command every minute
- * when either is.
+ * `exceptions.enabled`); the provider schedules the command every
+ * `schedule.pushRuntimeMinutes` (default 15) when either is.
  *
  * Batches are sent oldest first and deleted only after a 2xx answer. On the
  * first failure the run stops and keeps that batch and every later one; the
@@ -73,7 +73,7 @@ use Throwable;
  * each runtime batch the Laravel environment (`app.env`, #203).
  *
  * ponytail: the release is the one at send time, not at record time, so a
- * batch recorded in the minute before a deploy, or kept after a failure, is
+ * batch recorded in the minutes before a deploy, or kept after a failure, is
  * labelled with the new release; record it per buffered line if the app
  * ever needs that precision.
  *

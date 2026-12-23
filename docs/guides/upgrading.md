@@ -29,7 +29,7 @@ If you run `php artisan excubia:check` in CI with the default `--fail-on=high`, 
 
 ## A scheduled heartbeat (check)
 
-The service provider now schedules `php artisan excubia:heartbeat` every minute. It writes one cache key, `excubia:scheduler-heartbeat`, in the default cache store and nothing else. It appears in `php artisan schedule:list`. It needs no setup beyond the usual `schedule:run` cron.
+The service provider now schedules `php artisan excubia:heartbeat` every 15 minutes (`schedule.heartbeatMinutes`). It writes one cache key, `excubia:scheduler-heartbeat`, in the default cache store and nothing else. It appears in `php artisan schedule:list`. It needs no setup beyond the usual `schedule:run` cron.
 
 ## New report fields
 
@@ -58,7 +58,7 @@ All optional, all off or unchanged by default. An existing 0.1.x file stays vali
 | Key | For |
 | --- | --- |
 | `strict` | Strict mode |
-| `checks.laravel-scheduler-heartbeat.staleAfterMinutes` | Posture check threshold, default `10` |
+| `checks.laravel-scheduler-heartbeat.staleAfterMinutes` | Posture check threshold, default two heartbeat intervals (`30`) |
 | `checks.laravel-scheduler-heartbeat.lateAfterMinutes` | Late-run grace for excubia-app (#146), default `5` |
 | `checks.laravel-failed-jobs.highSeverityAfterHours` | Posture check threshold, default `24` |
 | `app` | [Push to excubia-app](./excubia-app.md) |

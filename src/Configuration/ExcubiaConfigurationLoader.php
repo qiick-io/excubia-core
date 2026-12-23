@@ -27,6 +27,9 @@ use Qiick\Excubia\Exceptions\InvalidConfigurationException;
  */
 final class ExcubiaConfigurationLoader
 {
+    /** The heartbeat staleness default is two intervals, but never less: a short interval must not flag one slow run. */
+    private const MINIMUM_HEARTBEAT_STALE_MINUTES = 10;
+
     /**
      * @param  array<string, string>|null  $environment  tests pass variables here; null reads getenv()
      */
@@ -55,14 +58,15 @@ final class ExcubiaConfigurationLoader
      */
     private function fromDocument(array $document): ExcubiaConfigurationData
     {
-        $this->rejectUnknownKeys($document, ['$schema', 'failOn', 'includeDev', 'checks', 'ignore', 'cache', 'app', 'strict', 'healthEndpoint', 'runtime', 'exceptions', 'privacy', 'release'], 'excubia.json');
+        $this->rejectUnknownKeys($document, ['$schema', 'failOn', 'includeDev', 'checks', 'ignore', 'cache', 'app', 'strict', 'healthEndpoint', 'runtime', 'exceptions', 'privacy', 'release', 'schedule'], 'excubia.json');
         $defaults = ExcubiaConfigurationData::defaults();
 
         if (array_key_exists('$schema', $document) && ! is_string($document['$schema'])) {
             throw new InvalidConfigurationException('$schema must be a string.');
         }
 
-        $checks = $this->checks($document['checks'] ?? [], $defaults);
+        $schedule = $this->schedule($document['schedule'] ?? []);
+        $checks = $this->checks($document['checks'] ?? [], $defaults, $schedule['heartbeatMinutes']);
         $cache = $this->cache($document['cache'] ?? []);
         $app = $this->app($document['app'] ?? []);
         $healthEndpoint = $this->healthEndpoint($document['healthEndpoint'] ?? []);
@@ -105,7 +109,31 @@ final class ExcubiaConfigurationLoader
             redisMemoryWarnAtPercentUsed: $checks['redisMemoryWarnAtPercentUsed'],
             redisMemoryFailAtPercentUsed: $checks['redisMemoryFailAtPercentUsed'],
             redisMemoryConnectionNames: $checks['redisMemoryConnectionNames'],
+            heartbeatIntervalMinutes: $schedule['heartbeatMinutes'],
+            pushRuntimeIntervalMinutes: $schedule['pushRuntimeMinutes'],
         );
+    }
+
+    /**
+     * How often the Laravel provider schedules its own commands. The allowed
+     * values are checked by the data object.
+     *
+     * @return array{heartbeatMinutes: int, pushRuntimeMinutes: int}
+     *
+     * @throws InvalidConfigurationException
+     */
+    private function schedule(mixed $schedule): array
+    {
+        if (! is_array($schedule)) {
+            throw new InvalidConfigurationException('schedule must be an object.');
+        }
+
+        $this->rejectUnknownKeys($schedule, ['heartbeatMinutes', 'pushRuntimeMinutes'], 'schedule');
+
+        return [
+            'heartbeatMinutes' => $this->integer($schedule['heartbeatMinutes'] ?? ExcubiaConfigurationData::DEFAULT_INTERVAL_MINUTES, 'schedule.heartbeatMinutes'),
+            'pushRuntimeMinutes' => $this->integer($schedule['pushRuntimeMinutes'] ?? ExcubiaConfigurationData::DEFAULT_INTERVAL_MINUTES, 'schedule.pushRuntimeMinutes'),
+        ];
     }
 
     /**
@@ -424,7 +452,7 @@ final class ExcubiaConfigurationLoader
      *     redisMemoryConnectionNames: list<string>
      * }
      */
-    private function checks(mixed $checks, ExcubiaConfigurationData $defaults): array
+    private function checks(mixed $checks, ExcubiaConfigurationData $defaults, int $heartbeatIntervalMinutes): array
     {
         if (! is_array($checks)) {
             throw new InvalidConfigurationException('checks must be an object.');
@@ -444,7 +472,7 @@ final class ExcubiaConfigurationLoader
             'phpWarnDaysBeforeEndOfLife' => $this->integerSetting($checks, 'php-eol', 'warnDaysBeforeEol', $defaults->phpWarnDaysBeforeEndOfLife),
             'laravelWarnDaysBeforeEndOfLife' => $this->integerSetting($checks, 'laravel-eol', 'warnDaysBeforeEol', $defaults->laravelWarnDaysBeforeEndOfLife),
             'isNodeEndOfLifeCheckEnabled' => $this->booleanSetting($checks, 'node-eol', 'enabled', $defaults->isNodeEndOfLifeCheckEnabled),
-            'schedulerHeartbeatStaleAfterMinutes' => array_key_exists('staleAfterMinutes', $schedulerHeartbeat) ? $this->integer($schedulerHeartbeat['staleAfterMinutes'], 'checks.laravel-scheduler-heartbeat.staleAfterMinutes') : $defaults->schedulerHeartbeatStaleAfterMinutes,
+            'schedulerHeartbeatStaleAfterMinutes' => array_key_exists('staleAfterMinutes', $schedulerHeartbeat) ? $this->integer($schedulerHeartbeat['staleAfterMinutes'], 'checks.laravel-scheduler-heartbeat.staleAfterMinutes') : max(self::MINIMUM_HEARTBEAT_STALE_MINUTES, 2 * $heartbeatIntervalMinutes),
             'schedulerLateAfterMinutes' => array_key_exists('lateAfterMinutes', $schedulerHeartbeat) ? $this->integer($schedulerHeartbeat['lateAfterMinutes'], 'checks.laravel-scheduler-heartbeat.lateAfterMinutes') : $defaults->schedulerLateAfterMinutes,
             'failedJobHighSeverityAfterHours' => $this->integerSetting($checks, 'laravel-failed-jobs', 'highSeverityAfterHours', $defaults->failedJobHighSeverityAfterHours),
             'databaseConnectionNames' => $this->stringList($database['connections'] ?? [], 'checks.laravel-database.connections'),

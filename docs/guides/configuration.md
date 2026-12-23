@@ -22,7 +22,7 @@ Every key with its default value, except `$schema`, `ignore` and `app`, which ha
     "php-eol": { "warnDaysBeforeEol": 180 },
     "laravel-eol": { "warnDaysBeforeEol": 180 },
     "node-eol": { "enabled": true },
-    "laravel-scheduler-heartbeat": { "staleAfterMinutes": 10, "lateAfterMinutes": 5 },
+    "laravel-scheduler-heartbeat": { "staleAfterMinutes": 30, "lateAfterMinutes": 5 },
     "laravel-failed-jobs": { "highSeverityAfterHours": 24 },
     "dependency-licenses": { "allowed": [], "denied": [], "includeDev": false },
     "laravel-database": { "connections": [] },
@@ -48,9 +48,10 @@ Every key with its default value, except `$schema`, `ignore` and `app`, which ha
   "privacy": { "skipPackages": [] },
   "app": { "url": "https://excubia.example.com" },
   "healthEndpoint": { "enabled": false, "path": "excubia/health" },
+  "schedule": { "heartbeatMinutes": 15, "pushRuntimeMinutes": 15 },
   "runtime": {
     "enabled": false,
-    "bufferMaxBytes": 1048576,
+    "bufferMaxBytes": 8388608,
     "requests": { "enabled": true, "sampleRate": 1 },
     "slowQueries": { "enabled": true, "sampleRate": 1, "thresholdMs": 1000 },
     "jobs": { "enabled": true, "sampleRate": 1 },
@@ -81,7 +82,7 @@ Every key with its default value, except `$schema`, `ignore` and `app`, which ha
     "enabled": false,
     "maskPatterns": [],
     "ignore": [],
-    "bufferMaxBytes": 1048576
+    "bufferMaxBytes": 8388608
   }
 }
 ```
@@ -95,6 +96,22 @@ Every key with its default value, except `$schema`, `ignore` and `app`, which ha
 | `includeDev` | boolean | `true` | Scan `packages-dev` too. `--no-dev` sets it to `false`. |
 | `strict` | boolean | `false` | Exit `3` when a check was skipped because a data source failed; `push` then sends nothing. Same as `--strict`, which wins over `false`. |
 | `release` | string | — | Release identifier of the deployed code, sent as `release` with reports, runtime and exception batches (see [release identifier](#release-identifier)). Wins over `EXCUBIA_RELEASE` and the CI variables. |
+
+### Schedule
+
+How often the Laravel provider runs its own two commands, in minutes: `1`, `2`, `3`, `4`, `5`, `6`, `10`, `12`, `15`, `20` or `30`. They run at the minutes of the hour the interval divides, so apps that push to the same excubia-app do it at the same time.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `schedule.heartbeatMinutes` | `15` | `excubia:heartbeat`: one write to the default cache store. |
+| `schedule.pushRuntimeMinutes` | `15` | `excubia:push-runtime`, scheduled when `runtime.enabled` or `exceptions.enabled` is true. |
+
+The default lets a database that suspends when idle (yours and the one of excubia-app) sleep between runs. What a longer interval changes:
+
+- Runtime rows keep the minute they were recorded in: charts are as detailed, only later. `server` and `health` are samples taken by the run, so there is one per interval.
+- An exception, a failed task or a failing check reaches excubia-app up to one interval later. Set `pushRuntimeMinutes` to `1` where minutes matter.
+- Unsent data waits in `storage/excubia/`. A deploy that replaces that directory loses what was recorded since the last push: keep `storage/` across deploys, or run `php artisan excubia:push-runtime` on the running instance first.
+- On excubia-app, `EXCUBIA_PUSH_INTERVAL_MINUTES` must be at least the longest interval of its projects, or they show as silent.
 
 ### Release identifier
 
@@ -123,7 +140,7 @@ The value is up to 100 characters of `A-Z a-z 0-9 . _ + / @ -`. Anything else is
 | `checks.node-eol` | object | | Settings of `node-eol`. |
 | `checks.node-eol.enabled` | boolean | `true` | `false` reports `node-eol` as `skipped` (`not-applicable`). |
 | `checks.laravel-scheduler-heartbeat` | object | | Settings of `laravel-scheduler-heartbeat`. |
-| `checks.laravel-scheduler-heartbeat.staleAfterMinutes` | integer ≥ 1 | `10` | Warn when the heartbeat written by `excubia:heartbeat` is older than this many minutes. |
+| `checks.laravel-scheduler-heartbeat.staleAfterMinutes` | integer ≥ 1 | two `schedule.heartbeatMinutes`, at least `10` (`30`) | Warn when the heartbeat written by `excubia:heartbeat` is older than this many minutes. |
 | `checks.laravel-scheduler-heartbeat.lateAfterMinutes` | integer ≥ 1 | `5` | Grace for missed-run detection in excubia-app (#146): sent as `lateAfterMinutes` on each report `schedule` entry; a scheduled task counts as late when no run of it started within this many minutes of a due time. Excubia itself does not compute missed runs. |
 | `checks.laravel-failed-jobs` | object | | Settings of `laravel-failed-jobs`. |
 | `checks.laravel-failed-jobs.highSeverityAfterHours` | integer ≥ 1 | `24` | Failed jobs warn at medium, and at high once the oldest is at least this many hours old. |
@@ -252,8 +269,8 @@ See the [runtime monitoring guide](./runtime-monitoring.md). Off by default; onl
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `runtime` | object | | Opt-in runtime aggregates, Laravel only. |
-| `runtime.enabled` | boolean | `false` | Register the listeners and schedule `excubia:push-runtime` every minute. |
-| `runtime.bufferMaxBytes` | integer ≥ 4096 | `1048576` | Size cap of `storage/excubia/runtime/`. The oldest entries are dropped first. |
+| `runtime.enabled` | boolean | `false` | Register the listeners and schedule `excubia:push-runtime` ([`schedule`](#schedule)). |
+| `runtime.bufferMaxBytes` | integer ≥ 4096 | `8388608` | Size cap of `storage/excubia/runtime/`. The oldest entries are dropped first. |
 | `runtime.requests` | object | | Incoming HTTP requests. |
 | `runtime.requests.enabled` | boolean | `true` | Collect requests while `runtime.enabled` is true. |
 | `runtime.requests.sampleRate` | number 0–1 | `1` | Share of requests recorded. |
@@ -344,10 +361,10 @@ See the [exception capture guide](./exception-capture.md). Off by default and in
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `exceptions` | object | | Opt-in exception capture, Laravel only. |
-| `exceptions.enabled` | boolean | `false` | Add the `reportable()` callback and schedule `excubia:push-runtime` every minute. |
+| `exceptions.enabled` | boolean | `false` | Add the `reportable()` callback and schedule `excubia:push-runtime` ([`schedule`](#schedule)). |
 | `exceptions.maskPatterns` | list of strings | `[]` | Extra PCRE patterns with delimiters, for example `"/ORD-[0-9]+/"`. Matches in messages become `[masked]`, before the built-in masking. An invalid pattern is a configuration error. |
 | `exceptions.ignore` | list of strings | `[]` | Exception classes never captured, subclasses included, for example `"App\\Exceptions\\PaymentDeclinedException"`. A leading `\` is ignored. |
-| `exceptions.bufferMaxBytes` | integer ≥ 4096 | `1048576` | Size cap of `storage/excubia/exceptions/`. The oldest entries are dropped first. |
+| `exceptions.bufferMaxBytes` | integer ≥ 4096 | `8388608` | Size cap of `storage/excubia/exceptions/`. The oldest entries are dropped first. |
 
 ## Environment variables
 

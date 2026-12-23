@@ -70,7 +70,7 @@
                         "staleAfterMinutes": {
                             "type": "integer",
                             "minimum": 1,
-                            "description": "Warn when the scheduler heartbeat written by excubia:heartbeat is older than this many minutes. Default 10."
+                            "description": "Warn when the scheduler heartbeat written by excubia:heartbeat is older than this many minutes. Default two schedule.heartbeatMinutes intervals and at least 10, so 30 with the default interval."
                         },
                         "lateAfterMinutes": {
                             "type": "integer",
@@ -364,10 +364,25 @@
                 }
             }
         },
+        "schedule": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "How often the Laravel provider schedules its own commands, in minutes. Runs start at minutes of the hour divisible by the interval, so several apps that push to one excubia-app do it together and its database can suspend in between.",
+            "properties": {
+                "heartbeatMinutes": {
+                    "enum": [1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30],
+                    "description": "Minutes between two runs of excubia:heartbeat, one cache write each. Default 15."
+                },
+                "pushRuntimeMinutes": {
+                    "enum": [1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30],
+                    "description": "Minutes between two runs of excubia:push-runtime (runtime.enabled or exceptions.enabled). Data keeps its minute and waits on disk between runs; server and health take one sample per run. Default 15."
+                }
+            }
+        },
         "runtime": {
             "type": "object",
             "additionalProperties": false,
-            "description": "Opt-in runtime aggregates for your excubia-app (docs/runtime-schema.json). Off by default; when off the Laravel provider registers no listener and no schedule. Aggregates are buffered under storage/excubia/runtime/ and sent every minute by php artisan excubia:push-runtime to POST {app.url}/api/runtime with the app token (EXCUBIA_APP_URL / EXCUBIA_APP_TOKEN win).",
+            "description": "Opt-in runtime aggregates for your excubia-app (docs/runtime-schema.json). Off by default; when off the Laravel provider registers no listener and no schedule. Aggregates are buffered under storage/excubia/runtime/ and sent every schedule.pushRuntimeMinutes (default 15) by php artisan excubia:push-runtime to POST {app.url}/api/runtime with the app token (EXCUBIA_APP_URL / EXCUBIA_APP_TOKEN win).",
             "properties": {
                 "enabled": {
                     "type": "boolean",
@@ -376,7 +391,7 @@
                 "bufferMaxBytes": {
                     "type": "integer",
                     "minimum": 4096,
-                    "description": "Size cap of the local buffer; the oldest entries are dropped first. Default 1048576 (1 MiB)."
+                    "description": "Size cap of the local buffer; the oldest entries are dropped first. Default 8388608 (8 MiB)."
                 },
                 "requests": {
                     "$ref": "#/$defs/runtimeType",
@@ -466,7 +481,7 @@
                 "server": {
                     "type": "object",
                     "additionalProperties": false,
-                    "description": "Server CPU, memory and disk: every php artisan excubia:push-runtime run (each minute, on every server that runs the scheduler) takes one sample of this machine: load average over 1, 5 and 15 minutes, CPU cores, memory used and total, and used and total size of the disk that holds storage/. Read with PHP only, without a shell; on macOS CPU cores and memory are null. Never the hostname or a path. Off by default (#149).",
+                    "description": "Server CPU, memory and disk: every php artisan excubia:push-runtime run (every schedule.pushRuntimeMinutes, on every server that runs the scheduler) takes one sample of this machine: load average over 1, 5 and 15 minutes, CPU cores, memory used and total, and used and total size of the disk that holds storage/. Read with PHP only, without a shell; on macOS CPU cores and memory are null. Never the hostname or a path. Off by default (#149).",
                     "properties": {
                         "enabled": {
                             "$ref": "#/$defs/optInRuntimeType/properties/enabled"
@@ -572,7 +587,7 @@
         "exceptions": {
             "type": "object",
             "additionalProperties": false,
-            "description": "Opt-in exception capture for your excubia-app (docs/exception-schema.json), independent of runtime. Off by default; when off the Laravel provider registers nothing on the exception handler. Reported exceptions are masked, grouped by fingerprint, buffered under storage/excubia/exceptions/ and sent every minute by php artisan excubia:push-runtime to POST {app.url}/api/exceptions with the app token (EXCUBIA_APP_URL / EXCUBIA_APP_TOKEN win). The app's own exception reporting is never changed.",
+            "description": "Opt-in exception capture for your excubia-app (docs/exception-schema.json), independent of runtime. Off by default; when off the Laravel provider registers nothing on the exception handler. Reported exceptions are masked, grouped by fingerprint, buffered under storage/excubia/exceptions/ and sent every schedule.pushRuntimeMinutes (default 15) by php artisan excubia:push-runtime to POST {app.url}/api/exceptions with the app token (EXCUBIA_APP_URL / EXCUBIA_APP_TOKEN win). The app's own exception reporting is never changed.",
             "properties": {
                 "enabled": {
                     "type": "boolean",
@@ -597,7 +612,7 @@
                 "bufferMaxBytes": {
                     "type": "integer",
                     "minimum": 4096,
-                    "description": "Size cap of the local exception buffer; the oldest entries are dropped first. Default 1048576 (1 MiB)."
+                    "description": "Size cap of the local exception buffer; the oldest entries are dropped first. Default 8388608 (8 MiB)."
                 }
             }
         }

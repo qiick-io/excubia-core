@@ -79,7 +79,7 @@ it('adds the schedule inventory to the excubia:check report with the runtime nam
         ->and($schedule['mysqldump'])->toMatchArray(['expression' => '0 2 * * *', 'timezone' => 'UTC', 'withoutOverlapping' => false, 'onOneServer' => false, 'environments' => ['production', 'staging']])
         ->and($schedule['Closure'])->toMatchArray(['expression' => '*/5 * * * *', 'runsInMaintenanceMode' => false])
         ->and($schedule['nightly cleanup in storage token=[masked]'])->toMatchArray(['expression' => '0 0 * * *', 'runsInMaintenanceMode' => true])
-        ->and($schedule['artisan excubia:heartbeat']['expression'])->toBe('* * * * *');
+        ->and($schedule['artisan excubia:heartbeat']['expression'])->toBe('*/15 * * * *');
 });
 
 it('puts the configured late-run grace on every schedule entry', function () {

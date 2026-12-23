@@ -56,6 +56,20 @@ it('freezes the scheduled entries and the health route with every opt-in on', fu
     ])->toBe(contractSnapshot('laravel'), CONTRACT_CHANGE_MESSAGE);
 });
 
+it('schedules the heartbeat and the runtime push at the configured intervals', function (): void {
+    $this->app->setBasePath(temporaryProject([
+        'excubia.json' => json_encode(['exceptions' => ['enabled' => true], 'schedule' => ['heartbeatMinutes' => 1, 'pushRuntimeMinutes' => 5]], JSON_THROW_ON_ERROR),
+    ]));
+    $this->app->useStoragePath(temporaryProject([]));
+    $this->app->register(ExcubiaServiceProvider::class, true);
+
+    $expressions = collect($this->app->make(Schedule::class)->events())
+        ->mapWithKeys(fn ($event): array => [(string) preg_replace('/^.*(excubia:[a-z-]+).*$/', '$1', (string) $event->command) => $event->expression]);
+
+    expect($expressions['excubia:heartbeat'])->toBe('* * * * *')
+        ->and($expressions['excubia:push-runtime'])->toBe('*/5 * * * *');
+});
+
 it('stores the scheduler heartbeat under the key and in the format docs/CONTRACTS.md names', function (): void {
     $document = (string) file_get_contents(dirname(__DIR__, 2).'/docs/CONTRACTS.md');
     $isDocumented = preg_match('/^Scheduler heartbeat \(#205\): `excubia:heartbeat` stores the time of its run under the cache key `([^`]+)` in the app\'s default cache store\. Value: an integer, the Unix time in seconds \(UTC\); no expiry, overwritten on every run\./m', $document, $match);

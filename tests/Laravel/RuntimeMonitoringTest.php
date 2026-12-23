@@ -223,7 +223,7 @@ it('registers the listeners and the every-minute schedule when enabled', functio
     $event = collect($this->app->make(Schedule::class)->events())->first(fn ($event) => str_contains((string) $event->command, 'excubia:push-runtime'));
 
     expect($event)->not->toBeNull()
-        ->and($event->expression)->toBe('* * * * *');
+        ->and($event->expression)->toBe('*/15 * * * *');
 });
 
 it('registers only the types that are switched on', function () {

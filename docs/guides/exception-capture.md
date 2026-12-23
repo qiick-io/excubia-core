@@ -27,20 +27,20 @@ Optional keys:
     "enabled": true,
     "maskPatterns": ["/ORD-[0-9]+/"],
     "ignore": ["App\\Exceptions\\PaymentDeclinedException"],
-    "bufferMaxBytes": 1048576
+    "bufferMaxBytes": 8388608
   }
 }
 ```
 
 - `maskPatterns`: extra PCRE patterns, with delimiters, for data specific to your app. Matches become `[masked]`, before the built-in masking. An invalid pattern is a configuration error.
 - `ignore`: exception classes, subclasses included, that are never captured. Exceptions your app does not report (`dontReport`, `ShouldntReport`) are never captured either.
-- `bufferMaxBytes`: cap of the local buffer, default 1 MiB. The buffer is sent in batches of at most 512 KB, split again on a `413` answer, like runtime batches ([runtime monitoring](./runtime-monitoring.md#how-it-works)).
+- `bufferMaxBytes`: cap of the local buffer, default 8 MiB. The buffer is sent in batches of at most 512 KB, split again on a `413` answer, like runtime batches ([runtime monitoring](./runtime-monitoring.md#how-it-works)).
 
 Reference: [configuration](./configuration.md#exception-capture).
 
 ## 2. Check the schedule
 
-`php artisan schedule:list` shows `php artisan excubia:push-runtime` every minute. It is the same command as for runtime monitoring and sends both buffers.
+`php artisan schedule:list` shows `php artisan excubia:push-runtime` every 15 minutes ([`schedule.pushRuntimeMinutes`](./configuration.md#schedule)). It is the same command as for runtime monitoring and sends both buffers.
 
 ## 3. Try it
 
