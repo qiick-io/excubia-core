@@ -350,7 +350,7 @@ final class RuntimeCollectorService
     /** @var WeakMap<object, true> tasks recorded as failed by ScheduledTaskFinished, before their ScheduledTaskFailed */
     private WeakMap $recordedTasks;
 
-    /** @var WeakMap<object, string> exit code file of each running foreground task process */
+    /** @var WeakMap<object, array{path: string, previous: string|false}> exit code file of each running foreground task process, and the variable it replaced */
     private WeakMap $taskExitFiles;
 
     /**
@@ -552,6 +552,7 @@ final class RuntimeCollectorService
         private readonly string $basePath,
         private readonly ?Closure $clock = null,
         private readonly RuntimeSamplerContract $sampler = new RuntimeSamplerService,
+        private readonly ?string $taskExitDirectory = null,
     ) {
         $this->jobStartedAt = new WeakMap;
         $this->recordedTasks = new WeakMap;
@@ -576,6 +577,7 @@ final class RuntimeCollectorService
             $application->basePath(),
             $clock instanceof Closure ? $clock : null,
             $application->make(RuntimeSamplerContract::class),
+            $application->storagePath('excubia'.DIRECTORY_SEPARATOR.'tasks'),
         );
         $application->instance(self::class, $collector);
 
@@ -1334,8 +1336,11 @@ final class RuntimeCollectorService
     /**
      * Give a foreground task process a file for its exit code
      * (TASK_EXIT_FILE_ENVIRONMENT_VARIABLE), read back when the task ends.
-     * A closure runs in this process and a background task reports through
-     * `schedule:finish`: both already carry their real exit code.
+     * Only on Laravel Cloud, where the scheduler pipes the task through `tee`:
+     * elsewhere Laravel reads the real exit code. A closure runs in this
+     * process and a background task reports through `schedule:finish`, so
+     * neither needs one. The file lives in the app's own storage directory
+     * (`storage/excubia/tasks`), never the shared temporary directory.
      *
      * shortcut: only an Artisan command with excubia-core writes the file, so
      * an `exec()` task on Laravel Cloud still counts as finished; upgrade if
@@ -1344,54 +1349,115 @@ final class RuntimeCollectorService
     public function startScheduledTask(ScheduledTaskStarting $event): void
     {
         $this->guard(function () use ($event): void {
-            if ($event->task instanceof CallbackEvent || $event->task->runInBackground) {
+            if ($this->taskExitDirectory === null || ! function_exists('laravel_cloud') || ! laravel_cloud()
+                || $event->task instanceof CallbackEvent || $event->task->runInBackground) {
                 return;
             }
 
-            $path = tempnam(sys_get_temp_dir(), self::TASK_EXIT_FILE_PREFIX);
-
-            if ($path === false) {
+            if (! is_dir($this->taskExitDirectory) && ! @mkdir($this->taskExitDirectory, 0700, true) && ! is_dir($this->taskExitDirectory)) {
                 return;
             }
 
-            $this->taskExitFiles[$event->task] = $path;
-            $_ENV[self::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE] = $path;
-            putenv(self::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE.'='.$path);
+            $path = tempnam($this->taskExitDirectory, self::TASK_EXIT_FILE_PREFIX);
+
+            // tempnam() falls back to the system temporary directory when it cannot write here.
+            if ($path === false || ! $this->isTaskExitFile($path)) {
+                if (is_string($path)) {
+                    @unlink($path);
+                }
+
+                return;
+            }
+
+            // A task that runs a scheduler itself gets its own file and puts the inherited one back after.
+            $this->taskExitFiles[$event->task] = ['path' => $path, 'previous' => getenv(self::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE)];
+            self::setTaskExitFile($path);
         });
     }
 
     /**
      * In a scheduled task process, write the exit code of each command that
      * ends to the scheduler's file: the top-level command ends last, so its
-     * code is the one left.
+     * code is the one left. Only a regular file the scheduler created in this
+     * app's task directory is written, never through a symlink.
      */
     public function writeTaskExitCode(CommandFinished $event): void
     {
-        $path = getenv(self::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE);
+        $this->guard(function () use ($event): void {
+            $path = getenv(self::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE);
 
-        if (! is_string($path) || ! str_starts_with(basename($path), self::TASK_EXIT_FILE_PREFIX) || ! is_file($path)) {
+            if (! is_string($path) || ! $this->isTaskExitFile($path)) {
+                return;
+            }
+
+            $handle = @fopen($path, 'r+');
+
+            if ($handle === false) {
+                return;
+            }
+
+            try {
+                // Checked again on the open handle, so a swap after the check cannot redirect the write.
+                $stat = fstat($handle);
+                $linkStat = @lstat($path);
+
+                if ($stat === false || $linkStat === false || $stat['ino'] !== $linkStat['ino'] || $stat['dev'] !== $linkStat['dev']) {
+                    return;
+                }
+
+                ftruncate($handle, 0);
+                fwrite($handle, (string) $event->exitCode);
+            } finally {
+                fclose($handle);
+            }
+        });
+    }
+
+    /**
+     * A regular file, not a symlink, named by the scheduler and directly in
+     * this app's task directory.
+     */
+    private function isTaskExitFile(string $path): bool
+    {
+        if ($this->taskExitDirectory === null || is_link($path) || ! is_file($path)
+            || ! str_starts_with(basename($path), self::TASK_EXIT_FILE_PREFIX)) {
+            return false;
+        }
+
+        $directory = realpath($this->taskExitDirectory);
+
+        return $directory !== false && realpath(dirname($path)) === $directory;
+    }
+
+    private static function setTaskExitFile(string|false $path): void
+    {
+        if ($path === false) {
+            unset($_ENV[self::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE]);
+            putenv(self::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE);
+
             return;
         }
 
-        $this->guard(fn () => file_put_contents($path, (string) $event->exitCode));
+        $_ENV[self::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE] = $path;
+        putenv(self::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE.'='.$path);
     }
 
     /**
      * The exit code the task process wrote, else null. Removes its file and
-     * the variable, so the next task starts without them.
+     * restores the variable as it was before the task.
      */
     private function takeTaskExitCode(object $task): ?int
     {
-        $path = $this->taskExitFiles[$task] ?? null;
+        $file = $this->taskExitFiles[$task] ?? null;
 
-        if ($path === null) {
+        if ($file === null) {
             return null;
         }
 
-        unset($this->taskExitFiles[$task], $_ENV[self::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE]);
-        putenv(self::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE);
-        $written = is_file($path) ? trim((string) file_get_contents($path)) : '';
-        @unlink($path);
+        unset($this->taskExitFiles[$task]);
+        self::setTaskExitFile($file['previous']);
+        $written = $this->isTaskExitFile($file['path']) ? trim((string) file_get_contents($file['path'])) : '';
+        @unlink($file['path']);
 
         return is_numeric($written) ? (int) $written : null;
     }

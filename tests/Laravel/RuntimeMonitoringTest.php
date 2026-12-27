@@ -387,7 +387,6 @@ it('records a task as failed from the exit code its process wrote, when Laravel 
     // Stands in for a scheduled Artisan command: excubia-core in the task process writes its exit code.
     $schedule->exec('sh -c \'printf 3 > "$'.RuntimeCollectorService::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE.'"; exit 3\'')->everyMinute();
     $_SERVER['LARAVEL_CLOUD'] = '1';
-    $exitFiles = glob(sys_get_temp_dir().'/excubia-task-*');
 
     try {
         $this->artisan('schedule:run');
@@ -399,22 +398,67 @@ it('records a task as failed from the exit code its process wrote, when Laravel 
 
     expect($task)->toMatchArray(['task' => 'sh', 'outcome' => 'failed', 'count' => 1, 'errorCount' => 1])
         ->and(getenv(RuntimeCollectorService::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE))->toBeFalse()
-        ->and(glob(sys_get_temp_dir().'/excubia-task-*'))->toBe($exitFiles);
+        ->and(glob($this->app->storagePath('excubia/tasks/*')))->toBe([]);
 });
 
-it('writes the exit code of the command that ends last to the scheduler file', function () {
-    $path = tempnam(sys_get_temp_dir(), 'excubia-task-');
-    putenv(RuntimeCollectorService::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE.'='.$path);
+it('gives a task no exit code file off Laravel Cloud, where Laravel reads the real exit code', function () {
+    bootRuntimeProject($this->app, ['enabled' => true]);
+    $this->app->make(Schedule::class)->exec('sh -c \'test -z "$'.RuntimeCollectorService::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE.'"\'')->everyMinute();
+
+    $this->artisan('schedule:run');
+
+    expect(collect(RuntimeBufferService::merge(bufferedRuntime($this->app)))->firstWhere('type', 'scheduledTask'))->toMatchArray(['outcome' => 'finished'])
+        ->and(is_dir($this->app->storagePath('excubia/tasks')))->toBeFalse();
+});
+
+it('puts back the exit code file a scheduler inherited after its own task, for a nested scheduler', function () {
+    bootRuntimeProject($this->app, ['enabled' => true]);
+    $inherited = $this->app->storagePath('excubia/tasks/excubia-task-inherited');
+    @mkdir(dirname($inherited), 0700, true);
+    touch($inherited);
+    putenv(RuntimeCollectorService::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE.'='.$inherited);
+    $this->app->make(Schedule::class)->exec('sh -c "exit 0"')->everyMinute();
+    $_SERVER['LARAVEL_CLOUD'] = '1';
+
+    try {
+        $this->artisan('schedule:run');
+
+        expect(collect(RuntimeBufferService::merge(bufferedRuntime($this->app)))->firstWhere('type', 'scheduledTask'))->toMatchArray(['outcome' => 'finished'])
+            ->and(getenv(RuntimeCollectorService::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE))->toBe($inherited)
+            ->and(glob($this->app->storagePath('excubia/tasks/*')))->toBe([$inherited]);
+    } finally {
+        unset($_SERVER['LARAVEL_CLOUD']);
+        putenv(RuntimeCollectorService::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE);
+    }
+});
+
+it('writes the exit code of the command that ends last to the scheduler file, and nothing outside its directory or through a link', function () {
+    // The listener exists only in a process started with the variable.
+    putenv(RuntimeCollectorService::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE.'=pending');
+    $outside = tempnam(sys_get_temp_dir(), 'excubia-task-');
 
     try {
         bootRuntimeProject($this->app, ['enabled' => true]);
+        $directory = $this->app->storagePath('excubia/tasks');
+        mkdir($directory, 0700, true);
+        $path = tempnam($directory, 'excubia-task-');
+        $link = $directory.'/excubia-task-link';
+        symlink($outside, $link);
+
+        putenv(RuntimeCollectorService::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE.'='.$path);
         dispatchCommand('inspire', 0);
         dispatchCommand('excubia:push', 3);
-
         expect(file_get_contents($path))->toBe('3');
+
+        foreach ([$outside, $link] as $refused) {
+            putenv(RuntimeCollectorService::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE.'='.$refused);
+            dispatchCommand('excubia:push', 3);
+        }
+
+        expect(file_get_contents($outside))->toBe('');
     } finally {
         putenv(RuntimeCollectorService::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE);
-        unlink($path);
+        unlink($outside);
     }
 });
 
