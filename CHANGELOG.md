@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-rc.4] - 2026-12-27
+
+### Changed
+
+- **Push endpoints (#336).** Reports, runtime batches and exception batches go to `/api/v1/reports`, `/api/v1/runtime` and `/api/v1/exceptions`. The envelope and payloads keep `protocolVersion` 1. A `404` triggers one attempt at the legacy path with the same envelope and `batchId`, with no HTTP retries on that attempt. See the [push contract](docs/CONTRACTS.md#push-protocol).
+
+- **Contributing:** a pull request now records its changes in its own file in `changelog.d/` instead of `CHANGELOG.md`. The release pull request folds the files into the new version section. CI fails when a pull request adds lines under `[Unreleased]`.
+
+- **Schedule (#335).** The provider's automatic `excubia:heartbeat` and opt-in `excubia:push-runtime` now run every 15 minutes. Set `schedule.heartbeatMinutes` and `schedule.pushRuntimeMinutes` in `excubia.json` to a divisor of 60 from 1 to 30 to change them.
+- **Buffers.** `runtime.bufferMaxBytes` and `exceptions.bufferMaxBytes` now default to 8 MiB instead of 1 MiB, to hold the longer interval without dropping entries.
+- **`laravel-scheduler-heartbeat`** warns by default after two heartbeat intervals (30 minutes) instead of 10 minutes.
+- **Security support.** The previous stable major receives security fixes for at most six months after the next major ships, subject to the security support window of the newest Laravel version it supports. See [SECURITY.md](SECURITY.md).
+
+### Fixed
+
+- **Scheduled task outcome on Laravel Cloud (#337).** A foreground scheduled Artisan command that exits non-zero is recorded as `failed` even if Laravel Cloud's `tee` pipeline masks the exit code. The task process writes the code under `storage/excubia/tasks/` for the scheduler to read back. Foreground tasks defined using `exec()` still appear as `finished`. [Runtime monitoring](docs/guides/runtime-monitoring.md#how-it-works)
+
+### Upgrade notes
+
+- Keep `EXCUBIA_APP_URL` or `app.url` set to the app's base URL. Allow the `/api/v1/` paths in any firewall or proxy rule that lists the legacy paths. See [UPGRADING.md](UPGRADING.md#100-rc3-to-100-rc4).
+
+- `server` and `health` are sampled once per push, so there is one sample every 15 minutes. Exceptions and failed tasks reach excubia-app up to 15 minutes later. For the old behaviour set `"schedule": { "heartbeatMinutes": 1, "pushRuntimeMinutes": 1 }`.
+- If excubia-app treats a server as silent after five minutes, upgrade it first or retain the one-minute push interval until the app is upgraded.
+- Older versions of this package reject the `schedule` key: add it only after the upgrade.
+
+- Update an existing `^1.0@rc` install with `composer update qiick/excubia-core`. No database migration is required. Leave `EXCUBIA_SCHEDULED_TASK_EXIT_FILE` to Excubia and ensure the scheduler can write to the app's storage directory.
+
 ## [1.0.0-rc.3] - 2026-12-20
 
 Third release candidate of 1.0. Runtime requests of routes without a name now carry their URI template instead of `unnamed` (#327): the value of an existing dimension changes, no field is added or removed, `schemaVersion` of the push contracts stays 1. The package now requires PHP 8.4 (#293). The rest are fixes and dependency updates.
@@ -214,7 +241,8 @@ First beta of 1.0. Every 1.0 feature is in, and the public contracts listed in [
 
 - Initial `qiick/excubia-core` release: standalone `vendor/bin/excubia check` CLI, optional Artisan alias `excubia:check`, nine health checks, `table` / `json` / `markdown` formats, `excubia.json` config, and local response cache.
 
-[Unreleased]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.3...HEAD
+[Unreleased]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.4...HEAD
+[1.0.0-rc.4]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.3...v1.0.0-rc.4
 [1.0.0-rc.3]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.2...v1.0.0-rc.3
 [1.0.0-rc.2]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.1...v1.0.0-rc.2
 [1.0.0-rc.1]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-beta.4...v1.0.0-rc.1

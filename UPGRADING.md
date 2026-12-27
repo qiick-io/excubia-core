@@ -1,0 +1,25 @@
+# Upgrading Excubia
+
+See the [general 1.0 upgrade guide](docs/guides/upgrading.md) when moving from 0.x. The [changelog](CHANGELOG.md) records changes in earlier pre-releases.
+
+## 1.0.0-rc.3 to 1.0.0-rc.4
+
+With the package already constrained to `^1.0@rc`, run `composer update qiick/excubia-core`. Keep it in `require` if the deployed application runs it. This upgrade requires no database migration.
+
+### Push endpoints (#336)
+
+Reports, runtime batches and exception batches go to `/api/v1/reports`, `/api/v1/runtime` and `/api/v1/exceptions`. Keep `EXCUBIA_APP_URL` or `app.url` set to the app's base URL. Add the three versioned paths to any firewall, WAF or proxy allowlist before upgrading.
+
+An HTTP `404` on a versioned path triggers one attempt at the corresponding legacy path, using the same envelope and `batchId`. The legacy attempt has no HTTP retries. The payloads and protocol version stay at version 1. excubia-app keeps the legacy paths as deprecated aliases until 2.0, when Excubia also drops the fallback.
+
+### Heartbeat, push cadence and buffers (#335)
+
+- The provider schedules `excubia:heartbeat` by default. It now runs every 15 minutes, as does `excubia:push-runtime` when runtime monitoring or exception capture is enabled. Keep Laravel's scheduler running every minute so it can also dispatch other tasks on time. Verify the entries with `php artisan schedule:list`.
+- `server` and `health` are sampled per push, so samples arrive every 15 minutes by default. Buffered events can wait up to one push interval before delivery in normal operation. If your excubia-app version treats a server as silent after five minutes, upgrade it first or retain the one-minute push interval until it supports `EXCUBIA_PUSH_INTERVAL_MINUTES`. Set that variable on excubia-app to at least the longest configured push interval across its projects.
+- To keep both commands on the previous cadence, add `"schedule": { "heartbeatMinutes": 1, "pushRuntimeMinutes": 1 }` to `excubia.json` after updating the package. Both values accept divisors of 60 from 1 to 30. Remove the `schedule` key before rolling back to rc.3.
+- Unless explicitly configured, the heartbeat check now warns after two heartbeat intervals, with a minimum of 10 minutes (30 minutes by default). The runtime and exception buffers now default to 8 MiB each, up from 1 MiB. Explicit values for `checks.laravel-scheduler-heartbeat.staleAfterMinutes`, `runtime.bufferMaxBytes` and `exceptions.bufferMaxBytes` still apply.
+- If a deploy replaces the storage directory, preserve `storage/excubia/` across deploys or run `php artisan excubia:push-runtime` on the running instance first to send buffered data.
+
+### Scheduled Artisan outcomes on Laravel Cloud (#337)
+
+With scheduled-task monitoring enabled, a foreground Artisan command that exits non-zero can now be recorded as `failed` even when Laravel Cloud's `tee` pipeline masks its exit code. Excubia uses a temporary file under `storage/excubia/tasks/` and sets `EXCUBIA_SCHEDULED_TASK_EXIT_FILE` for the process. Leave that variable to Excubia and ensure the scheduler can write to the app's storage directory. Foreground tasks defined using `exec()` still appear as `finished` on Laravel Cloud. See [runtime monitoring](docs/guides/runtime-monitoring.md#how-it-works).
