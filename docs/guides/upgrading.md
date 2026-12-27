@@ -1,9 +1,11 @@
 # Upgrading from 0.x to 1.0
 
+For changes between release candidates, see [UPGRADING.md](../../UPGRADING.md).
+
 1.0 adds features but keeps what 0.1.x did. Most projects only need to update the constraint:
 
 ```bash
-composer require --dev qiick/excubia-core:^1.0
+composer require --dev 'qiick/excubia-core:^1.0@rc'
 ```
 
 Use the same command without `--dev` if you turn on one of the opt-ins that run in the deployed app. Then read the list below; the items marked **check** may change what your CI sees.
@@ -17,7 +19,7 @@ Use the same command without `--dev` if you turn on one of the opt-ins that run 
 The Artisan commands and the opt-in features need Laravel 12 or 13. Laravel 11 is past security support, and Composer blocks its releases by default, so it cannot be tested.
 
 - On a Laravel 11 app, upgrade Laravel first, or keep using only the standalone CLI: install Excubia in a separate directory (as the [GitHub Action](./ci.md#github-action) does) and run `vendor/bin/excubia check /path/to/app`. The standalone CLI still scans Laravel 11 projects and reports them as end of life.
-- The package floor stays PHP `^8.2`.
+- The package requires PHP `^8.4` as of 1.0.0-rc.3.
 
 ## New check ids (check)
 
@@ -78,10 +80,7 @@ New environment variables: `EXCUBIA_APP_URL`, `EXCUBIA_APP_TOKEN`, `EXCUBIA_HEAL
 
 ## Push endpoints under `/api/v1`
 
-From 1.0.0-rc.4, `excubia:push`, `vendor/bin/excubia push` and `excubia:push-runtime` send to `{url}/api/v1/reports`, `{url}/api/v1/runtime` and `{url}/api/v1/exceptions` instead of `{url}/api/reports`, `{url}/api/runtime` and `{url}/api/exceptions`. Nothing to configure: `EXCUBIA_APP_URL` / `app.url` stays the app's base URL.
-
-- An excubia-app from before `/api/v1` answers `404` on the new paths. Excubia then sends the same envelope once to the old path, with the same `batchId`, so the app stores it once. You can upgrade the package and the app in either order; with an old app each push makes one extra request.
-- excubia-app keeps the old paths as deprecated aliases until 2.0, and Excubia drops the fallback in 2.0. A firewall, proxy or WAF rule that only allows `/api/reports`, `/api/runtime` and `/api/exceptions` must also allow the `/api/v1/` paths.
+Excubia uses versioned push paths from 1.0.0-rc.4. See the [upgrade notes](../../UPGRADING.md#push-endpoints-336) for the legacy fallback and proxy rules.
 
 ## GitHub Action
 

@@ -1,6 +1,6 @@
 # Excubia — Public contracts
 
-The contracts below are **stable from 1.0.0-beta** (#76). After the beta only backwards-compatible changes land before 1.0.0; from 1.0.0 an incompatible change waits for a major, as [`docs/VERSIONING.md`](./VERSIONING.md) describes. Additions (a new check id, option, optional field or config key) are allowed in a minor.
+The beta established the initial contracts (#76). A contract change needed before 1.0 ships in a new pre-release first (#88), with the changes listed in the [upgrade notes](../UPGRADING.md). From 1.0.0, incompatible changes wait for a major and compatible additions can ship in a minor. See [`docs/VERSIONING.md`](./VERSIONING.md).
 
 Each contract has a contract test. Most of them compare the code with the committed snapshot [`tests/Fixtures/Contracts/public-contracts.json`](../tests/Fixtures/Contracts/public-contracts.json), so a change fails CI until someone edits that file on purpose.
 
