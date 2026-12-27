@@ -76,6 +76,13 @@ New environment variables: `EXCUBIA_APP_URL`, `EXCUBIA_APP_TOKEN`, `EXCUBIA_HEAL
 - `php artisan excubia:push-runtime`, scheduled by the provider only when `runtime.enabled` or `exceptions.enabled` is on.
 - `php artisan excubia:heartbeat`, see above.
 
+## Push endpoints under `/api/v1`
+
+From 1.0.0-rc.4, `excubia:push`, `vendor/bin/excubia push` and `excubia:push-runtime` send to `{url}/api/v1/reports`, `{url}/api/v1/runtime` and `{url}/api/v1/exceptions` instead of `{url}/api/reports`, `{url}/api/runtime` and `{url}/api/exceptions`. Nothing to configure: `EXCUBIA_APP_URL` / `app.url` stays the app's base URL.
+
+- An excubia-app from before `/api/v1` answers `404` on the new paths. Excubia then sends the same envelope once to the old path, with the same `batchId`, so the app stores it once. You can upgrade the package and the app in either order; with an old app each push makes one extra request.
+- excubia-app keeps the old paths as deprecated aliases until 2.0, and Excubia drops the fallback in 2.0. A firewall, proxy or WAF rule that only allows `/api/reports`, `/api/runtime` and `/api/exceptions` must also allow the `/api/v1/` paths.
+
 ## GitHub Action
 
 If your workflow installs and runs Excubia by hand, you can replace it with the action, which also uploads SARIF to code scanning:

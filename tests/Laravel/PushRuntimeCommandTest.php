@@ -73,7 +73,7 @@ require_once dirname(__DIR__).'/Support/FakePennantEvents.php';
 require_once dirname(__DIR__).'/Support/FakeScoutClasses.php';
 require_once dirname(__DIR__).'/Support/FakeCashierClasses.php';
 
-const RUNTIME_ENDPOINT = 'https://excubia.example.test/api/runtime';
+const RUNTIME_ENDPOINT = 'https://excubia.example.test/api/v1/runtime';
 const RUNTIME_TOKEN = 'runtime-token-secret';
 
 /**
@@ -381,7 +381,7 @@ it('exits 2 and keeps the data when no excubia-app is configured', function () {
 it('reads the app keys from excubia.json when the environment has none', function () {
     putenv('EXCUBIA_APP_URL');
     putenv('EXCUBIA_APP_TOKEN');
-    $client = new FakeHttpClient(['https://file.example.test/api/runtime' => ['stored' => true]]);
+    $client = new FakeHttpClient(['https://file.example.test/api/v1/runtime' => ['stored' => true]]);
     runtimePushProject($this->app, $client, ['app' => ['url' => 'https://file.example.test', 'token' => 'file-token'], 'runtime' => ['enabled' => true]]);
     recordOneRequest($this);
 
@@ -457,7 +457,7 @@ it('does not read .git for runtime batches', function () {
 });
 
 it('sends every aggregate type, the 1.0.0-beta.2 ones included, as a valid runtime batch', function () {
-    $client = new FakeHttpClient([RUNTIME_ENDPOINT => ['stored' => true], 'https://excubia.example.test/api/exceptions' => ['stored' => true]]);
+    $client = new FakeHttpClient([RUNTIME_ENDPOINT => ['stored' => true], 'https://excubia.example.test/api/v1/exceptions' => ['stored' => true]]);
     $runtime = ['enabled' => true, 'slowQueries' => ['thresholdMs' => 0]];
 
     foreach (RuntimeTypeEnum::cases() as $type) {

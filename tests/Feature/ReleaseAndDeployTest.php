@@ -11,7 +11,7 @@ use Qiick\Excubia\Tests\Support\FakeHttpClient;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Tester\CommandTester;
 
-const DEPLOY_ENDPOINT = 'https://excubia.example.test/api/reports';
+const DEPLOY_ENDPOINT = 'https://excubia.example.test/api/v1/reports';
 const DEPLOY_COMMIT = '89abcdef0123456789abcdef0123456789abcdef';
 
 /**

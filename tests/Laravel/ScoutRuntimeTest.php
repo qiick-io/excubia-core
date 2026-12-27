@@ -188,7 +188,7 @@ it('ignores other jobs', function () {
 it('never writes or pushes search queries, record ids or record data', function () {
     putenv('EXCUBIA_APP_URL=https://excubia.example.test/');
     putenv('EXCUBIA_APP_TOKEN=runtime-token');
-    $client = new FakeHttpClient(['https://excubia.example.test/api/runtime' => ['stored' => true]]);
+    $client = new FakeHttpClient(['https://excubia.example.test/api/v1/runtime' => ['stored' => true]]);
     bootScoutRuntime($this->app);
     $this->app->instance(HttpClientContract::class, $client);
     $posts = markedPosts(2);

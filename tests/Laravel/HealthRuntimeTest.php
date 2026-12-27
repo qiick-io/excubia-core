@@ -12,7 +12,7 @@ use Qiick\Excubia\Laravel\LaravelPostureService;
 use Qiick\Excubia\Tests\Support\FakeHttpClient;
 use Qiick\Excubia\Tests\Support\FakeServerDisk;
 
-const HEALTH_RUNTIME_ENDPOINT = 'https://excubia.example.test/api/runtime';
+const HEALTH_RUNTIME_ENDPOINT = 'https://excubia.example.test/api/v1/runtime';
 
 /**
  * A project with runtime monitoring and `health` on, its own storage and a

@@ -386,7 +386,7 @@ it('lists the environment variables in docs/CONTRACTS.md as in the snapshot', fu
 
 it('lists the push endpoints, types, bucket and histogram bounds in docs/CONTRACTS.md as in the snapshot', function (): void {
     $section = contractDocumentSection('Push protocol');
-    preg_match_all('/^\| `POST \{url\}(\/[a-z\/]+)` \| (?:—|`([a-z]+)`) \|/m', $section, $rows);
+    preg_match_all('/^\| `POST \{url\}(\/[a-z0-9\/]+)` \| (?:—|`([a-z]+)`) \|/m', $section, $rows);
     preg_match('/bucket upper bounds are part of the contract: (.*?) ms, inclusive/', $section, $bounds);
     $push = contractSnapshot('push');
 

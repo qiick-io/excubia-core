@@ -34,9 +34,9 @@ use Throwable;
 
 /**
  * `php artisan excubia:push-runtime`: send the buffered runtime aggregates
- * to the user's own `excubia-app` (`POST {url}/api/runtime`,
+ * to the user's own `excubia-app` (`POST {url}/api/v1/runtime`,
  * `docs/runtime-schema.json`) and the buffered exception groups
- * (`POST {url}/api/exceptions`, `docs/exception-schema.json`). Each buffer
+ * (`POST {url}/api/v1/exceptions`, `docs/exception-schema.json`). Each buffer
  * is sent only when its opt-in is on (`runtime.enabled`,
  * `exceptions.enabled`); the provider schedules the command every
  * `schedule.pushRuntimeMinutes` (default 15) when either is.
