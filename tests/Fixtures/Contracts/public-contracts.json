@@ -23,7 +23,7 @@
         "excubia.schema.json": {
             "$id": "https://raw.githubusercontent.com/qiick-io/excubia-core/main/excubia.schema.json",
             "x-excubia-version": 1,
-            "sha256": "71b024c6bd0eddf3e3f7800aa1a0ce0a55ea244ec82d36346a0ab6fd4b3479eb"
+            "sha256": "05100fa5bd2fc58863e2ad9c726b50dd2daa1ef68ef24688672ed0b784bf8f73"
         }
     },
     "checkIds": [

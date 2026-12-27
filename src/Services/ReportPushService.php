@@ -25,7 +25,8 @@ use Qiick\Excubia\Renderers\JsonReportRenderer;
  * The endpoints live under `/api/v1` from 1.0.0-rc.4. An excubia-app from
  * before that answers `404` there, so `send()` repeats the request once on
  * the old path without `/v1` (`legacyPath()`), on the same host and with
- * the same `batchId`, which the app stores once.
+ * the same `batchId`, which the app stores once. That fallback is a single
+ * attempt without HTTP retries; a failed batch waits for the next run.
  */
 final class ReportPushService
 {
@@ -225,7 +226,7 @@ final class ReportPushService
                 }
 
                 $endpoint = $baseUrl.self::legacyPath($path);
-                $this->httpClient->postJson($endpoint, $envelope, $headers);
+                $this->httpClient->postJson($endpoint, $envelope, $headers, shouldRetry: false);
             }
         } catch (DataSourceUnavailableException $exception) {
             throw new DataSourceUnavailableException('excubia-app', $this->failureMessage($endpoint, $subject, $exception), $exception, $exception->httpStatus);

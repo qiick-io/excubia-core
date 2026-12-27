@@ -27,10 +27,10 @@ final class NotifyingHttpClientService implements HttpClientContract
         return $this->httpClient->getJson($url, $queryParameters, $headers);
     }
 
-    public function postJson(string $url, array $payload, array $headers = []): array
+    public function postJson(string $url, array $payload, array $headers = [], bool $shouldRetry = true): array
     {
         ($this->onRequest)('POST '.SymfonyHttpClientService::redactedUrl($url));
 
-        return $this->httpClient->postJson($url, $payload, $headers);
+        return $this->httpClient->postJson($url, $payload, $headers, $shouldRetry);
     }
 }

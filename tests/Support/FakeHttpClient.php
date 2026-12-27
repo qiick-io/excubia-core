@@ -52,7 +52,7 @@ final class FakeHttpClient implements HttpClientContract
         return $this->responseFor($url);
     }
 
-    public function postJson(string $url, array $payload, array $headers = []): array
+    public function postJson(string $url, array $payload, array $headers = [], bool $shouldRetry = true): array
     {
         $this->calls++;
         $this->lastHeaders = $headers;

@@ -32,6 +32,8 @@ interface HttpClientContract
      * Post JSON and decode the JSON that comes back.
      *
      * The payload may contain package names and versions only.
+     * `$shouldRetry` false makes exactly one attempt, for a request that is
+     * itself a fallback (`ReportPushService` on a pre-`/api/v1` app).
      *
      * @param  array<string, mixed>  $payload
      * @param  array<string, string>  $headers
@@ -39,5 +41,5 @@ interface HttpClientContract
      *
      * @throws DataSourceUnavailableException
      */
-    public function postJson(string $url, array $payload, array $headers = []): array;
+    public function postJson(string $url, array $payload, array $headers = [], bool $shouldRetry = true): array;
 }

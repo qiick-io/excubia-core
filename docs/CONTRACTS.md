@@ -125,7 +125,7 @@ Envelope `protocolVersion: 1` with `batchId` (UUID v4) and `sentAt`, `Authorizat
 | `POST {url}/api/v1/runtime` | `runtime` | `runtime` (`docs/runtime-schema.json`, `bucketSeconds` `60`) |
 | `POST {url}/api/v1/exceptions` | `exceptions` | `exceptions` (`docs/exception-schema.json`) |
 
-The `/api/v1` prefix is part of the contract from 1.0.0-rc.4 (decision of 2026-12-27; up to rc.3 the paths were `/api/reports`, `/api/runtime` and `/api/exceptions`). excubia-app serves the old paths as deprecated aliases until 2.0. When a `/api/v1` endpoint answers `404`, excubia-core sends the same envelope once to the old path on the same host, with the same `batchId`, so a newer excubia-core keeps working with an excubia-app from before `/api/v1`; any other status is reported as it is. Both the aliases and this fallback go away in 2.0.
+The `/api/v1` prefix is part of the contract from 1.0.0-rc.4 (decision of 2026-12-27; up to rc.3 the paths were `/api/reports`, `/api/runtime` and `/api/exceptions`). excubia-app serves the old paths as deprecated aliases until 2.0. When a `/api/v1` endpoint answers `404`, excubia-core sends the same envelope once to the old path on the same host, with the same `batchId` and without HTTP retries, so a newer excubia-core keeps working with an excubia-app from before `/api/v1`; any other status is reported as it is. Both the aliases and this fallback go away in 2.0.
 
 Optional, additive fields from #129 (versions stay `1`): report `release` and `deployedAt` (`push --deploy`), `runtime.release` and `exceptions.release` (one value per batch, not part of the exception fingerprint).
 

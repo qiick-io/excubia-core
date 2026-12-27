@@ -2,13 +2,18 @@
 
 declare(strict_types=1);
 
+use Qiick\Excubia\Contracts\HttpClientContract;
 use Qiick\Excubia\Exceptions\DataSourceUnavailableException;
 use Qiick\Excubia\Services\ReportPushService;
+use Qiick\Excubia\Services\SymfonyHttpClientService;
 use Qiick\Excubia\Tests\Support\FakeHttpClient;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Component\HttpClient\RetryableHttpClient;
 
 const PUSH_SERVICE_APP_URL = 'https://excubia.example.test/';
 
-function pushRuntimeBatch(FakeHttpClient $client): void
+function pushRuntimeBatch(HttpClientContract $client): void
 {
     (new ReportPushService($client))->pushRuntime([], 'batch-id', PUSH_SERVICE_APP_URL, 'project-token', new DateTimeImmutable('2026-12-27 08:00:00'));
 }
@@ -68,4 +73,26 @@ it('does not fall back on an error other than 404', function (): void {
     expect(fn () => pushRuntimeBatch($client))
         ->toThrow(DataSourceUnavailableException::class, 'excubia-app did not accept the runtime batch (HTTP 413).');
     expect($client->calls)->toBe(1);
+});
+
+it('sends the fallback to the old path once, without the HTTP retries of the first request', function (): void {
+    $requestedUrls = [];
+    $answers = [
+        new MockResponse('{}', ['http_code' => 404]),
+        new MockResponse('{}', ['http_code' => 503]),
+        new MockResponse('{"stored":true}', ['http_code' => 200]),
+    ];
+    $mock = new MockHttpClient(function (string $method, string $url) use (&$requestedUrls, &$answers): MockResponse {
+        $requestedUrls[] = $method.' '.$url;
+
+        return array_shift($answers);
+    });
+    $client = new SymfonyHttpClientService(new RetryableHttpClient($mock, SymfonyHttpClientService::retryStrategy(), 2));
+
+    expect(fn () => pushRuntimeBatch($client))
+        ->toThrow(DataSourceUnavailableException::class, 'excubia-app did not accept the runtime batch (HTTP 503).');
+    expect($requestedUrls)->toBe([
+        'POST https://excubia.example.test/api/v1/runtime',
+        'POST https://excubia.example.test/api/runtime',
+    ]);
 });

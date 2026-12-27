@@ -144,9 +144,9 @@ final class SymfonyHttpClientService implements HttpClientContract
      * the `Location` host, possibly over plain HTTP, after the HTTPS check.
      * A redirect answers as a non-2xx status instead.
      */
-    public function postJson(string $url, array $payload, array $headers = []): array
+    public function postJson(string $url, array $payload, array $headers = [], bool $shouldRetry = true): array
     {
-        return $this->request('POST', $url, $payload, $headers);
+        return $this->request('POST', $url, $payload, $headers, $shouldRetry);
     }
 
     /**
@@ -162,7 +162,7 @@ final class SymfonyHttpClientService implements HttpClientContract
      * @param  array<string, string>  $headers
      * @return array<int|string, mixed>
      */
-    private function request(string $method, string $url, ?array $payload, array $headers): array
+    private function request(string $method, string $url, ?array $payload, array $headers, bool $shouldRetry = true): array
     {
         if (! self::isSecureUrl($url)) {
             throw new DataSourceUnavailableException('http', 'Requests are sent over HTTPS only (plain HTTP only to localhost).');
@@ -173,6 +173,11 @@ final class SymfonyHttpClientService implements HttpClientContract
         if ($payload !== null) {
             $options['json'] = $payload;
             $options['max_redirects'] = 0;
+        }
+
+        // Only RetryableHttpClient knows `max_retries`; a plain client rejects the option and does not retry anyway.
+        if (! $shouldRetry && $this->httpClient instanceof RetryableHttpClient) {
+            $options['max_retries'] = 0;
         }
 
         try {
