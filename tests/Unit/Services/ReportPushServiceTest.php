@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Qiick\Excubia\Contracts\HttpClientContract;
 use Qiick\Excubia\Exceptions\DataSourceUnavailableException;
+use Qiick\Excubia\Services\NotifyingHttpClientService;
 use Qiick\Excubia\Services\ReportPushService;
 use Qiick\Excubia\Services\SymfonyHttpClientService;
 use Qiick\Excubia\Tests\Support\FakeHttpClient;
@@ -75,7 +76,7 @@ it('does not fall back on an error other than 404', function (): void {
     expect($client->calls)->toBe(1);
 });
 
-it('sends the fallback to the old path once, without the HTTP retries of the first request', function (): void {
+it('sends the fallback to the old path once, without the HTTP retries of the first request', function (bool $isVerbose): void {
     $requestedUrls = [];
     $answers = [
         new MockResponse('{}', ['http_code' => 404]),
@@ -89,10 +90,14 @@ it('sends the fallback to the old path once, without the HTTP retries of the fir
     });
     $client = new SymfonyHttpClientService(new RetryableHttpClient($mock, SymfonyHttpClientService::retryStrategy(), 2));
 
+    if ($isVerbose) {
+        $client = new NotifyingHttpClientService($client, static function (string $notice): void {});
+    }
+
     expect(fn () => pushRuntimeBatch($client))
         ->toThrow(DataSourceUnavailableException::class, 'excubia-app did not accept the runtime batch (HTTP 503).');
     expect($requestedUrls)->toBe([
         'POST https://excubia.example.test/api/v1/runtime',
         'POST https://excubia.example.test/api/runtime',
     ]);
-});
+})->with(['transport' => [false], 'verbose decorator' => [true]]);

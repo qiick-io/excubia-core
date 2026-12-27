@@ -226,7 +226,7 @@ final class ReportPushService
                 }
 
                 $endpoint = $baseUrl.self::legacyPath($path);
-                $this->httpClient->postJson($endpoint, $envelope, $headers, shouldRetry: false);
+                SymfonyHttpClientService::postJsonOnceThrough($this->httpClient, $endpoint, $envelope, $headers);
             }
         } catch (DataSourceUnavailableException $exception) {
             throw new DataSourceUnavailableException('excubia-app', $this->failureMessage($endpoint, $subject, $exception), $exception, $exception->httpStatus);

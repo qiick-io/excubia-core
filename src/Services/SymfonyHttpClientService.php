@@ -144,9 +144,45 @@ final class SymfonyHttpClientService implements HttpClientContract
      * the `Location` host, possibly over plain HTTP, after the HTTPS check.
      * A redirect answers as a non-2xx status instead.
      */
-    public function postJson(string $url, array $payload, array $headers = [], bool $shouldRetry = true): array
+    public function postJson(string $url, array $payload, array $headers = []): array
     {
-        return $this->request('POST', $url, $payload, $headers, $shouldRetry);
+        return $this->request('POST', $url, $payload, $headers);
+    }
+
+    /**
+     * `postJson()` with exactly one attempt and no HTTP retries, for a
+     * request that is itself a fallback (`ReportPushService` on an
+     * excubia-app from before `/api/v1`). Kept off `HttpClientContract` so
+     * implementations written against its three-argument `postJson()` still load.
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, string>  $headers
+     * @return array<int|string, mixed>
+     *
+     * @throws DataSourceUnavailableException
+     */
+    public function postJsonOnce(string $url, array $payload, array $headers = []): array
+    {
+        return $this->request('POST', $url, $payload, $headers, shouldRetry: false);
+    }
+
+    /**
+     * One attempt through `$httpClient` when it is this transport or its
+     * verbose decorator; any other implementation gets its normal `postJson()`.
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, string>  $headers
+     * @return array<int|string, mixed>
+     *
+     * @throws DataSourceUnavailableException
+     */
+    public static function postJsonOnceThrough(HttpClientContract $httpClient, string $url, array $payload, array $headers = []): array
+    {
+        if ($httpClient instanceof self || $httpClient instanceof NotifyingHttpClientService) {
+            return $httpClient->postJsonOnce($url, $payload, $headers);
+        }
+
+        return $httpClient->postJson($url, $payload, $headers);
     }
 
     /**

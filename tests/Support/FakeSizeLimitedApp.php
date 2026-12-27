@@ -40,7 +40,7 @@ final class FakeSizeLimitedApp implements HttpClientContract
         throw new DataSourceUnavailableException('fake', 'The size-limited app only accepts pushes.');
     }
 
-    public function postJson(string $url, array $payload, array $headers = [], bool $shouldRetry = true): array
+    public function postJson(string $url, array $payload, array $headers = []): array
     {
         $bytes = strlen((string) json_encode($payload, SymfonyHttpClientService::JSON_BODY_FLAGS));
         $batchId = is_string($payload['batchId'] ?? null) ? $payload['batchId'] : '';
