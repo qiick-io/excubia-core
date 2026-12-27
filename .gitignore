@@ -3,3 +3,9 @@
 /.phpunit.cache
 .phpunit.result.cache
 /graphify-out/
+
+# Scorecard's OSV scanner skips Git-ignored paths. Use git add -f for new fixture lockfiles.
+/tests/Fixtures/Projects/**/composer.lock
+/tests/Fixtures/Projects/**/package-lock.json
+/tests/Fixtures/Projects/**/pnpm-lock.yaml
+/tests/Fixtures/Projects/**/yarn.lock
