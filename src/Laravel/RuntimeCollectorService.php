@@ -648,8 +648,8 @@ final class RuntimeCollectorService
             $events->listen(ScheduledTaskSkipped::class, fn (ScheduledTaskSkipped $event) => $collector->recordScheduledTask($event));
             $events->listen(ScheduledTaskStarting::class, fn (ScheduledTaskStarting $event) => $collector->startScheduledTask($event));
 
-            // Only in a task process the scheduler started (startScheduledTask).
-            if (getenv(self::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE) !== false) {
+            // Only in a task process the scheduler started on Laravel Cloud (startScheduledTask).
+            if (getenv(self::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE) !== false && function_exists('laravel_cloud') && laravel_cloud()) {
                 $events->listen(CommandFinished::class, fn (CommandFinished $event) => $collector->writeTaskExitCode($event));
             }
         }
