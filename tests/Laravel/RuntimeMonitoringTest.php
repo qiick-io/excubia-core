@@ -394,7 +394,7 @@ it('records a task as failed from the exit code its process wrote, when Laravel 
         unset($_SERVER['LARAVEL_CLOUD']);
     }
 
-    $task = collect(RuntimeBufferService::merge(bufferedRuntime($this->app)))->firstWhere('type', 'scheduledTask');
+    $task = collect(RuntimeBufferService::merge(bufferedRuntime($this->app)))->where('type', 'scheduledTask')->firstWhere('task', 'sh');
 
     expect($task)->toMatchArray(['task' => 'sh', 'outcome' => 'failed', 'count' => 1, 'errorCount' => 1])
         ->and(getenv(RuntimeCollectorService::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE))->toBeFalse()
@@ -407,7 +407,7 @@ it('gives a task no exit code file off Laravel Cloud, where Laravel reads the re
 
     $this->artisan('schedule:run');
 
-    expect(collect(RuntimeBufferService::merge(bufferedRuntime($this->app)))->firstWhere('type', 'scheduledTask'))->toMatchArray(['outcome' => 'finished'])
+    expect(collect(RuntimeBufferService::merge(bufferedRuntime($this->app)))->where('type', 'scheduledTask')->firstWhere('task', 'sh'))->toMatchArray(['outcome' => 'finished'])
         ->and(is_dir($this->app->storagePath('excubia/tasks')))->toBeFalse();
 });
 
@@ -423,7 +423,7 @@ it('puts back the exit code file a scheduler inherited after its own task, for a
     try {
         $this->artisan('schedule:run');
 
-        expect(collect(RuntimeBufferService::merge(bufferedRuntime($this->app)))->firstWhere('type', 'scheduledTask'))->toMatchArray(['outcome' => 'finished'])
+        expect(collect(RuntimeBufferService::merge(bufferedRuntime($this->app)))->where('type', 'scheduledTask')->firstWhere('task', 'sh'))->toMatchArray(['outcome' => 'finished'])
             ->and(getenv(RuntimeCollectorService::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE))->toBe($inherited)
             ->and(glob($this->app->storagePath('excubia/tasks/*')))->toBe([$inherited]);
     } finally {
