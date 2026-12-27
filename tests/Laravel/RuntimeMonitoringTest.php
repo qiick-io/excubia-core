@@ -381,6 +381,43 @@ it('aggregates scheduled tasks by name and outcome, once per failed command, wit
         ->and($raw)->not->toContain('storage/backups');
 });
 
+it('records a task as failed from the exit code its process wrote, when Laravel Cloud pipes it through tee', function () {
+    bootRuntimeProject($this->app, ['enabled' => true]);
+    $schedule = $this->app->make(Schedule::class);
+    // Stands in for a scheduled Artisan command: excubia-core in the task process writes its exit code.
+    $schedule->exec('sh -c \'printf 3 > "$'.RuntimeCollectorService::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE.'"; exit 3\'')->everyMinute();
+    $_SERVER['LARAVEL_CLOUD'] = '1';
+    $exitFiles = glob(sys_get_temp_dir().'/excubia-task-*');
+
+    try {
+        $this->artisan('schedule:run');
+    } finally {
+        unset($_SERVER['LARAVEL_CLOUD']);
+    }
+
+    $task = collect(RuntimeBufferService::merge(bufferedRuntime($this->app)))->firstWhere('type', 'scheduledTask');
+
+    expect($task)->toMatchArray(['task' => 'sh', 'outcome' => 'failed', 'count' => 1, 'errorCount' => 1])
+        ->and(getenv(RuntimeCollectorService::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE))->toBeFalse()
+        ->and(glob(sys_get_temp_dir().'/excubia-task-*'))->toBe($exitFiles);
+});
+
+it('writes the exit code of the command that ends last to the scheduler file', function () {
+    $path = tempnam(sys_get_temp_dir(), 'excubia-task-');
+    putenv(RuntimeCollectorService::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE.'='.$path);
+
+    try {
+        bootRuntimeProject($this->app, ['enabled' => true]);
+        dispatchCommand('inspire', 0);
+        dispatchCommand('excubia:push', 3);
+
+        expect(file_get_contents($path))->toBe('3');
+    } finally {
+        putenv(RuntimeCollectorService::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE);
+        unlink($path);
+    }
+});
+
 it('drops the arguments of scheduled commands and masks secrets in descriptions', function () {
     bootRuntimeProject($this->app, ['enabled' => true]);
     $schedule = $this->app->make(Schedule::class);

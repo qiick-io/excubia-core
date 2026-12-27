@@ -17,6 +17,8 @@ use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Console\Events\ScheduledTaskFailed;
 use Illuminate\Console\Events\ScheduledTaskFinished;
 use Illuminate\Console\Events\ScheduledTaskSkipped;
+use Illuminate\Console\Events\ScheduledTaskStarting;
+use Illuminate\Console\Scheduling\CallbackEvent;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
@@ -196,6 +198,16 @@ final class RuntimeCollectorService
     public const SCHEDULER_ENVIRONMENT_VARIABLE = 'EXCUBIA_INSIDE_SCHEDULER';
 
     /**
+     * Environment variable naming the file a scheduled task process writes
+     * its exit code to. On Laravel Cloud the scheduler pipes a foreground
+     * task through `tee`, so the exit code it reads is tee's 0, and a failed
+     * task would count as finished.
+     */
+    public const TASK_EXIT_FILE_ENVIRONMENT_VARIABLE = 'EXCUBIA_SCHEDULED_TASK_EXIT_FILE';
+
+    private const string TASK_EXIT_FILE_PREFIX = 'excubia-task-';
+
+    /**
      * Commands that run scheduled tasks: the ones they start, in the same
      * process or as child processes, are `scheduledTask`, never `command`.
      */
@@ -337,6 +349,9 @@ final class RuntimeCollectorService
 
     /** @var WeakMap<object, true> tasks recorded as failed by ScheduledTaskFinished, before their ScheduledTaskFailed */
     private WeakMap $recordedTasks;
+
+    /** @var WeakMap<object, string> exit code file of each running foreground task process */
+    private WeakMap $taskExitFiles;
 
     /**
      * Highest peak seen before a job reset the PHP peak (`jobMemory`), so a
@@ -540,6 +555,7 @@ final class RuntimeCollectorService
     ) {
         $this->jobStartedAt = new WeakMap;
         $this->recordedTasks = new WeakMap;
+        $this->taskExitFiles = new WeakMap;
         $this->outerQueryShapes = new WeakMap;
         $this->establishedReverbConnections = new WeakMap;
         $this->scoutJobs = new WeakMap;
@@ -628,6 +644,12 @@ final class RuntimeCollectorService
             $events->listen(ScheduledTaskFinished::class, fn (ScheduledTaskFinished $event) => $collector->recordScheduledTask($event));
             $events->listen(ScheduledTaskFailed::class, fn (ScheduledTaskFailed $event) => $collector->recordScheduledTask($event));
             $events->listen(ScheduledTaskSkipped::class, fn (ScheduledTaskSkipped $event) => $collector->recordScheduledTask($event));
+            $events->listen(ScheduledTaskStarting::class, fn (ScheduledTaskStarting $event) => $collector->startScheduledTask($event));
+
+            // Only in a task process the scheduler started (startScheduledTask).
+            if (getenv(self::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE) !== false) {
+                $events->listen(CommandFinished::class, fn (CommandFinished $event) => $collector->writeTaskExitCode($event));
+            }
         }
 
         if ($configuration->isTypeEnabled(RuntimeTypeEnum::OutgoingHttp)) {
@@ -1310,21 +1332,92 @@ final class RuntimeCollectorService
     }
 
     /**
+     * Give a foreground task process a file for its exit code
+     * (TASK_EXIT_FILE_ENVIRONMENT_VARIABLE), read back when the task ends.
+     * A closure runs in this process and a background task reports through
+     * `schedule:finish`: both already carry their real exit code.
+     *
+     * shortcut: only an Artisan command with excubia-core writes the file, so
+     * an `exec()` task on Laravel Cloud still counts as finished; upgrade if
+     * Laravel stops piping foreground tasks through `tee`.
+     */
+    public function startScheduledTask(ScheduledTaskStarting $event): void
+    {
+        $this->guard(function () use ($event): void {
+            if ($event->task instanceof CallbackEvent || $event->task->runInBackground) {
+                return;
+            }
+
+            $path = tempnam(sys_get_temp_dir(), self::TASK_EXIT_FILE_PREFIX);
+
+            if ($path === false) {
+                return;
+            }
+
+            $this->taskExitFiles[$event->task] = $path;
+            $_ENV[self::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE] = $path;
+            putenv(self::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE.'='.$path);
+        });
+    }
+
+    /**
+     * In a scheduled task process, write the exit code of each command that
+     * ends to the scheduler's file: the top-level command ends last, so its
+     * code is the one left.
+     */
+    public function writeTaskExitCode(CommandFinished $event): void
+    {
+        $path = getenv(self::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE);
+
+        if (! is_string($path) || ! str_starts_with(basename($path), self::TASK_EXIT_FILE_PREFIX) || ! is_file($path)) {
+            return;
+        }
+
+        $this->guard(fn () => file_put_contents($path, (string) $event->exitCode));
+    }
+
+    /**
+     * The exit code the task process wrote, else null. Removes its file and
+     * the variable, so the next task starts without them.
+     */
+    private function takeTaskExitCode(object $task): ?int
+    {
+        $path = $this->taskExitFiles[$task] ?? null;
+
+        if ($path === null) {
+            return null;
+        }
+
+        unset($this->taskExitFiles[$task], $_ENV[self::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE]);
+        putenv(self::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE);
+        $written = is_file($path) ? trim((string) file_get_contents($path)) : '';
+        @unlink($path);
+
+        return is_numeric($written) ? (int) $written : null;
+    }
+
+    /**
      * A command that exits non-zero fires `ScheduledTaskFinished` and then
      * `ScheduledTaskFailed`; it is recorded once, as failed, with its runtime.
+     * The exit code the task process wrote counts too, for the scheduler that
+     * reads 0 from `tee` (startScheduledTask).
      */
     public function recordScheduledTask(ScheduledTaskFinished|ScheduledTaskFailed|ScheduledTaskSkipped $event): void
     {
         $this->guard(function () use ($event): void {
+            $writtenExitCode = $event instanceof ScheduledTaskSkipped ? null : $this->takeTaskExitCode($event->task);
+
             if ($event instanceof ScheduledTaskFailed && isset($this->recordedTasks[$event->task])) {
                 unset($this->recordedTasks[$event->task]);
 
                 return;
             }
 
-            $hasExitedWithError = (int) ($event->task->exitCode ?? 0) !== 0;
+            // Laravel fires ScheduledTaskFailed next only for an exit code it read itself.
+            $hasReadExitError = (int) ($event->task->exitCode ?? 0) !== 0;
+            $hasExitedWithError = $hasReadExitError || ($writtenExitCode ?? 0) !== 0;
 
-            if ($event instanceof ScheduledTaskFinished && $hasExitedWithError) {
+            if ($event instanceof ScheduledTaskFinished && $hasReadExitError) {
                 $this->recordedTasks[$event->task] = true;
             }
 
