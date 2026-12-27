@@ -65,7 +65,7 @@ Exit codes are those of `excubia:push-runtime`: `0` sent or nothing to send, `2`
 - Each occurrence is masked first, then grouped in memory by fingerprint, context and environment, and written to `storage/excubia/exceptions/` when the request or command ends, when a queue worker loops, or once 100 groups are pending.
 - The fingerprint is a sha256 of the class and the in-app stack frames (file relative to the project and `Class::method`, without line numbers). Moving code within a file does not split a group, and vendor frames are ignored.
 - The context is the job class for exceptions thrown in a job, else the route name for a request, else the Artisan command name, else `unknown`.
-- `excubia:push-runtime` sends the groups to `POST {url}/api/exceptions`, with the same batch files, `batchId` reuse until a 2xx answer, and size cap as the runtime buffer. The app adds up `count` and widens `firstSeen` / `lastSeen` for the same fingerprint.
+- `excubia:push-runtime` sends the groups to `POST {url}/api/v1/exceptions`, with the same batch files, `batchId` reuse until a 2xx answer, and size cap as the runtime buffer. The app adds up `count` and widens `firstSeen` / `lastSeen` for the same fingerprint.
 
 Envelope: `protocolVersion` `1`, `type` `exceptions`, `batchId`, `sentAt` and `exceptions` (`{"groups": [...]}`). Schemas: [`docs/exception-schema.json`](../exception-schema.json) and `$defs.exceptionsEnvelope` in [`docs/push-schema.json`](../push-schema.json).
 

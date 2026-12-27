@@ -8,22 +8,22 @@
         "docs/push-schema.json": {
             "$id": "https://raw.githubusercontent.com/qiick-io/excubia-core/main/docs/push-schema.json",
             "x-excubia-version": 1,
-            "sha256": "9cc551502f9b469863541547f026848ea5cc894c59ddeccf5e68f80303900289"
+            "sha256": "c54d68fc2b4546203a348e1c996740d55ea706ded4a49be130698adb4117b56d"
         },
         "docs/runtime-schema.json": {
             "$id": "https://raw.githubusercontent.com/qiick-io/excubia-core/main/docs/runtime-schema.json",
             "x-excubia-version": 1,
-            "sha256": "124b79679ef07d0f555a2208a31c95454ca1f8589e35501138101e9e46a0cae2"
+            "sha256": "57af4f80c48f5ccd78500281236b12b6834c85eae0c11f4a84e0a4d33ce2b36a"
         },
         "docs/exception-schema.json": {
             "$id": "https://raw.githubusercontent.com/qiick-io/excubia-core/main/docs/exception-schema.json",
             "x-excubia-version": 1,
-            "sha256": "86e8f05171004c32a16a9c895d9061e16e5faf3f93c5b90f86e6d9ce7a3f9d50"
+            "sha256": "b85fcbafcfaaf18c22bdb13a24c5a75013d5db34bf76a6c83f7b3d09e4359911"
         },
         "excubia.schema.json": {
             "$id": "https://raw.githubusercontent.com/qiick-io/excubia-core/main/excubia.schema.json",
             "x-excubia-version": 1,
-            "sha256": "71b024c6bd0eddf3e3f7800aa1a0ce0a55ea244ec82d36346a0ab6fd4b3479eb"
+            "sha256": "05100fa5bd2fc58863e2ad9c726b50dd2daa1ef68ef24688672ed0b784bf8f73"
         }
     },
     "checkIds": [
@@ -191,9 +191,9 @@
     "push": {
         "protocolVersion": 1,
         "endpoints": {
-            "report": "/api/reports",
-            "runtime": "/api/runtime",
-            "exceptions": "/api/exceptions"
+            "report": "/api/v1/reports",
+            "runtime": "/api/v1/runtime",
+            "exceptions": "/api/v1/exceptions"
         },
         "types": [
             "runtime",

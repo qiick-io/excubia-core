@@ -491,7 +491,7 @@ it('counts logins, failed logins, lockouts and Sanctum token authentications per
 it('never writes or pushes usernames, emails, user ids, credentials, tokens or IP addresses', function () {
     putenv('EXCUBIA_APP_URL=https://excubia.example.test/');
     putenv('EXCUBIA_APP_TOKEN=runtime-token');
-    $client = new FakeHttpClient(['https://excubia.example.test/api/runtime' => ['stored' => true]]);
+    $client = new FakeHttpClient(['https://excubia.example.test/api/v1/runtime' => ['stored' => true]]);
     bootAuthRuntime($this->app);
     $this->app->instance(HttpClientContract::class, $client);
 

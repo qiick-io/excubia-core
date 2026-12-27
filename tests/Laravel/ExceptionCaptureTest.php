@@ -32,8 +32,8 @@ use Qiick\Excubia\Tests\Support\FakeSizeLimitedApp;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\NullOutput;
 
-const EXCEPTIONS_ENDPOINT = 'https://excubia.example.test/api/exceptions';
-const EXCEPTIONS_RUNTIME_ENDPOINT = 'https://excubia.example.test/api/runtime';
+const EXCEPTIONS_ENDPOINT = 'https://excubia.example.test/api/v1/exceptions';
+const EXCEPTIONS_RUNTIME_ENDPOINT = 'https://excubia.example.test/api/v1/runtime';
 
 final class ExceptionCaptureTestJob implements ShouldQueue
 {

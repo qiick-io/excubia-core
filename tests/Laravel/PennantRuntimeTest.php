@@ -93,7 +93,7 @@ it('counts active and inactive checks, resolutions and unknown features per feat
 it('never writes or pushes the scope, the value or an unusual feature name', function () {
     putenv('EXCUBIA_APP_URL=https://excubia.example.test/');
     putenv('EXCUBIA_APP_TOKEN=runtime-token');
-    $client = new FakeHttpClient(['https://excubia.example.test/api/runtime' => ['stored' => true]]);
+    $client = new FakeHttpClient(['https://excubia.example.test/api/v1/runtime' => ['stored' => true]]);
     bootPennantRuntime($this->app);
     $this->app->instance(HttpClientContract::class, $client);
 

@@ -142,7 +142,7 @@ it('gives the runtime scheduledTask aggregates the taskId of their schedule entr
 
 it('sends the schedule with excubia:push', function () {
     scheduleInventoryApp($this->app);
-    $client = new FakeHttpClient(['https://excubia.example.test/api/reports' => ['stored' => true]]);
+    $client = new FakeHttpClient(['https://excubia.example.test/api/v1/reports' => ['stored' => true]]);
     $posture = (new LaravelPostureService)->collect($this->app);
     $tester = new CommandTester(new PushCommand($client, new DateTimeImmutable('2026-11-06 08:00:00', new DateTimeZone('UTC')), ['EXCUBIA_APP_URL' => 'https://excubia.example.test', 'EXCUBIA_APP_TOKEN' => 'token'], laravelPosture: $posture));
 

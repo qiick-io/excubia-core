@@ -99,7 +99,7 @@ The app marks a project stale when no report arrives within a window you configu
 
 ## What is sent
 
-`POST {url}/api/reports` with `Authorization: Bearer <token>`, over TLS with the same timeouts (connect 5 s, total 15 s) and limited retries as the data sources. The body is an envelope:
+`POST {url}/api/v1/reports` with `Authorization: Bearer <token>`, over TLS with the same timeouts (connect 5 s, total 15 s) and limited retries as the data sources. Runtime and exception batches go to `/api/v1/runtime` and `/api/v1/exceptions`. An excubia-app from before `/api/v1` answers `404` there; Excubia then sends the same envelope once to the old path (`/api/reports`, `/api/runtime`, `/api/exceptions`), so you can upgrade the package and the app in either order. The body is an envelope:
 
 ```json
 {

@@ -382,7 +382,7 @@
         "runtime": {
             "type": "object",
             "additionalProperties": false,
-            "description": "Opt-in runtime aggregates for your excubia-app (docs/runtime-schema.json). Off by default; when off the Laravel provider registers no listener and no schedule. Aggregates are buffered under storage/excubia/runtime/ and sent every schedule.pushRuntimeMinutes (default 15) by php artisan excubia:push-runtime to POST {app.url}/api/runtime with the app token (EXCUBIA_APP_URL / EXCUBIA_APP_TOKEN win).",
+            "description": "Opt-in runtime aggregates for your excubia-app (docs/runtime-schema.json). Off by default; when off the Laravel provider registers no listener and no schedule. Aggregates are buffered under storage/excubia/runtime/ and sent every schedule.pushRuntimeMinutes (default 15) by php artisan excubia:push-runtime to POST {app.url}/api/v1/runtime with the app token (EXCUBIA_APP_URL / EXCUBIA_APP_TOKEN win).",
             "properties": {
                 "enabled": {
                     "type": "boolean",
@@ -587,7 +587,7 @@
         "exceptions": {
             "type": "object",
             "additionalProperties": false,
-            "description": "Opt-in exception capture for your excubia-app (docs/exception-schema.json), independent of runtime. Off by default; when off the Laravel provider registers nothing on the exception handler. Reported exceptions are masked, grouped by fingerprint, buffered under storage/excubia/exceptions/ and sent every schedule.pushRuntimeMinutes (default 15) by php artisan excubia:push-runtime to POST {app.url}/api/exceptions with the app token (EXCUBIA_APP_URL / EXCUBIA_APP_TOKEN win). The app's own exception reporting is never changed.",
+            "description": "Opt-in exception capture for your excubia-app (docs/exception-schema.json), independent of runtime. Off by default; when off the Laravel provider registers nothing on the exception handler. Reported exceptions are masked, grouped by fingerprint, buffered under storage/excubia/exceptions/ and sent every schedule.pushRuntimeMinutes (default 15) by php artisan excubia:push-runtime to POST {app.url}/api/v1/exceptions with the app token (EXCUBIA_APP_URL / EXCUBIA_APP_TOKEN win). The app's own exception reporting is never changed.",
             "properties": {
                 "enabled": {
                     "type": "boolean",
