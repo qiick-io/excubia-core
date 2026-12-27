@@ -15,7 +15,7 @@ use Qiick\Excubia\Services\RuntimeSamplerService;
 /**
  * Registers `php artisan excubia:check`, `excubia:push`, `excubia:heartbeat` and
  * `excubia:push-runtime` when this package is installed in a Laravel app, schedules
- * the heartbeat every minute for the `laravel-scheduler-heartbeat` check, always
+ * the heartbeat every `schedule.heartbeatMinutes` (default 15) for the `laravel-scheduler-heartbeat` check, always
  * listens to the `Looping` event of a queue worker (once one is built) for the
  * `laravel-queue-workers` heartbeat (`QueueWorkerHeartbeatService`, one throttled cache write a minute
  * per worker queue), and registers the opt-in health endpoint, the opt-in runtime monitoring and the
@@ -24,7 +24,8 @@ use Qiick\Excubia\Services\RuntimeSamplerService;
  * The endpoint route exists only when `excubia.json` has `healthEndpoint.enabled: true` and
  * `EXCUBIA_HEALTH_SECRET` is set to at least 32 characters; enabled without a secret, or with a
  * shorter one, the route is not registered.
- * Runtime listeners and the every-minute `excubia:push-runtime` schedule exist only when
+ * Runtime listeners and the `excubia:push-runtime` schedule (every
+ * `schedule.pushRuntimeMinutes`, default 15) exist only when
  * `runtime.enabled` is true. The `reportable()` callback on the exception handler and its
  * context listeners exist only when `exceptions.enabled` is true; `excubia:push-runtime` is
  * scheduled when either is on. Otherwise nothing is listened to and nothing runs.
@@ -53,13 +54,14 @@ final class ExcubiaServiceProvider extends ServiceProvider
             ExcubiaPushRuntimeCommand::class,
         ]);
 
-        $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
-            $schedule->command('excubia:heartbeat')->everyMinute();
+        $configuration = $this->configuration();
+        $heartbeatIntervalMinutes = $configuration->heartbeatIntervalMinutes ?? ExcubiaConfigurationData::DEFAULT_INTERVAL_MINUTES;
+
+        $this->callAfterResolving(Schedule::class, function (Schedule $schedule) use ($heartbeatIntervalMinutes): void {
+            $schedule->command('excubia:heartbeat')->cron(self::everyMinutes($heartbeatIntervalMinutes));
         });
 
         QueueWorkerHeartbeatService::register($this->app);
-
-        $configuration = $this->configuration();
 
         if ($configuration === null) {
             return;
@@ -111,8 +113,8 @@ final class ExcubiaServiceProvider extends ServiceProvider
     }
 
     /**
-     * One every-minute `excubia:push-runtime` sends both buffers, so it is
-     * scheduled when either opt-in is on.
+     * One `excubia:push-runtime` sends both buffers, so it is scheduled when
+     * either opt-in is on. Between two runs the data waits in the buffers on disk.
      */
     private function schedulePushRuntime(ExcubiaConfigurationData $configuration): void
     {
@@ -120,8 +122,13 @@ final class ExcubiaServiceProvider extends ServiceProvider
             return;
         }
 
-        $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
-            $schedule->command('excubia:push-runtime')->everyMinute();
+        $this->callAfterResolving(Schedule::class, function (Schedule $schedule) use ($configuration): void {
+            $schedule->command('excubia:push-runtime')->cron(self::everyMinutes($configuration->pushRuntimeIntervalMinutes));
         });
+    }
+
+    private static function everyMinutes(int $minutes): string
+    {
+        return ($minutes === 1 ? '*' : '*/'.$minutes).' * * * *';
     }
 }

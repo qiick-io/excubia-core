@@ -150,6 +150,42 @@ final class SymfonyHttpClientService implements HttpClientContract
     }
 
     /**
+     * `postJson()` with exactly one attempt and no HTTP retries, for a
+     * request that is itself a fallback (`ReportPushService` on an
+     * excubia-app from before `/api/v1`). Kept off `HttpClientContract` so
+     * implementations written against its three-argument `postJson()` still load.
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, string>  $headers
+     * @return array<int|string, mixed>
+     *
+     * @throws DataSourceUnavailableException
+     */
+    public function postJsonOnce(string $url, array $payload, array $headers = []): array
+    {
+        return $this->request('POST', $url, $payload, $headers, shouldRetry: false);
+    }
+
+    /**
+     * One attempt through `$httpClient` when it is this transport or its
+     * verbose decorator; any other implementation gets its normal `postJson()`.
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, string>  $headers
+     * @return array<int|string, mixed>
+     *
+     * @throws DataSourceUnavailableException
+     */
+    public static function postJsonOnceThrough(HttpClientContract $httpClient, string $url, array $payload, array $headers = []): array
+    {
+        if ($httpClient instanceof self || $httpClient instanceof NotifyingHttpClientService) {
+            return $httpClient->postJsonOnce($url, $payload, $headers);
+        }
+
+        return $httpClient->postJson($url, $payload, $headers);
+    }
+
+    /**
      * The URL without its `user:password@` part, for messages and logs.
      */
     public static function redactedUrl(string $url): string
@@ -162,7 +198,7 @@ final class SymfonyHttpClientService implements HttpClientContract
      * @param  array<string, string>  $headers
      * @return array<int|string, mixed>
      */
-    private function request(string $method, string $url, ?array $payload, array $headers): array
+    private function request(string $method, string $url, ?array $payload, array $headers, bool $shouldRetry = true): array
     {
         if (! self::isSecureUrl($url)) {
             throw new DataSourceUnavailableException('http', 'Requests are sent over HTTPS only (plain HTTP only to localhost).');
@@ -173,6 +209,11 @@ final class SymfonyHttpClientService implements HttpClientContract
         if ($payload !== null) {
             $options['json'] = $payload;
             $options['max_redirects'] = 0;
+        }
+
+        // Only RetryableHttpClient knows `max_retries`; a plain client rejects the option and does not retry anyway.
+        if (! $shouldRetry && $this->httpClient instanceof RetryableHttpClient) {
+            $options['max_retries'] = 0;
         }
 
         try {

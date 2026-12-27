@@ -11,7 +11,7 @@ it('keeps runtime monitoring off by default with every type on and full sampling
     $runtime = (new ExcubiaConfigurationLoader)->load(null, temporaryProject([]))->runtime;
 
     expect($runtime->isEnabled)->toBeFalse()
-        ->and($runtime->bufferMaxBytes)->toBe(1048576)
+        ->and($runtime->bufferMaxBytes)->toBe(8388608)
         ->and($runtime->slowQueryThresholdMs)->toBe(1000);
 
     foreach (RuntimeTypeEnum::cases() as $type) {

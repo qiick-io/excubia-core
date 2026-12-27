@@ -274,13 +274,13 @@ describe('laravel-scheduler-heartbeat', function () {
     it('warns at medium when the heartbeat is missing or older than the threshold', function () {
         postureApp();
         $never = postureResult(new LaravelSchedulerHeartbeatCheck)->findings[0];
-        cache()->forever(ExcubiaHeartbeatCommand::CACHE_KEY, time() - 15 * 60);
+        cache()->forever(ExcubiaHeartbeatCommand::CACHE_KEY, time() - 45 * 60);
         $stale = postureResult(new LaravelSchedulerHeartbeatCheck)->findings[0];
 
         expect($never->status->value)->toBe('warn')
             ->and($never->severity->value)->toBe('medium')
             ->and($never->message)->toBe('The scheduler has never run excubia:heartbeat.')
-            ->and($stale->message)->toBe('The scheduler last ran 15 minutes ago.');
+            ->and($stale->message)->toBe('The scheduler last ran 45 minutes ago.');
     });
 
     it('is skipped when the cache store cannot be read', function () {
@@ -304,7 +304,7 @@ describe('laravel-scheduler-heartbeat', function () {
         $heartbeat = array_values(array_filter($events, fn ($event) => str_contains((string) $event->command, 'excubia:heartbeat')));
 
         expect($heartbeat)->toHaveCount(1)
-            ->and($heartbeat[0]->expression)->toBe('* * * * *');
+            ->and($heartbeat[0]->expression)->toBe('*/15 * * * *');
     });
 });
 

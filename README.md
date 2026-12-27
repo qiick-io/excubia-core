@@ -17,8 +17,6 @@ PHPStan at `max` and the existing CI checks cover PHP. CodeQL covers GitHub Acti
 [![CI](https://img.shields.io/github/actions/workflow/status/qiick-io/excubia-core/ci.yml?branch=main&label=CI)](https://github.com/qiick-io/excubia-core/actions/workflows/ci.yml)
 [![PHP](https://img.shields.io/badge/PHP-%5E8.4-777BB4?logo=php&logoColor=white)](./composer.json)
 
-> **Status:** 1.0.0-beta. The public contracts (CLI options, report JSON, check ids, exit codes, `excubia.json`, push payloads, health endpoint, SARIF ids, Action inputs) are frozen for 1.0.0-beta: [`docs/CONTRACTS.md`](./docs/CONTRACTS.md). See [`docs/ROADMAP.md`](./docs/ROADMAP.md) and [`docs/VERSIONING.md`](./docs/VERSIONING.md).
-
 **Excubia** is an open-source (MIT) health check for Laravel apps, part of the [qiick](https://qiick.io) suite. The Composer package [`qiick/excubia-core`](https://packagist.org/packages/qiick/excubia-core) reads your lockfiles and manifests and reports, in one place: PHP / Laravel / Node end of life, known vulnerabilities, abandoned and stale packages, blockers for the next Laravel major, and a suggested upgrade order. Run through Artisan, it also checks the posture of the booted app (debug mode, caches, migrations, failed jobs, scheduler, maintenance mode).
 
 Optional, and off by default: push the report to your own self-hosted [`excubia-app`](https://github.com/qiick-io/excubia-app), send runtime aggregates and masked exceptions to it, or serve an Oh Dear-compatible health endpoint. Nothing is sent to qiick or any third party.
@@ -28,8 +26,8 @@ Optional, and off by default: push the report to your own self-hosted [`excubia-
 | **Docs** | [docs.qiick.io/excubia](https://docs.qiick.io/excubia) |
 | **Guides** | [Configuration](./docs/guides/configuration.md) · [CI](./docs/guides/ci.md) · [excubia-app push](./docs/guides/excubia-app.md) · [Runtime monitoring](./docs/guides/runtime-monitoring.md) · [Exception capture](./docs/guides/exception-capture.md) · [Health endpoint](./docs/guides/health-endpoint.md) · [Privacy](./docs/guides/privacy.md) · [Upgrading to 1.0](./docs/guides/upgrading.md) |
 | **Spec** | [`docs/SPEC.md`](./docs/SPEC.md) · [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) |
-| **Changes** | [CHANGELOG.md](./CHANGELOG.md) · [GitHub Releases](https://github.com/qiick-io/excubia-core/releases) |
-| **Security** | [`SECURITY.md`](./SECURITY.md) |
+| **Changes** | [Changelog](./CHANGELOG.md) · [Release candidate upgrades](./UPGRADING.md) · [GitHub Releases](https://github.com/qiick-io/excubia-core/releases) |
+| **Security** | [Support and reporting](./SECURITY.md) · [Threat model](./docs/SECURITY-MODEL.md) |
 
 ## Requirements
 
@@ -44,7 +42,7 @@ Any Composer project can be scanned. Laravel-specific checks are `skipped` when 
 ## Quick start
 
 ```bash
-composer require --dev qiick/excubia-core
+composer require --dev 'qiick/excubia-core:^1.0@rc'
 vendor/bin/excubia check
 ```
 
@@ -54,7 +52,7 @@ vendor/bin/excubia check
 php artisan excubia:check
 ```
 
-Install without `--dev` (`composer require qiick/excubia-core`) when the deployed app runs Excubia itself: the scheduled push, runtime monitoring, exception capture, the health endpoint or posture checks in production. While those opt-ins are off, the package registers four Artisan commands and one every-minute scheduled heartbeat, and nothing else.
+Omit `--dev` when the deployed app runs Excubia itself for scheduled pushes, runtime monitoring, exception capture, the health endpoint or posture checks. The provider schedules `excubia:heartbeat` every 15 minutes by default, even with all opt-ins off.
 
 More examples:
 
@@ -87,7 +85,7 @@ In an application with Laravel Boost, run `php artisan boost:install` and select
 | `laravel-production-caches` | Production caches | Booted app | Config, route or event cache missing in `production` (low, one row per cache) |
 | `laravel-pending-migrations` | Pending migrations | Migrator | Migrations have not run (medium) |
 | `laravel-failed-jobs` | Failed jobs | Failed job provider | Failed jobs exist (medium; high once the oldest is 24 hours old) |
-| `laravel-scheduler-heartbeat` | Scheduler heartbeat | Default cache store | The scheduler has not run for more than 10 minutes, or never (medium) |
+| `laravel-scheduler-heartbeat` | Scheduler heartbeat | Default cache store, Laravel schedule | Warns (medium) when the heartbeat is missing or older than 30 minutes by default, or when an excubia-app URL is set and no `excubia:push` runs at least daily |
 | `laravel-maintenance-mode` | Maintenance mode | Booted app | The app is in maintenance mode (medium) |
 | `laravel-app-key` | Application key | Booted app | `app.key` is empty, in any environment (critical) |
 | `laravel-session-security` | Session cookie security | Booted app | In `production`: `session.secure` false while `app.url` is https, or `session.http_only` false (medium, one row per key) |
@@ -127,12 +125,12 @@ In an application with Laravel Boost, run `php artisan boost:install` and select
 - The infrastructure checks (`laravel-database`, `laravel-cache`, `laravel-storage`, `laravel-disk-space`, `laravel-queue-backlog`) only read, except the cache probe key `excubia:cache-probe:<random>`, which is deleted right away. A service that does not answer is a finding, never an exception in the app. Findings name the connection, store, directory or queue, and carry percentages, counts and ages: never hostnames, DSNs, credentials or absolute paths.
 - `laravel-database-connections` and `laravel-database-size` run read-only catalog queries on the default connection only (`show status`, `pg_stat_activity`, `information_schema.tables`, `pg_database_size`, SQLite `dbstat` when the build has it), opened with the same 3 s connect timeout as `laravel-database`; a query that fails skips the check. They report the connection name, counts, megabytes and up to five table names (cut to 64 characters), never the database name, host or SQLite file path.
 - `php-opcache` and `php-production-ini` need the [health endpoint](./docs/health-endpoint.md). Artisan runs on the CLI SAPI, whose OPcache follows `opcache.enable_cli` (off by default) and which often has its own `php.ini`, so its values say nothing about PHP-FPM and are never checked. Instead, each authenticated health endpoint request (at most once an hour) stores a web-SAPI snapshot of the same values, booleans, percentages and a count only, under the cache key `excubia:php-runtime:web` in the default cache store for a day, and both checks read it (`sapi: "web"`, `ageMinutes` its age). Without a web snapshot both are `skipped` (`not-applicable`): "PHP web settings unknown: enable the health endpoint so Excubia can read the web SAPI (the CLI uses different ini settings)." Neither check ever reports an ini file path or value.
-- For `laravel-scheduler-heartbeat`, the service provider schedules `php artisan excubia:heartbeat` every minute. It stores the Unix time under the cache key `excubia:scheduler-heartbeat` in the default cache store. Keep the usual `* * * * * php artisan schedule:run` cron (or `schedule:work`), and use a shared cache store (database, Redis) when the scheduler and `excubia:check` run on different machines.
+- For `laravel-scheduler-heartbeat`, the service provider schedules `php artisan excubia:heartbeat` every 15 minutes (`schedule.heartbeatMinutes`). It stores the Unix time under the cache key `excubia:scheduler-heartbeat` in the default cache store. Keep the usual `* * * * * php artisan schedule:run` cron (or `schedule:work`), and use a shared cache store (database, Redis) when the scheduler and `excubia:check` run on different machines.
 - For `laravel-queue-workers` without Horizon, the service provider listens to the queue worker's `Looping` event and, at most once a minute per worker queue, stores the Unix time under the cache key `excubia:worker-heartbeat:<connection>:<queue>` in the default cache store. Restart your workers (`php artisan queue:restart`) after installing Excubia, and use a shared cache store when workers and `excubia:check` run on different machines. Horizon is not a dependency: when it is installed the check reads its status through Horizon's own repositories. Findings carry connection, queue and supervisor names (without the hostname prefix), never hostnames.
 - spatie/laravel-backup is not a dependency: when it is installed, `laravel-backups` lists the backups of each destination in `backup.monitor_backups` (or `backup.backup.destination.disks` when nothing is monitored) through its `BackupDestination` API, and only sizes the two newest. Findings carry the disk name, the age in hours, the size in MB and the count: never a disk root, bucket, path or credential.
 - `laravel-redis-memory` sends `INFO memory` on each Redis connection the default cache store, the default queue connection or the session use (or on `checks.laravel-redis-memory.connections` instead) and keeps only `used_memory`, `maxmemory` and `maxmemory_policy`. A connection that does not answer is left out; `laravel-cache` reports reachability. Findings carry the connection name, megabytes and the policy: never a host, port or password.
 - Every report ends with an ordered upgrade plan (`upgrade-plan`): security fixes, runtime EOL, blockers, Laravel major, replacements, then one step with the latest patch of every outdated Composer package that has no advisory, the same for npm packages, and a license review step when `dependency-licenses` finds a denied license (naming the denied and strong copyleft packages). It is `info` only, never changes the exit code and cannot be selected with `--only` / `--skip`. In the JSON report every step also carries its `kind`, the Laravel `targetMajor` and the `packages` it names with their installed and target versions (`docs/report-schema.json`).
-- Thresholds (180 days, 24 months, 10 minutes, 24 hours, 80 / 90 %, 15 minutes, 1000 jobs, 5 minutes, 26 hours, 80 / 90 % of `maxmemory`) are configurable in [`excubia.json`](./docs/guides/configuration.md#checks). Full severity rules: [`docs/SPEC.md`](./docs/SPEC.md) section 3.
+- See the [configuration reference](./docs/guides/configuration.md#checks) for default thresholds and how to override them. The full severity rules are in [`docs/SPEC.md`](./docs/SPEC.md), section 3.
 
 ## Formats
 
@@ -227,8 +225,8 @@ The Artisan commands take the same options, without `path` (they always scan the
 | --- | --- | --- |
 | `php artisan excubia:check` | as `check` | Runs every check, posture checks included |
 | `php artisan excubia:push` | `--config`, `--strict`, `--deploy` | Runs the checks and sends the report to your `excubia-app` ([guide](./docs/guides/excubia-app.md)) |
-| `php artisan excubia:push-runtime` | `--config` | Sends the buffered runtime aggregates and exceptions ([guide](./docs/guides/runtime-monitoring.md)). Scheduled every minute when an opt-in is on |
-| `php artisan excubia:heartbeat` | | Stores the scheduler heartbeat. Scheduled every minute by the provider |
+| `php artisan excubia:push-runtime` | `--config` | Sends the buffered runtime aggregates and exceptions ([guide](./docs/guides/runtime-monitoring.md)). Scheduled every 15 minutes (`schedule.pushRuntimeMinutes`) when an opt-in is on |
+| `php artisan excubia:heartbeat` | | Stores the scheduler heartbeat. Scheduled every 15 minutes (`schedule.heartbeatMinutes`) by the provider |
 
 ### Exit codes
 

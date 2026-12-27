@@ -115,7 +115,7 @@ qiick-io/excubia-core
 │   │   ├── PushCommand.php                  # excubia push: CheckCommand::scan() + ReportPushService
 │   │   └── ClearCacheCommand.php
 │   ├── Laravel/
-│   │   ├── ExcubiaServiceProvider.php       # auto-discovered; Artisan commands, opt-in health route, schedules excubia:heartbeat every minute, queue worker heartbeat, opt-in runtime listeners, opt-in exception reportable(), excubia:push-runtime schedule
+│   │   ├── ExcubiaServiceProvider.php       # auto-discovered; Artisan commands, opt-in health route, schedules excubia:heartbeat every 15 minutes (schedule.heartbeatMinutes), queue worker heartbeat, opt-in runtime listeners, opt-in exception reportable(), excubia:push-runtime schedule
 │   │   ├── HealthEndpointService.php        # Oh Dear health route action + result recording (docs/health-endpoint.md)
 │   │   ├── PhpWebRuntimeSnapshotService.php # web-SAPI OPcache / php.ini snapshot from the health endpoint → cache key excubia:php-runtime:web, once an hour
 │   │   ├── ExcubiaCheckCommand.php          # php artisan excubia:check → same runner + posture
@@ -168,10 +168,10 @@ flowchart LR
 flowchart LR
   EVT[Laravel events] --> COL[RuntimeCollectorService, in memory per minute]
   COL -->|terminating / after each job or task| BUF[RuntimeBufferService: buffer.ndjson]
-  SCHED[scheduler, every minute] --> PRT[excubia:push-runtime]
+  SCHED[scheduler, every 15 minutes] --> PRT[excubia:push-runtime]
   PRT -->|claim| BAT[batch-seq-batchId.ndjson]
   BAT --> PUSH[ReportPushService::pushRuntime]
-  PUSH -->|POST /api/runtime| APP[excubia-app]
+  PUSH -->|POST /api/v1/runtime| APP[excubia-app]
   APP -->|2xx| DEL[delete batch]
 ```
 
@@ -189,9 +189,9 @@ flowchart LR
   HANDLER --> OWN[app's own reporting, unchanged]
   COLX -->|mask, frames, fingerprint| PAY[ExceptionPayloadService]
   COLX -->|terminating / queue Looping / 100 groups| BUFX[RuntimeBufferService: storage/excubia/exceptions/]
-  SCHED2[scheduler, every minute] --> PRT2[excubia:push-runtime]
+  SCHED2[scheduler, every 15 minutes] --> PRT2[excubia:push-runtime]
   PRT2 -->|claim, merge groups| PUSHX[ReportPushService::pushExceptions]
-  PUSHX -->|POST /api/exceptions| APP2[excubia-app]
+  PUSHX -->|POST /api/v1/exceptions| APP2[excubia-app]
 ```
 
 - `exceptions.enabled` is its own switch: with it off nothing is added to the handler and no listener exists, whatever `runtime.enabled` says. `excubia:push-runtime` is scheduled when either is on and sends each enabled buffer; a failure on one does not stop the other.

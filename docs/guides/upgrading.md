@@ -1,9 +1,11 @@
 # Upgrading from 0.x to 1.0
 
+For changes between release candidates, see [UPGRADING.md](../../UPGRADING.md).
+
 1.0 adds features but keeps what 0.1.x did. Most projects only need to update the constraint:
 
 ```bash
-composer require --dev qiick/excubia-core:^1.0
+composer require --dev 'qiick/excubia-core:^1.0@rc'
 ```
 
 Use the same command without `--dev` if you turn on one of the opt-ins that run in the deployed app. Then read the list below; the items marked **check** may change what your CI sees.
@@ -17,7 +19,7 @@ Use the same command without `--dev` if you turn on one of the opt-ins that run 
 The Artisan commands and the opt-in features need Laravel 12 or 13. Laravel 11 is past security support, and Composer blocks its releases by default, so it cannot be tested.
 
 - On a Laravel 11 app, upgrade Laravel first, or keep using only the standalone CLI: install Excubia in a separate directory (as the [GitHub Action](./ci.md#github-action) does) and run `vendor/bin/excubia check /path/to/app`. The standalone CLI still scans Laravel 11 projects and reports them as end of life.
-- The package floor stays PHP `^8.2`.
+- The package requires PHP `^8.4` as of 1.0.0-rc.3.
 
 ## New check ids (check)
 
@@ -29,7 +31,7 @@ If you run `php artisan excubia:check` in CI with the default `--fail-on=high`, 
 
 ## A scheduled heartbeat (check)
 
-The service provider now schedules `php artisan excubia:heartbeat` every minute. It writes one cache key, `excubia:scheduler-heartbeat`, in the default cache store and nothing else. It appears in `php artisan schedule:list`. It needs no setup beyond the usual `schedule:run` cron.
+The service provider now schedules `php artisan excubia:heartbeat` every 15 minutes (`schedule.heartbeatMinutes`). It writes one cache key, `excubia:scheduler-heartbeat`, in the default cache store and nothing else. It appears in `php artisan schedule:list`. It needs no setup beyond the usual `schedule:run` cron.
 
 ## New report fields
 
@@ -58,7 +60,7 @@ All optional, all off or unchanged by default. An existing 0.1.x file stays vali
 | Key | For |
 | --- | --- |
 | `strict` | Strict mode |
-| `checks.laravel-scheduler-heartbeat.staleAfterMinutes` | Posture check threshold, default `10` |
+| `checks.laravel-scheduler-heartbeat.staleAfterMinutes` | Posture check threshold, default two heartbeat intervals (`30`) |
 | `checks.laravel-scheduler-heartbeat.lateAfterMinutes` | Late-run grace for excubia-app (#146), default `5` |
 | `checks.laravel-failed-jobs.highSeverityAfterHours` | Posture check threshold, default `24` |
 | `app` | [Push to excubia-app](./excubia-app.md) |
@@ -75,6 +77,10 @@ New environment variables: `EXCUBIA_APP_URL`, `EXCUBIA_APP_TOKEN`, `EXCUBIA_HEAL
 - `vendor/bin/excubia push` and `php artisan excubia:push`.
 - `php artisan excubia:push-runtime`, scheduled by the provider only when `runtime.enabled` or `exceptions.enabled` is on.
 - `php artisan excubia:heartbeat`, see above.
+
+## Push endpoints under `/api/v1`
+
+Excubia uses versioned push paths from 1.0.0-rc.4. See the [upgrade notes](../../UPGRADING.md#push-endpoints-336) for the legacy fallback and proxy rules.
 
 ## GitHub Action
 

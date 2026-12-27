@@ -11,7 +11,7 @@ it('keeps exception capture off by default', function () {
     expect($exceptions->isEnabled)->toBeFalse()
         ->and($exceptions->maskPatterns)->toBe([])
         ->and($exceptions->ignoredClasses)->toBe([])
-        ->and($exceptions->bufferMaxBytes)->toBe(1048576);
+        ->and($exceptions->bufferMaxBytes)->toBe(8388608);
 });
 
 it('reads the exceptions key independently of runtime', function () {

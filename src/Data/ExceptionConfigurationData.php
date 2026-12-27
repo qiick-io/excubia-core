@@ -21,7 +21,7 @@ use Qiick\Excubia\Exceptions\InvalidConfigurationException;
  */
 final readonly class ExceptionConfigurationData
 {
-    public const DEFAULT_BUFFER_MAX_BYTES = 1048576;
+    public const DEFAULT_BUFFER_MAX_BYTES = 8388608;
 
     /**
      * @param  list<string>  $maskPatterns

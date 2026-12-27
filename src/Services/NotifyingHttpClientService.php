@@ -33,4 +33,18 @@ final class NotifyingHttpClientService implements HttpClientContract
 
         return $this->httpClient->postJson($url, $payload, $headers);
     }
+
+    /**
+     * Single-attempt POST (`SymfonyHttpClientService::postJsonOnce()`), with the same notice.
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, string>  $headers
+     * @return array<int|string, mixed>
+     */
+    public function postJsonOnce(string $url, array $payload, array $headers = []): array
+    {
+        ($this->onRequest)('POST '.SymfonyHttpClientService::redactedUrl($url));
+
+        return SymfonyHttpClientService::postJsonOnceThrough($this->httpClient, $url, $payload, $headers);
+    }
 }

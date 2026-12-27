@@ -182,7 +182,7 @@ it('records Paddle webhooks, Paddle Classic alert names included, and keeps only
 it('never writes or pushes amounts, currencies, customer or subscription ids, emails, cards or the payload', function () {
     putenv('EXCUBIA_APP_URL=https://excubia.example.test/');
     putenv('EXCUBIA_APP_TOKEN=runtime-token');
-    $client = new FakeHttpClient(['https://excubia.example.test/api/runtime' => ['stored' => true]]);
+    $client = new FakeHttpClient(['https://excubia.example.test/api/v1/runtime' => ['stored' => true]]);
     bootCashierRuntime($this->app);
     $this->app->instance(HttpClientContract::class, $client);
 

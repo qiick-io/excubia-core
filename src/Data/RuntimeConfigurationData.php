@@ -96,7 +96,7 @@ final readonly class RuntimeConfigurationData
      */
     public const DEFAULT_HEALTH_TOTAL_BUDGET_MS = 15000;
 
-    public const DEFAULT_BUFFER_MAX_BYTES = 1048576;
+    public const DEFAULT_BUFFER_MAX_BYTES = 8388608;
 
     public const MINIMUM_BUFFER_MAX_BYTES = 4096;
 

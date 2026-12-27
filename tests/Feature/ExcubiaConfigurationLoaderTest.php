@@ -60,7 +60,7 @@ it('rejects an unknown key', function () {
         ->toThrow(InvalidConfigurationException::class, 'Unknown excubia.json key [telemetry].');
 });
 
-it('loads the posture thresholds and defaults them to 10 minutes and 24 hours', function () {
+it('loads the posture thresholds and defaults them to 30 minutes and 24 hours', function () {
     $root = temporaryProject([
         'excubia.json' => '{"checks": {"laravel-scheduler-heartbeat": {"staleAfterMinutes": 30}, "laravel-failed-jobs": {"highSeverityAfterHours": 6}}}',
     ]);
@@ -69,9 +69,32 @@ it('loads the posture thresholds and defaults them to 10 minutes and 24 hours', 
 
     expect($configuration->schedulerHeartbeatStaleAfterMinutes)->toBe(30)
         ->and($configuration->failedJobHighSeverityAfterHours)->toBe(6)
-        ->and(ExcubiaConfigurationData::defaults()->schedulerHeartbeatStaleAfterMinutes)->toBe(10)
+        ->and(ExcubiaConfigurationData::defaults()->schedulerHeartbeatStaleAfterMinutes)->toBe(30)
         ->and(ExcubiaConfigurationData::defaults()->failedJobHighSeverityAfterHours)->toBe(24);
 });
+
+it('loads the schedule intervals and derives the heartbeat staleness from them', function (string $document, int $heartbeat, int $push, int $staleAfter) {
+    $configuration = (new ExcubiaConfigurationLoader)->load(null, temporaryProject(['excubia.json' => $document]));
+
+    expect($configuration->heartbeatIntervalMinutes)->toBe($heartbeat)
+        ->and($configuration->pushRuntimeIntervalMinutes)->toBe($push)
+        ->and($configuration->schedulerHeartbeatStaleAfterMinutes)->toBe($staleAfter);
+})->with([
+    'defaults' => ['{}', 15, 15, 30],
+    'every minute' => ['{"schedule": {"heartbeatMinutes": 1, "pushRuntimeMinutes": 1}}', 1, 1, 10],
+    'one key' => ['{"schedule": {"heartbeatMinutes": 30}}', 30, 15, 60],
+    'explicit staleness wins' => ['{"schedule": {"heartbeatMinutes": 30}, "checks": {"laravel-scheduler-heartbeat": {"staleAfterMinutes": 45}}}', 30, 15, 45],
+]);
+
+it('rejects invalid schedule intervals', function (string $document, string $message) {
+    expect(fn () => (new ExcubiaConfigurationLoader)->load(null, temporaryProject(['excubia.json' => $document])))
+        ->toThrow(InvalidConfigurationException::class, $message);
+})->with([
+    'not a divisor of 60' => ['{"schedule": {"pushRuntimeMinutes": 7}}', 'schedule.pushRuntimeMinutes must be one of 1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30.'],
+    'zero' => ['{"schedule": {"heartbeatMinutes": 0}}', 'schedule.heartbeatMinutes must be one of'],
+    'not an integer' => ['{"schedule": {"heartbeatMinutes": "15"}}', 'schedule.heartbeatMinutes must be an integer.'],
+    'unknown key' => ['{"schedule": {"push": 15}}', 'Unknown schedule key [push].'],
+]);
 
 it('loads the late-run grace for excubia-app and defaults it to 5 minutes', function () {
     $root = temporaryProject([

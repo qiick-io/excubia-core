@@ -4,9 +4,9 @@ What you can rely on from `qiick/excubia-core`, from 1.0.0 onwards.
 
 ## Before 1.0
 
-Excubia is in `0.x`. A `0.x` minor release (for example `0.2.0` to `0.3.0`) may break a public contract; the CHANGELOG says so. Patch releases (`0.2.0` to `0.2.1`) stay compatible.
+A `0.x` minor release (for example `0.2.0` to `0.3.0`) may break a public contract, with the change recorded in the changelog. Patch releases (`0.2.0` to `0.2.1`) stay compatible.
 
-The contracts below freeze at **1.0.0-beta** (#76). After the beta, only backwards-compatible fixes land before 1.0.0.
+The beta established the initial contracts (#76). A contract change needed before 1.0 ships in a new pre-release first (#88). See the [upgrade notes](../UPGRADING.md) for changes between release candidates.
 
 ## Semantic Versioning
 
@@ -26,7 +26,7 @@ Changing any of these in an incompatible way is a breaking change, so it waits f
 - CLI commands and options of `bin/excubia` (`check`, `push`, `cache:clear`).
 - Artisan commands (`excubia:check`, `excubia:push`, `excubia:push-runtime`, `excubia:heartbeat` and the cache key it writes) and their options, and the entries the service provider schedules. There is no Artisan cache command: `cache:clear` exists only in `bin/excubia`.
 - The `excubia.json` schema (`excubia.schema.json`) and the environment variables (`EXCUBIA_APP_URL`, `EXCUBIA_APP_TOKEN`, `EXCUBIA_HEALTH_SECRET`, `GITHUB_TOKEN`).
-- The push envelope (`docs/push-schema.json`, `protocolVersion`) and the runtime and exception batch payloads.
+- The push endpoint paths, envelope (`docs/push-schema.json`, `protocolVersion`), and runtime and exception batch payloads.
 - The health endpoint response, header, path default and its config keys.
 - SARIF rule ids, the `excubiaFinding/v1` fingerprint key and the report `fingerprint` recipe.
 - GitHub Action inputs and outputs.
@@ -55,11 +55,9 @@ When an option, command, config key or environment variable is to be removed:
 
 ## Support
 
-This is the proposed policy for 1.0 onwards.
-
 | | Supported |
 | --- | --- |
-| PHP | `^8.2` (the package floor; see `docs/SPEC.md` section 6) |
+| PHP | `^8.4` (the package floor) |
 | Laravel, for the Artisan integration | 12 and 13 |
 | Scanned projects | Any Composer 2 project |
 
@@ -67,9 +65,9 @@ Raising the PHP floor or dropping a Laravel version from the Artisan integration
 
 | Release line | Bug fixes | Security fixes |
 | --- | --- | --- |
-| Latest major | Yes | Yes |
-| Previous major | Until the next major is released | For 6 months after the next major is released |
+| Current stable major, latest minor | Yes | Yes |
+| Previous stable major, latest minor | No | For six months after the next major ships, capped by the end of security support for the newest Laravel version it supports |
 | Older majors | No | No |
 | `0.x` (until 1.0) | Latest minor only | Latest minor only |
 
-Report vulnerabilities as described in [`SECURITY.md`](../SECURITY.md).
+See [`SECURITY.md`](../SECURITY.md) for pre-release support and vulnerability reporting.

@@ -21,20 +21,26 @@ use Qiick\Excubia\Renderers\JsonReportRenderer;
  * send the HTTP client retries is stored once by the app. The token goes
  * in the `Authorization` header only; it is never part of a message,
  * the URL or the payload.
+ *
+ * The endpoints live under `/api/v1` from 1.0.0-rc.4. An excubia-app from
+ * before that answers `404` there, so `send()` repeats the request once on
+ * the old path without `/v1` (`legacyPath()`), on the same host and with
+ * the same `batchId`, which the app stores once. That fallback is a single
+ * attempt without HTTP retries; a failed batch waits for the next run.
  */
 final class ReportPushService
 {
     public const PROTOCOL_VERSION = 1;
 
-    public const REPORTS_PATH = '/api/reports';
+    public const REPORTS_PATH = '/api/v1/reports';
 
-    public const RUNTIME_PATH = '/api/runtime';
+    public const RUNTIME_PATH = '/api/v1/runtime';
 
     public const RUNTIME_TYPE = 'runtime';
 
     public const RUNTIME_BUCKET_SECONDS = 60;
 
-    public const EXCEPTIONS_PATH = '/api/exceptions';
+    public const EXCEPTIONS_PATH = '/api/v1/exceptions';
 
     public const EXCEPTIONS_TYPE = 'exceptions';
 
@@ -67,7 +73,7 @@ final class ReportPushService
 
     /**
      * Send one batch of runtime aggregates (`docs/runtime-schema.json`) to
-     * `POST {url}/api/runtime`. The caller owns the batch id, so a batch that
+     * `POST {url}/api/v1/runtime`. The caller owns the batch id, so a batch that
      * failed earlier is sent again with the same id and stored once.
      * `$release` is the release at send time (`ReleaseService`), and
      * `$environment` the Laravel environment of the sending app (#203).
@@ -98,7 +104,7 @@ final class ReportPushService
 
     /**
      * Send one batch of exception groups (`docs/exception-schema.json`) to
-     * `POST {url}/api/exceptions`, with the same envelope rules as runtime
+     * `POST {url}/api/v1/exceptions`, with the same envelope rules as runtime
      * batches: the caller owns the batch id and resends it unchanged.
      *
      * @param  list<array<string, mixed>>  $groups
@@ -207,13 +213,35 @@ final class ReportPushService
             throw new InvalidConfigurationException('The excubia-app URL must use HTTPS (plain HTTP only for localhost).');
         }
 
-        $endpoint = rtrim($appUrl, '/').$path;
+        $baseUrl = rtrim($appUrl, '/');
+        $endpoint = $baseUrl.$path;
+        $headers = ['Authorization' => 'Bearer '.$appToken];
 
         try {
-            $this->httpClient->postJson($endpoint, $envelope, ['Authorization' => 'Bearer '.$appToken]);
+            try {
+                $this->httpClient->postJson($endpoint, $envelope, $headers);
+            } catch (DataSourceUnavailableException $exception) {
+                if ($exception->httpStatus !== 404) {
+                    throw $exception;
+                }
+
+                $endpoint = $baseUrl.self::legacyPath($path);
+                SymfonyHttpClientService::postJsonOnceThrough($this->httpClient, $endpoint, $envelope, $headers);
+            }
         } catch (DataSourceUnavailableException $exception) {
             throw new DataSourceUnavailableException('excubia-app', $this->failureMessage($endpoint, $subject, $exception), $exception, $exception->httpStatus);
         }
+    }
+
+    /**
+     * The path an excubia-app older than `/api/v1` serves: `/api/v1/runtime`
+     * becomes `/api/runtime`. excubia-app keeps those paths as deprecated
+     * aliases until 2.0. ponytail: this fallback costs one extra request per
+     * push to an old app; remove it in 2.0 together with the aliases.
+     */
+    private static function legacyPath(string $path): string
+    {
+        return '/api'.substr($path, strlen('/api/v1'));
     }
 
     private static function sentAt(DateTimeImmutable $sentAt): string

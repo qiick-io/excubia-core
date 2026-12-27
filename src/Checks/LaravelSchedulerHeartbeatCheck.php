@@ -15,8 +15,9 @@ use Qiick\Excubia\Enums\SeverityEnum;
 
 /**
  * Warns at medium when the scheduler has not run `excubia:heartbeat` (which
- * the service provider schedules every minute) for more than
- * `checks.laravel-scheduler-heartbeat.staleAfterMinutes` (default 10), or
+ * the service provider schedules every 15 minutes by default) for more than
+ * `checks.laravel-scheduler-heartbeat.staleAfterMinutes` (default two heartbeat
+ * intervals, at least 10), or
  * has never run it. Also warns at medium when an excubia-app URL is set but
  * the schedule does not run `excubia:push` at least once a day: the
  * app then only receives reports at deploys and shows them as stale.

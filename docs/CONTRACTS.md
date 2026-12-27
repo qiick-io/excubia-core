@@ -1,6 +1,6 @@
 # Excubia — Public contracts
 
-The contracts below are **stable from 1.0.0-beta** (#76). After the beta only backwards-compatible changes land before 1.0.0; from 1.0.0 an incompatible change waits for a major, as [`docs/VERSIONING.md`](./VERSIONING.md) describes. Additions (a new check id, option, optional field or config key) are allowed in a minor.
+The beta established the initial contracts (#76). A contract change needed before 1.0 ships in a new pre-release first (#88), with the changes listed in the [upgrade notes](../UPGRADING.md). From 1.0.0, incompatible changes wait for a major and compatible additions can ship in a minor. See [`docs/VERSIONING.md`](./VERSIONING.md).
 
 Each contract has a contract test. Most of them compare the code with the committed snapshot [`tests/Fixtures/Contracts/public-contracts.json`](../tests/Fixtures/Contracts/public-contracts.json), so a change fails CI until someone edits that file on purpose.
 
@@ -102,7 +102,7 @@ Symfony Console's global options (`-q`, `-v`, `--version`, …) come with the fr
 
 ### Scheduled entries and heartbeat keys
 
-The service provider schedules `excubia:heartbeat` every minute (`* * * * *`), always, and `excubia:push-runtime` every minute when `runtime.enabled` or `exceptions.enabled` is true.
+The service provider schedules `excubia:heartbeat` every `schedule.heartbeatMinutes`, always, and `excubia:push-runtime` every `schedule.pushRuntimeMinutes` when `runtime.enabled` or `exceptions.enabled` is true. Both default to 15 (`*/15 * * * *`); up to 1.0.0-rc.3 both ran every minute.
 
 Scheduler heartbeat (#205): `excubia:heartbeat` stores the time of its run under the cache key `excubia:scheduler-heartbeat` in the app's default cache store. Value: an integer, the Unix time in seconds (UTC); no expiry, overwritten on every run. Readers in the same app and cache store, such as `laravel-scheduler-heartbeat` and the excubia-app System page, take a missing or non-integer value as "the scheduler never ran". The key name and the value format are stable (`ExcubiaHeartbeatCommand::CACHE_KEY`, snapshot `artisan.heartbeatCacheKey`, and `tests/Laravel/ScheduleAndRouteContractTest.php` checks this paragraph against the constant and the stored value).
 
@@ -112,8 +112,8 @@ The health endpoint (#172, additive) stores a web-SAPI snapshot of the OPcache s
 
 ### Configuration and environment
 
-- `excubia.json` keys: every key in `excubia.schema.json` (`failOn`, `includeDev`, `strict`, `checks.*`, `ignore[]`, `cache`, `release`, `app`, `privacy`, `healthEndpoint`, `runtime`, `exceptions`), with the types and defaults in the [configuration reference](./guides/configuration.md). Unknown keys stay a configuration error.
-- Environment variables: `EXCUBIA_APP_URL` and `EXCUBIA_APP_TOKEN` (override `app.url` / `app.token`), `EXCUBIA_RELEASE` (release identifier, #129), `EXCUBIA_HEALTH_SECRET` (health endpoint secret, at least 32 characters), `EXCUBIA_SERVER_NAME` (server name of `server` runtime aggregates, wins over `runtime.server.name`, #162; an invalid value falls back to the hashed id with a warning), `EXCUBIA_INSIDE_SCHEDULER` (set to `1` by Excubia itself while `schedule:run`, `schedule:work` or `schedule:test` runs, so the task processes it starts are not counted as `command`, #152; not meant to be set by hand), `GITHUB_TOKEN` (optional, GitHub API rate limit). The release is also read, in this order, from `GITHUB_SHA`, `CI_COMMIT_SHA`, `VERCEL_GIT_COMMIT_SHA`, `FORGE_DEPLOY_COMMIT` and `LARAVEL_CLOUD_COMMIT` (`ReleaseService::PLATFORM_VARIABLES`); this list and order are part of the contract.
+- `excubia.json` keys: every key in `excubia.schema.json` (`failOn`, `includeDev`, `strict`, `checks.*`, `ignore[]`, `cache`, `release`, `app`, `privacy`, `healthEndpoint`, `runtime`, `exceptions`, `schedule`), with the types and defaults in the [configuration reference](./guides/configuration.md). Unknown keys stay a configuration error.
+- Environment variables: `EXCUBIA_APP_URL` and `EXCUBIA_APP_TOKEN` (override `app.url` / `app.token`), `EXCUBIA_RELEASE` (release identifier, #129), `EXCUBIA_HEALTH_SECRET` (health endpoint secret, at least 32 characters), `EXCUBIA_SERVER_NAME` (server name of `server` runtime aggregates, wins over `runtime.server.name`, #162; an invalid value falls back to the hashed id with a warning), `EXCUBIA_INSIDE_SCHEDULER` (set to `1` by Excubia itself while `schedule:run`, `schedule:work` or `schedule:test` runs, so the task processes it starts are not counted as `command`, #152; not meant to be set by hand), `EXCUBIA_SCHEDULED_TASK_EXIT_FILE` (set by Excubia itself on Laravel Cloud for a foreground scheduled task process: the file under `storage/excubia/tasks/` its Artisan command writes its exit code to, so a failure Laravel Cloud's `tee` hides is still `failed`; not meant to be set by hand), `GITHUB_TOKEN` (optional, GitHub API rate limit). The release is also read, in this order, from `GITHUB_SHA`, `CI_COMMIT_SHA`, `VERCEL_GIT_COMMIT_SHA`, `FORGE_DEPLOY_COMMIT` and `LARAVEL_CLOUD_COMMIT` (`ReleaseService::PLATFORM_VARIABLES`); this list and order are part of the contract.
 
 ### Push protocol
 
@@ -121,9 +121,11 @@ Envelope `protocolVersion: 1` with `batchId` (UUID v4) and `sentAt`, `Authorizat
 
 | Endpoint | `type` | Payload |
 | --- | --- | --- |
-| `POST {url}/api/reports` | — | `report` (`docs/report-schema.json`) |
-| `POST {url}/api/runtime` | `runtime` | `runtime` (`docs/runtime-schema.json`, `bucketSeconds` `60`) |
-| `POST {url}/api/exceptions` | `exceptions` | `exceptions` (`docs/exception-schema.json`) |
+| `POST {url}/api/v1/reports` | — | `report` (`docs/report-schema.json`) |
+| `POST {url}/api/v1/runtime` | `runtime` | `runtime` (`docs/runtime-schema.json`, `bucketSeconds` `60`) |
+| `POST {url}/api/v1/exceptions` | `exceptions` | `exceptions` (`docs/exception-schema.json`) |
+
+The `/api/v1` prefix is part of the contract from 1.0.0-rc.4 (decision of 2026-12-27; up to rc.3 the paths were `/api/reports`, `/api/runtime` and `/api/exceptions`). excubia-app serves the old paths as deprecated aliases until 2.0. When a `/api/v1` endpoint answers `404`, excubia-core sends the same envelope once to the old path on the same host, with the same `batchId` and without HTTP retries, so a newer excubia-core keeps working with an excubia-app from before `/api/v1`; any other status is reported as it is. Both the aliases and this fallback go away in 2.0.
 
 Optional, additive fields from #129 (versions stay `1`): report `release` and `deployedAt` (`push --deploy`), `runtime.release` and `exceptions.release` (one value per batch, not part of the exception fingerprint).
 
@@ -211,5 +213,5 @@ Everything not in the table is internal and can change in any release:
 
 1. Check [`docs/VERSIONING.md`](./VERSIONING.md): an addition is a minor, a removal or an incompatible change waits for a major (with a deprecation first).
 2. Update `tests/Fixtures/Contracts/public-contracts.json` with the new values from the test failure.
-3. Update this table, the user docs and the schema `description`s, and add a CHANGELOG entry.
+3. Update this table, the user docs and the schema `description`s, and add a `changelog.d/` fragment.
 4. When a schema's version field changes (`schemaVersion`, `protocolVersion`), bump its `x-excubia-version` too.

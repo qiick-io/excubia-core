@@ -8,7 +8,7 @@ use Illuminate\Console\Command;
 
 /**
  * `php artisan excubia:heartbeat`. The service provider schedules it every
- * minute; it only stores the current Unix time under `CACHE_KEY` in the
+ * `schedule.heartbeatMinutes` (default 15); it only stores the current Unix time under `CACHE_KEY` in the
  * default cache store, so `laravel-scheduler-heartbeat` can tell whether
  * the scheduler still runs. It is the only write the posture checks need.
  */

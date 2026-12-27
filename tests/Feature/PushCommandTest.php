@@ -10,7 +10,7 @@ use Qiick\Excubia\Tests\Support\FakeHttpClient;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Tester\CommandTester;
 
-const PUSH_ENDPOINT = 'https://excubia.example.test/api/reports';
+const PUSH_ENDPOINT = 'https://excubia.example.test/api/v1/reports';
 const PUSH_TOKEN = 'project-token-secret';
 
 /**
@@ -75,7 +75,7 @@ it('uses a new batch id on every run', function () {
 });
 
 it('reads the app keys from excubia.json and lets the environment win', function () {
-    $fromFile = new FakeHttpClient(['https://file.example.test/api/reports' => ['stored' => true]]);
+    $fromFile = new FakeHttpClient(['https://file.example.test/api/v1/reports' => ['stored' => true]]);
     ['tester' => $tester, 'input' => $input] = pushTester($fromFile, [], ['url' => 'https://file.example.test', 'token' => 'file-token']);
 
     expect($tester->execute($input))->toBe(0)
@@ -90,7 +90,7 @@ it('reads the app keys from excubia.json and lets the environment win', function
 });
 
 it('warns on stderr when app.token is set in excubia.json, and still sends', function () {
-    $client = new FakeHttpClient(['https://file.example.test/api/reports' => ['stored' => true]]);
+    $client = new FakeHttpClient(['https://file.example.test/api/v1/reports' => ['stored' => true]]);
     ['tester' => $tester, 'input' => $input] = pushTester($client, [], ['url' => 'https://file.example.test', 'token' => 'file-token']);
 
     expect($tester->execute($input, ['capture_stderr_separately' => true]))->toBe(0)
@@ -142,7 +142,7 @@ it('exits 2 without sending when the url or token is missing', function (array $
 ]);
 
 it('refuses plain http unless the host is localhost', function () {
-    $client = new FakeHttpClient(['http://localhost:8000/api/reports' => ['stored' => true]]);
+    $client = new FakeHttpClient(['http://localhost:8000/api/v1/reports' => ['stored' => true]]);
     ['tester' => $tester, 'input' => $input] = pushTester($client, appEnvironment('http://excubia.example.test'));
 
     expect($tester->execute($input, ['capture_stderr_separately' => true]))->toBe(2)
@@ -152,7 +152,7 @@ it('refuses plain http unless the host is localhost', function () {
     ['tester' => $tester, 'input' => $input] = pushTester($client, appEnvironment('http://localhost:8000'));
 
     expect($tester->execute($input))->toBe(0)
-        ->and($client->lastPostUrl)->toBe('http://localhost:8000/api/reports');
+        ->and($client->lastPostUrl)->toBe('http://localhost:8000/api/v1/reports');
 });
 
 it('exits 3 with a clear message when the app rejects the token or is unreachable', function () {
@@ -173,7 +173,7 @@ it('exits 3 with a clear message when the app rejects the token or is unreachabl
 
 it('does not print URL credentials when the app is unreachable or requests are listed', function () {
     $unreachable = new FakeHttpClient([], [
-        'https://push-user:url-password@excubia.example.test/api/reports' => new DataSourceUnavailableException('http', 'The data source did not respond.'),
+        'https://push-user:url-password@excubia.example.test/api/v1/reports' => new DataSourceUnavailableException('http', 'The data source did not respond.'),
     ]);
     ['tester' => $tester, 'input' => $input] = pushTester($unreachable, appEnvironment('https://push-user:url-password@excubia.example.test/'));
 

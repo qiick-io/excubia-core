@@ -293,6 +293,8 @@ final class CheckCommand extends Command
             redisMemoryWarnAtPercentUsed: $loaded->redisMemoryWarnAtPercentUsed,
             redisMemoryFailAtPercentUsed: $loaded->redisMemoryFailAtPercentUsed,
             redisMemoryConnectionNames: $loaded->redisMemoryConnectionNames,
+            heartbeatIntervalMinutes: $loaded->heartbeatIntervalMinutes,
+            pushRuntimeIntervalMinutes: $loaded->pushRuntimeIntervalMinutes,
         );
     }
 
