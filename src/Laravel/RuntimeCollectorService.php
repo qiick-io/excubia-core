@@ -17,6 +17,8 @@ use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Console\Events\ScheduledTaskFailed;
 use Illuminate\Console\Events\ScheduledTaskFinished;
 use Illuminate\Console\Events\ScheduledTaskSkipped;
+use Illuminate\Console\Events\ScheduledTaskStarting;
+use Illuminate\Console\Scheduling\CallbackEvent;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
@@ -196,6 +198,16 @@ final class RuntimeCollectorService
     public const SCHEDULER_ENVIRONMENT_VARIABLE = 'EXCUBIA_INSIDE_SCHEDULER';
 
     /**
+     * Environment variable naming the file a scheduled task process writes
+     * its exit code to. On Laravel Cloud the scheduler pipes a foreground
+     * task through `tee`, so the exit code it reads is tee's 0, and a failed
+     * task would count as finished.
+     */
+    public const TASK_EXIT_FILE_ENVIRONMENT_VARIABLE = 'EXCUBIA_SCHEDULED_TASK_EXIT_FILE';
+
+    private const string TASK_EXIT_FILE_PREFIX = 'excubia-task-';
+
+    /**
      * Commands that run scheduled tasks: the ones they start, in the same
      * process or as child processes, are `scheduledTask`, never `command`.
      */
@@ -337,6 +349,9 @@ final class RuntimeCollectorService
 
     /** @var WeakMap<object, true> tasks recorded as failed by ScheduledTaskFinished, before their ScheduledTaskFailed */
     private WeakMap $recordedTasks;
+
+    /** @var WeakMap<object, array{path: string, previous: string|false}> exit code file of each running foreground task process, and the variable it replaced */
+    private WeakMap $taskExitFiles;
 
     /**
      * Highest peak seen before a job reset the PHP peak (`jobMemory`), so a
@@ -537,9 +552,11 @@ final class RuntimeCollectorService
         private readonly string $basePath,
         private readonly ?Closure $clock = null,
         private readonly RuntimeSamplerContract $sampler = new RuntimeSamplerService,
+        private readonly ?string $taskExitDirectory = null,
     ) {
         $this->jobStartedAt = new WeakMap;
         $this->recordedTasks = new WeakMap;
+        $this->taskExitFiles = new WeakMap;
         $this->outerQueryShapes = new WeakMap;
         $this->establishedReverbConnections = new WeakMap;
         $this->scoutJobs = new WeakMap;
@@ -560,6 +577,7 @@ final class RuntimeCollectorService
             $application->basePath(),
             $clock instanceof Closure ? $clock : null,
             $application->make(RuntimeSamplerContract::class),
+            $application->storagePath('excubia'.DIRECTORY_SEPARATOR.'tasks'),
         );
         $application->instance(self::class, $collector);
 
@@ -628,6 +646,12 @@ final class RuntimeCollectorService
             $events->listen(ScheduledTaskFinished::class, fn (ScheduledTaskFinished $event) => $collector->recordScheduledTask($event));
             $events->listen(ScheduledTaskFailed::class, fn (ScheduledTaskFailed $event) => $collector->recordScheduledTask($event));
             $events->listen(ScheduledTaskSkipped::class, fn (ScheduledTaskSkipped $event) => $collector->recordScheduledTask($event));
+            $events->listen(ScheduledTaskStarting::class, fn (ScheduledTaskStarting $event) => $collector->startScheduledTask($event));
+
+            // Only in a task process the scheduler started on Laravel Cloud (startScheduledTask).
+            if (getenv(self::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE) !== false && function_exists('laravel_cloud') && laravel_cloud()) {
+                $events->listen(CommandFinished::class, fn (CommandFinished $event) => $collector->writeTaskExitCode($event));
+            }
         }
 
         if ($configuration->isTypeEnabled(RuntimeTypeEnum::OutgoingHttp)) {
@@ -1310,21 +1334,156 @@ final class RuntimeCollectorService
     }
 
     /**
+     * Give a foreground task process a file for its exit code
+     * (TASK_EXIT_FILE_ENVIRONMENT_VARIABLE), read back when the task ends.
+     * Only on Laravel Cloud, where the scheduler pipes the task through `tee`:
+     * elsewhere Laravel reads the real exit code. A closure runs in this
+     * process and a background task reports through `schedule:finish`, so
+     * neither needs one. The file lives in the app's own storage directory
+     * (`storage/excubia/tasks`), never the shared temporary directory.
+     *
+     * shortcut: only an Artisan command with excubia-core writes the file, so
+     * an `exec()` task on Laravel Cloud still counts as finished; upgrade if
+     * Laravel stops piping foreground tasks through `tee`.
+     */
+    public function startScheduledTask(ScheduledTaskStarting $event): void
+    {
+        $this->guard(function () use ($event): void {
+            if ($this->taskExitDirectory === null || ! function_exists('laravel_cloud') || ! laravel_cloud()
+                || $event->task instanceof CallbackEvent || $event->task->runInBackground) {
+                return;
+            }
+
+            if (! is_dir($this->taskExitDirectory) && ! @mkdir($this->taskExitDirectory, 0700, true) && ! is_dir($this->taskExitDirectory)) {
+                return;
+            }
+
+            $path = tempnam($this->taskExitDirectory, self::TASK_EXIT_FILE_PREFIX);
+
+            // tempnam() falls back to the system temporary directory when it cannot write here.
+            if ($path === false || ! $this->isTaskExitFile($path)) {
+                if (is_string($path)) {
+                    @unlink($path);
+                }
+
+                return;
+            }
+
+            // A task that runs a scheduler itself gets its own file and puts the inherited one back after.
+            $this->taskExitFiles[$event->task] = ['path' => $path, 'previous' => getenv(self::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE)];
+            self::setTaskExitFile($path);
+        });
+    }
+
+    /**
+     * In a scheduled task process, write the exit code of each command that
+     * ends to the scheduler's file: the top-level command ends last, so its
+     * code is the one left. Only a regular file the scheduler created in this
+     * app's task directory is written, never through a symlink.
+     */
+    public function writeTaskExitCode(CommandFinished $event): void
+    {
+        $this->guard(function () use ($event): void {
+            $path = getenv(self::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE);
+
+            if (! is_string($path) || ! $this->isTaskExitFile($path)) {
+                return;
+            }
+
+            $handle = @fopen($path, 'r+');
+
+            if ($handle === false) {
+                return;
+            }
+
+            try {
+                // Checked again on the open handle, so a swap after the check cannot redirect the write.
+                $stat = fstat($handle);
+                $linkStat = @lstat($path);
+
+                if ($stat === false || $linkStat === false || $stat['ino'] !== $linkStat['ino'] || $stat['dev'] !== $linkStat['dev']) {
+                    return;
+                }
+
+                ftruncate($handle, 0);
+                fwrite($handle, (string) $event->exitCode);
+            } finally {
+                fclose($handle);
+            }
+        });
+    }
+
+    /**
+     * A regular file, not a symlink, named by the scheduler and directly in
+     * this app's task directory.
+     */
+    private function isTaskExitFile(string $path): bool
+    {
+        if ($this->taskExitDirectory === null || is_link($path) || ! is_file($path)
+            || ! str_starts_with(basename($path), self::TASK_EXIT_FILE_PREFIX)) {
+            return false;
+        }
+
+        $directory = realpath($this->taskExitDirectory);
+
+        return $directory !== false && realpath(dirname($path)) === $directory;
+    }
+
+    private static function setTaskExitFile(string|false $path): void
+    {
+        if ($path === false) {
+            unset($_ENV[self::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE]);
+            putenv(self::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE);
+
+            return;
+        }
+
+        $_ENV[self::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE] = $path;
+        putenv(self::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE.'='.$path);
+    }
+
+    /**
+     * The exit code the task process wrote, else null. Removes its file and
+     * restores the variable as it was before the task.
+     */
+    private function takeTaskExitCode(object $task): ?int
+    {
+        $file = $this->taskExitFiles[$task] ?? null;
+
+        if ($file === null) {
+            return null;
+        }
+
+        unset($this->taskExitFiles[$task]);
+        self::setTaskExitFile($file['previous']);
+        $written = $this->isTaskExitFile($file['path']) ? trim((string) file_get_contents($file['path'])) : '';
+        @unlink($file['path']);
+
+        return is_numeric($written) ? (int) $written : null;
+    }
+
+    /**
      * A command that exits non-zero fires `ScheduledTaskFinished` and then
      * `ScheduledTaskFailed`; it is recorded once, as failed, with its runtime.
+     * The exit code the task process wrote counts too, for the scheduler that
+     * reads 0 from `tee` (startScheduledTask).
      */
     public function recordScheduledTask(ScheduledTaskFinished|ScheduledTaskFailed|ScheduledTaskSkipped $event): void
     {
         $this->guard(function () use ($event): void {
+            $writtenExitCode = $event instanceof ScheduledTaskSkipped ? null : $this->takeTaskExitCode($event->task);
+
             if ($event instanceof ScheduledTaskFailed && isset($this->recordedTasks[$event->task])) {
                 unset($this->recordedTasks[$event->task]);
 
                 return;
             }
 
-            $hasExitedWithError = (int) ($event->task->exitCode ?? 0) !== 0;
+            // Laravel fires ScheduledTaskFailed next only for an exit code it read itself.
+            $hasReadExitError = (int) ($event->task->exitCode ?? 0) !== 0;
+            $hasExitedWithError = $hasReadExitError || ($writtenExitCode ?? 0) !== 0;
 
-            if ($event instanceof ScheduledTaskFinished && $hasExitedWithError) {
+            if ($event instanceof ScheduledTaskFinished && $hasReadExitError) {
                 $this->recordedTasks[$event->task] = true;
             }
 
