@@ -2,7 +2,7 @@
 
 The beta established the initial contracts (#76). A contract change needed before 1.0 ships in a new pre-release first (#88), with the changes listed in the [upgrade notes](../UPGRADING.md). From 1.0.0, incompatible changes wait for a major and compatible additions can ship in a minor. See [`docs/VERSIONING.md`](./VERSIONING.md).
 
-Each contract has a contract test. Most of them compare the code with the committed snapshot [`tests/Fixtures/Contracts/public-contracts.json`](../tests/Fixtures/Contracts/public-contracts.json), so a change fails CI until someone edits that file on purpose.
+Each contract has a contract test. Most of them compare the code with the committed snapshot [`tests/Fixtures/Contracts/public-contracts.json`](../tests/Fixtures/Contracts/public-contracts.json), so a change fails CI until someone edits that file on purpose. The same snapshot records the [public Laravel API](./public-api.md).
 
 ## Contracts
 
@@ -14,6 +14,7 @@ Each contract has a contract test. Most of them compare the code with the commit
 | `bin/excubia` commands, arguments and options | `bin/excubia`, `src/Console/CheckCommand.php`, `src/Console/PushCommand.php`, `src/Console/ClearCacheCommand.php` | — | stable | `PublicContractsTest` (`cli`), `tests/Feature/CliTest.php` |
 | Artisan commands and options | `src/Laravel/ExcubiaCheckCommand.php`, `ExcubiaPushCommand.php`, `ExcubiaPushRuntimeCommand.php`, `ExcubiaHeartbeatCommand.php` | — | stable | `PublicContractsTest` (`artisan`), `tests/Laravel/ArtisanCommandsTest.php` |
 | Scheduled entries and the heartbeat cache keys | `src/Laravel/ExcubiaServiceProvider.php`, `src/Laravel/ExcubiaHeartbeatCommand.php`, `src/Laravel/QueueWorkerHeartbeatService.php` | — | stable | `tests/Laravel/ScheduleAndRouteContractTest.php` (`laravel`), `PublicContractsTest` (`artisan.heartbeatCacheKey`, `artisan.workerHeartbeatCacheKeyPrefix`) |
+| [Laravel PHP integration](./public-api.md) | `src/Laravel/LaravelReportService.php`, `src/Laravel/LocalTelemetryService.php`, `src/Data/LocalTelemetryOptionsData.php` | package version | introduced in `1.0.0-rc.5` | `tests/Laravel/LaravelIntegrationApiTest.php` (`phpApi`) |
 | `excubia.json` keys | [`excubia.schema.json`](../excubia.schema.json), `src/Configuration/ExcubiaConfigurationLoader.php` | `x-excubia-version` `1` | stable | `PublicContractsTest` (schema hash), `tests/Feature/ExcubiaConfigurationLoaderTest.php`, `DocumentationCoverageTest` |
 | Environment variables | `src/Console/PushCommand.php`, `src/Laravel/HealthEndpointService.php`, `src/Laravel/ExcubiaPushRuntimeCommand.php`, `src/Services/GitHubRepositoryApiService.php`, `src/Services/ReleaseService.php` | — | stable | `PublicContractsTest` (`environmentVariables`), `DocumentationCoverageTest` |
 | Push envelope and endpoints | [`docs/push-schema.json`](./push-schema.json), `src/Services/ReportPushService.php` | `protocolVersion` (`1`), schema `x-excubia-version` `1` | stable | `PublicContractsTest` (schema hash, `push`), `ReportSchemaTest`, `PushCommandTest` |
@@ -199,9 +200,9 @@ Inputs (default): `path` (`.`), `fail-on` (`critical`), `only` (empty), `skip` (
 
 ## Internal
 
-Everything not in the table is internal and can change in any release:
+The table and the [public Laravel API](./public-api.md) define the supported interfaces. Internal details can change in any release:
 
-- PHP classes, interfaces, enums and their methods under `src/`, including the ones named above as source files. Do not extend or call them; use the CLI, Artisan commands, JSON and schemas.
+- PHP classes, interfaces, enums and their methods under `src/` that are outside the public Laravel API. Source files named in this document implement the listed contracts.
 - The wording of finding messages, fix hints, stderr messages and health `notificationMessage` / `shortSummary` texts.
 - The layout of the table and Markdown output, the banner, and the SARIF `message.text`, `name` and `helpUri`.
 - File names and formats of the local buffers and stores under `storage/excubia/` and of the response cache.

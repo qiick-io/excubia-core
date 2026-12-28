@@ -1,4 +1,55 @@
 {
+    "phpApi": {
+        "Qiick\\Excubia\\Data\\LaravelReportData": {
+            "isReadonly": true,
+            "members": [
+                "$payload: array",
+                "__construct(array $payload)"
+            ]
+        },
+        "Qiick\\Excubia\\Data\\LocalTelemetryDrainData": {
+            "isReadonly": true,
+            "members": [
+                "$exceptions: int",
+                "$runtime: int",
+                "__construct(int $runtime, int $exceptions)"
+            ]
+        },
+        "Qiick\\Excubia\\Data\\LocalTelemetryOptionsData": {
+            "isReadonly": true,
+            "members": [
+                "$configPath: string",
+                "$enabledTypes: array",
+                "$sampleRates: array",
+                "__construct(string $configPath, array $enabledTypes, array $sampleRates = [])"
+            ]
+        },
+        "Qiick\\Excubia\\Data\\RuntimeTypeData": {
+            "isReadonly": true,
+            "members": [
+                "$configurationKey: string",
+                "$value: string",
+                "__construct(string $value, string $configurationKey)"
+            ]
+        },
+        "Qiick\\Excubia\\Exceptions\\InvalidConfigurationException": "catch-only",
+        "Qiick\\Excubia\\Exceptions\\LockfileNotFoundException": "catch-only",
+        "Qiick\\Excubia\\Laravel\\LaravelReportService": {
+            "isReadonly": false,
+            "members": [
+                "__construct(?Symfony\\Contracts\\HttpClient\\HttpClientInterface $httpClient = null)",
+                "report(Illuminate\\Contracts\\Foundation\\Application $application, ?string $configPath = null, ?DateTimeImmutable $at = null): Qiick\\Excubia\\Data\\LaravelReportData"
+            ]
+        },
+        "Qiick\\Excubia\\Laravel\\LocalTelemetryService": {
+            "isReadonly": false,
+            "members": [
+                "drain(Illuminate\\Contracts\\Foundation\\Application $application, Qiick\\Excubia\\Data\\LocalTelemetryOptionsData $options, Closure $storeRuntime, Closure $storeExceptions, bool $shouldSample = true, ?DateTimeImmutable $at = null): Qiick\\Excubia\\Data\\LocalTelemetryDrainData",
+                "register(Illuminate\\Contracts\\Foundation\\Application $application, Qiick\\Excubia\\Data\\LocalTelemetryOptionsData $options): void",
+                "runtimeTypes(): array"
+            ]
+        }
+    },
     "schemas": {
         "docs/report-schema.json": {
             "$id": "https://raw.githubusercontent.com/qiick-io/excubia-core/main/docs/report-schema.json",
