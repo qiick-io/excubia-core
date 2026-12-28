@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-rc.5] - 2026-12-28
+
+### Added
+
+- **Laravel integration API (#345).** Generate local health reports, list runtime types, register telemetry collectors and drain batches directly into a Laravel application's storage callbacks. This additive contract freeze exception implements fleet decision D3. The [public Laravel API](docs/public-api.md) uses the existing report, runtime and exception schemas.
+
+### Fixed
+
+- **Dependency scans (#344).** Exclude fixture lockfiles from Dependabot and Scorecard scans so intentionally vulnerable samples do not produce package dependency findings.
+
+### Upgrade notes
+
+- Run `composer update qiick/excubia-core` for an existing `^1.0@rc` install. Laravel apps can migrate their in-process integrations to the supported PHP methods. See the [rc.4 to rc.5 upgrade guide](UPGRADING.md#100-rc4-to-100-rc5).
+
 ## [1.0.0-rc.4] - 2026-12-27
 
 ### Changed
@@ -241,7 +255,8 @@ First beta of 1.0. Every 1.0 feature is in, and the public contracts listed in [
 
 - Initial `qiick/excubia-core` release: standalone `vendor/bin/excubia check` CLI, optional Artisan alias `excubia:check`, nine health checks, `table` / `json` / `markdown` formats, `excubia.json` config, and local response cache.
 
-[Unreleased]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.4...HEAD
+[Unreleased]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.5...HEAD
+[1.0.0-rc.5]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.4...v1.0.0-rc.5
 [1.0.0-rc.4]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.3...v1.0.0-rc.4
 [1.0.0-rc.3]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.2...v1.0.0-rc.3
 [1.0.0-rc.2]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.1...v1.0.0-rc.2

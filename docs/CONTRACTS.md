@@ -4,6 +4,8 @@ The beta established the initial contracts (#76). A contract change needed befor
 
 Each contract has a contract test. Most of them compare the code with the committed snapshot [`tests/Fixtures/Contracts/public-contracts.json`](../tests/Fixtures/Contracts/public-contracts.json), so a change fails CI until someone edits that file on purpose. The same snapshot records the [public Laravel API](./public-api.md).
 
+The Laravel PHP API introduced in `1.0.0-rc.5` is an additive exception to the pre-1.0 feature freeze under [#345](https://github.com/qiick-io/excubia-core/pull/345). It implements fleet decision D3 of 2026-12-26, which requires a public package API before products depend on the corresponding internal implementation. The PHP methods reuse the existing report, runtime and exception payloads. Schema and protocol versions remain `1`.
+
 ## Contracts
 
 | Contract | Source file(s) | Version field | Stability | Contract test |

@@ -69,6 +69,10 @@ vendor/bin/excubia --version
 
 In an application with Laravel Boost, run `php artisan boost:install` and select the package when prompted to install its [guidelines](resources/boost/guidelines/core.blade.php) and [skill](resources/boost/skills/qiick-excubia-configure-report-push/SKILL.md).
 
+## In-process Laravel integration
+
+Use `LaravelReportService` to generate a health report from a booted Laravel app. Use `LocalTelemetryService` to discover runtime types, register collectors and deliver buffered runtime and exception batches to the app's own storage callbacks. Install Excubia as a production dependency if the deployed app calls these methods. See the [public Laravel API](./docs/public-api.md) for configuration and delivery guarantees.
+
 ## Checks
 
 | ID | Name | Data source | Fails or warns when (severity) |
