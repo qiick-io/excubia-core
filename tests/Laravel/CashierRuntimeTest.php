@@ -21,8 +21,10 @@ use Qiick\Excubia\Enums\FindingStatusEnum;
 use Qiick\Excubia\Enums\SeverityEnum;
 use Qiick\Excubia\Laravel\ExcubiaServiceProvider;
 use Qiick\Excubia\Laravel\LaravelPostureService;
+use Qiick\Excubia\Laravel\RuntimeCollectorService;
 use Qiick\Excubia\Services\RuntimeBufferService;
 use Qiick\Excubia\Tests\Support\FakeHttpClient;
+use Qiick\Excubia\Tests\Support\LaravelTestCase;
 
 require_once dirname(__DIR__).'/Support/FakeCashierClasses.php';
 
@@ -128,8 +130,17 @@ it('keeps the billingWebhook type off by default and listens to Cashier only whe
     'billing on' => [['enabled' => true, 'billing' => ['enabled' => true]], 1],
 ]);
 
-it('records received, handled and failed Stripe webhooks per event type, with the payment signals and the handling time', function () {
+it('records received, handled and failed Stripe webhooks per event type, with the payment signals and the handling time', function (int|float $durationMs) {
+    $now = (float) LaravelTestCase::FROZEN_MINUTE;
+    $this->app->instance(RuntimeCollectorService::CLOCK_BINDING, static function () use (&$now): float {
+        return $now;
+    });
     bootCashierRuntime($this->app);
+
+    // The collector reads the start time before this listener advances the clock.
+    Event::listen(StripeWebhookReceived::class, static function () use (&$now, $durationMs): void {
+        $now += $durationMs / 1000;
+    });
 
     $statuses = [
         stripeWebhook($this, 'customer.subscription.deleted'),
@@ -147,10 +158,13 @@ it('records received, handled and failed Stripe webhooks per event type, with th
         ->and($entries['stripe invoice.payment_action_required'])->toMatchArray(['count' => 1, 'handledCount' => 1, 'errorCount' => 0, ...$zeroSignals, 'paymentActionRequiredCount' => 1])
         ->and($entries['stripe invoice.payment_failed'])->toMatchArray(['count' => 1, 'handledCount' => 0, 'errorCount' => 0, ...$zeroSignals, 'paymentFailedCount' => 1])
         ->and($entries['stripe customer.updated'])->toMatchArray(['count' => 1, 'handledCount' => 0, 'errorCount' => 1, ...$zeroSignals])
-        ->and($entries['stripe customer.updated']['totalMs'])->toBeFloat()->toBeGreaterThanOrEqual(0.0)
+        ->and($entries['stripe customer.updated']['totalMs'])->toEqual($durationMs)
         ->and(array_sum($entries['stripe customer.subscription.deleted']['histogram']))->toBe(2)
         ->and(billingRuntimeSchemaErrors($this->app))->toBe([]);
-});
+})->with([
+    'whole milliseconds survive the JSON round trip' => [17],
+    'fractional milliseconds survive the JSON round trip' => [17.25],
+]);
 
 it('records Paddle webhooks, Paddle Classic alert names included, and keeps only a well-formed event type', function () {
     bootCashierRuntime($this->app);

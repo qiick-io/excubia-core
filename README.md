@@ -69,6 +69,10 @@ vendor/bin/excubia --version
 
 In an application with Laravel Boost, run `php artisan boost:install` and select the package when prompted to install its [guidelines](resources/boost/guidelines/core.blade.php) and [skill](resources/boost/skills/qiick-excubia-configure-report-push/SKILL.md).
 
+## In-process Laravel integration
+
+Use `LaravelReportService` to generate a health report from a booted Laravel app. Use `LocalTelemetryService` to discover runtime types, register collectors and deliver buffered runtime and exception batches to the app's own storage callbacks. Install Excubia as a production dependency if the deployed app calls these methods. See the [public Laravel API](./docs/public-api.md) for configuration and delivery guarantees.
+
 ## Checks
 
 | ID | Name | Data source | Fails or warns when (severity) |
@@ -283,7 +287,7 @@ By default only package names and versions (and runtime versions) leave the mach
 
 ## Versioning and support
 
-Excubia follows SemVer. Public contracts change only in a major; deprecated options keep working with a warning for at least one minor. In `0.x`, minors may still break and only the latest minor gets fixes. Policy and supported versions: [`docs/VERSIONING.md`](./docs/VERSIONING.md). The list of public contracts, with their files, version fields and contract tests: [`docs/CONTRACTS.md`](./docs/CONTRACTS.md); everything else (PHP classes, message wording, table and Markdown layout) is internal.
+Excubia follows SemVer. Breaking changes to public contracts wait for a major release. Deprecated options keep working with a warning for at least one minor. In `0.x`, minors may still break and only the latest minor gets fixes. See the [versioning policy](./docs/VERSIONING.md), [CLI and wire contracts](./docs/CONTRACTS.md) and [public Laravel API](./docs/public-api.md).
 
 ## Contributing
 

@@ -2,6 +2,14 @@
 
 See the [general 1.0 upgrade guide](docs/guides/upgrading.md) when moving from 0.x. The [changelog](CHANGELOG.md) records changes in earlier pre-releases.
 
+## 1.0.0-rc.4 to 1.0.0-rc.5
+
+With the package already constrained to `^1.0@rc`, run `composer update qiick/excubia-core`. Keep it in `require` if the deployed application runs it. This upgrade requires no database migration or configuration changes for existing CLI, Artisan or HTTP push users.
+
+Laravel apps that call Excubia directly can replace internal report calls with `LaravelReportService::report()` and internal telemetry calls with `LocalTelemetryService::runtimeTypes()`, `register()` and `drain()`. Register at application boot and pass the same `LocalTelemetryOptionsData` to registration and draining. For local delivery, use a separate config file and leave runtime and exception capture disabled in the default `excubia.json` so the scheduled HTTP push does not drain the same buffers.
+
+Store each batch idempotently by its batch ID. Return `true` for a new write or `false` for a batch already stored, and throw if the write fails so the batch remains available for retry. The [public Laravel API guide](docs/public-api.md) documents the signatures and callback contract.
+
 ## 1.0.0-rc.3 to 1.0.0-rc.4
 
 With the package already constrained to `^1.0@rc`, run `composer update qiick/excubia-core`. Keep it in `require` if the deployed application runs it. This upgrade requires no database migration.
