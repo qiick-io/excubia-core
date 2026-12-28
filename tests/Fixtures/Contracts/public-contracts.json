@@ -15,6 +15,15 @@
                 "__construct(int $runtime, int $exceptions)"
             ]
         },
+        "Qiick\\Excubia\\Data\\LocalTelemetryOptionsData": {
+            "isReadonly": true,
+            "members": [
+                "$configPath: string",
+                "$enabledTypes: array",
+                "$sampleRates: array",
+                "__construct(string $configPath, array $enabledTypes, array $sampleRates = [])"
+            ]
+        },
         "Qiick\\Excubia\\Data\\RuntimeTypeData": {
             "isReadonly": true,
             "members": [
@@ -23,18 +32,8 @@
                 "__construct(string $value, string $configurationKey)"
             ]
         },
-        "Qiick\\Excubia\\Exceptions\\InvalidConfigurationException": {
-            "isReadonly": false,
-            "members": [
-                "__construct(string $message, ?Throwable $previous = null)"
-            ]
-        },
-        "Qiick\\Excubia\\Exceptions\\LockfileNotFoundException": {
-            "isReadonly": false,
-            "members": [
-                "__construct(string $projectRoot)"
-            ]
-        },
+        "Qiick\\Excubia\\Exceptions\\InvalidConfigurationException": "catch-only",
+        "Qiick\\Excubia\\Exceptions\\LockfileNotFoundException": "catch-only",
         "Qiick\\Excubia\\Laravel\\LaravelReportService": {
             "isReadonly": false,
             "members": [
@@ -45,8 +44,8 @@
         "Qiick\\Excubia\\Laravel\\LocalTelemetryService": {
             "isReadonly": false,
             "members": [
-                "drain(Illuminate\\Contracts\\Foundation\\Application $application, string $configPath, array $enabledTypes, array $sampleRates, Closure $storeRuntime, Closure $storeExceptions, bool $shouldSample = true, ?DateTimeImmutable $at = null): Qiick\\Excubia\\Data\\LocalTelemetryDrainData",
-                "register(Illuminate\\Contracts\\Foundation\\Application $application, string $configPath, array $enabledTypes, array $sampleRates = []): void",
+                "drain(Illuminate\\Contracts\\Foundation\\Application $application, Qiick\\Excubia\\Data\\LocalTelemetryOptionsData $options, Closure $storeRuntime, Closure $storeExceptions, bool $shouldSample = true, ?DateTimeImmutable $at = null): Qiick\\Excubia\\Data\\LocalTelemetryDrainData",
+                "register(Illuminate\\Contracts\\Foundation\\Application $application, Qiick\\Excubia\\Data\\LocalTelemetryOptionsData $options): void",
                 "runtimeTypes(): array"
             ]
         }

@@ -10,6 +10,7 @@ use JsonSchema\Validator;
 use Qiick\Excubia\Contracts\RuntimeSamplerContract;
 use Qiick\Excubia\Data\LaravelReportData;
 use Qiick\Excubia\Data\LocalTelemetryDrainData;
+use Qiick\Excubia\Data\LocalTelemetryOptionsData;
 use Qiick\Excubia\Data\RuntimeTypeData;
 use Qiick\Excubia\Enums\RuntimeTypeEnum;
 use Qiick\Excubia\Exceptions\InvalidConfigurationException;
@@ -32,6 +33,14 @@ it('matches the published PHP API snapshot', function () {
 
         $type = new ReflectionClass('Qiick\\Excubia\\'.basename(dirname($file)).'\\'.basename($file, '.php'));
         expect($documentation)->toContain($type->getName());
+
+        if (str_contains((string) $type->getDocComment(), '@api catch-only')) {
+            expect($type->implementsInterface(Throwable::class))->toBeTrue();
+            $snapshot[$type->getName()] = 'catch-only';
+
+            continue;
+        }
+
         $members = [];
 
         foreach ($type->getProperties(ReflectionProperty::IS_PUBLIC) as $property) {
@@ -67,10 +76,16 @@ it('runs an in-process report with live posture, the selected config, and a fake
         'composer.json' => '{}',
         'composer.lock' => '{"packages":[],"packages-dev":[]}',
         'excubia.json' => 'invalid',
-        'report-config.json' => json_encode(['cache' => ['directory' => temporaryProject([])]], JSON_THROW_ON_ERROR),
+        'report-config.json' => json_encode([
+            'cache' => ['directory' => temporaryProject([])],
+            'checks' => ['laravel-database' => ['connections' => ['report-fixture-replica']]],
+        ], JSON_THROW_ON_ERROR),
     ]);
     $this->app->setBasePath($project);
-    config(['app.debug' => true]);
+    config([
+        'app.debug' => true,
+        'database.connections.report-fixture-replica' => ['driver' => 'sqlite', 'database' => $project.'/missing/replica.sqlite', 'prefix' => ''],
+    ]);
     $this->app->instance('env', 'production');
     $transport = new MockHttpClient(static fn (): MockResponse => new MockResponse('Unavailable', ['http_code' => 503]));
 
@@ -83,6 +98,7 @@ it('runs an in-process report with live posture, the selected config, and a fake
     expect($report)->toBeInstanceOf(LaravelReportData::class)
         ->and($report->payload['generatedAt'])->toBe('2026-12-28T12:34:56Z')
         ->and($checks['laravel-debug-mode']['status'])->toBe('fail')
+        ->and(array_column($checks['laravel-database']['findings'], 'subject'))->toContain('report-fixture-replica')
         ->and($checks['php-eol']['findings'][0]['skipReason'])->toBe('data-source-failure')
         ->and($transport->getRequestsCount())->toBeGreaterThan(0)
         ->and($validator->getErrors())->toBe([]);
@@ -118,7 +134,7 @@ it('lists wire values and their distinct configuration keys', function () {
         ->and(array_column($types, 'value'))->toBe(array_column(RuntimeTypeEnum::cases(), 'value'));
 });
 
-it('registers only selected listeners and independently opts in to exception capture', function () {
+it('registers only selected listeners and captures each event and exception once across repeated calls', function () {
     $path = localTelemetryConfig($this->app, [
         'runtime' => ['enabled' => true, 'cache' => ['sampleRate' => 1]],
         'exceptions' => ['enabled' => true],
@@ -126,7 +142,9 @@ it('registers only selected listeners and independently opts in to exception cap
     $telemetry = new LocalTelemetryService;
     $events = $this->app->make('events');
     $requestListeners = count($events->getListeners(RequestHandled::class));
-    $telemetry->register($this->app, $path, ['cache'], ['cache' => 0.0]);
+    $options = new LocalTelemetryOptionsData($path, ['cache'], ['cache' => 0.0]);
+    $telemetry->register($this->app, $options);
+    $telemetry->register($this->app, $options);
 
     $events->dispatch(new CacheHit('array', 'integration-fixture', 'value'));
     $this->app->make(ExceptionHandler::class)->report(new RuntimeException('example exception'));
@@ -134,7 +152,7 @@ it('registers only selected listeners and independently opts in to exception cap
 
     $runtime = [];
     $exceptions = [];
-    $result = $telemetry->drain($this->app, $path, [], [], function (string $batchId, array $entries) use (&$runtime): bool {
+    $result = $telemetry->drain($this->app, $options, function (string $batchId, array $entries) use (&$runtime): bool {
         $runtime = $entries;
 
         return true;
@@ -146,7 +164,9 @@ it('registers only selected listeners and independently opts in to exception cap
 
     expect(array_column($runtime, 'type'))->toBe(['cache'])
         ->and($runtime[0]['sampleRate'])->toEqual(1)
+        ->and($runtime[0]['hits'])->toBe(1)
         ->and(array_column($exceptions, 'class'))->toBe([RuntimeException::class])
+        ->and($exceptions[0]['count'])->toBe(1)
         ->and($result->runtime)->toBe(1)
         ->and($result->exceptions)->toBe(1)
         ->and($events->getListeners(RequestHandled::class))->toHaveCount($requestListeners);
@@ -158,18 +178,18 @@ it('honours disabled collection and rejects invalid type or sample-rate override
     $telemetry = new LocalTelemetryService;
     $events = $this->app->make('events');
     $listeners = $events->getListeners(CacheHit::class);
-    $telemetry->register($this->app, $path, ['cache']);
+    $telemetry->register($this->app, new LocalTelemetryOptionsData($path, ['cache']));
 
     expect($events->getListeners(CacheHit::class))->toBe($listeners)
-        ->and(fn () => $telemetry->register($this->app, $path, ['requests']))->toThrow(InvalidConfigurationException::class)
-        ->and(fn () => $telemetry->register($this->app, $path, [], ['missing' => 0.5]))->toThrow(InvalidConfigurationException::class)
-        ->and(fn () => $telemetry->register($this->app, $path, [], ['cache' => NAN]))->toThrow(InvalidConfigurationException::class)
-        ->and(fn () => $telemetry->register($this->app, $path, [], ['cache' => -0.1]))->toThrow(InvalidConfigurationException::class)
-        ->and(fn () => $telemetry->register($this->app, $path, [], ['cache' => 1.1]))->toThrow(InvalidConfigurationException::class);
+        ->and(fn () => $telemetry->register($this->app, new LocalTelemetryOptionsData($path, ['requests'])))->toThrow(InvalidConfigurationException::class)
+        ->and(fn () => $telemetry->register($this->app, new LocalTelemetryOptionsData($path, [], ['missing' => 0.5])))->toThrow(InvalidConfigurationException::class)
+        ->and(fn () => $telemetry->register($this->app, new LocalTelemetryOptionsData($path, [], ['cache' => NAN])))->toThrow(InvalidConfigurationException::class)
+        ->and(fn () => $telemetry->register($this->app, new LocalTelemetryOptionsData($path, [], ['cache' => -0.1])))->toThrow(InvalidConfigurationException::class)
+        ->and(fn () => $telemetry->register($this->app, new LocalTelemetryOptionsData($path, [], ['cache' => 1.1])))->toThrow(InvalidConfigurationException::class);
 });
 
 it('keeps a failed batch with its ID, then acknowledges it and the subsequent batch in order', function () {
-    $path = localTelemetryConfig($this->app, []);
+    $options = new LocalTelemetryOptionsData(localTelemetryConfig($this->app, []), []);
     $telemetry = new LocalTelemetryService;
     $older = ['type' => 'request', 'bucket' => '2026-12-28T11:00:00Z', 'route' => 'dashboard', 'method' => 'GET', 'statusClass' => '2xx', 'sampleRate' => 1, 'count' => 1, 'errorCount' => 0, 'totalMs' => 20, 'maxMs' => 20];
     $newer = [...$older, 'bucket' => '2026-12-28T11:01:00Z'];
@@ -184,7 +204,7 @@ it('keeps a failed batch with its ID, then acknowledges it and the subsequent ba
         throw new RuntimeException('database unavailable');
     };
 
-    expect(fn () => $telemetry->drain($this->app, $path, [], [], $failure, $shouldNotStore))->toThrow(RuntimeException::class, 'database unavailable');
+    expect(fn () => $telemetry->drain($this->app, $options, $failure, $shouldNotStore))->toThrow(RuntimeException::class, 'database unavailable');
     $buffer->append([$newer]);
     $seen = [];
     $store = function (string $batchId, array $entries) use (&$seen, $failedId): bool {
@@ -192,18 +212,19 @@ it('keeps a failed batch with its ID, then acknowledges it and the subsequent ba
 
         return $batchId !== $failedId;
     };
-    $stored = $telemetry->drain($this->app, $path, [], [], $store, $shouldNotStore);
+    $stored = $telemetry->drain($this->app, $options, $store, $shouldNotStore);
 
     expect(array_key_first($seen))->toBe($failedId)
         ->and(array_values($seen))->toBe([[$older], [$newer]])
         ->and($stored)->toEqual(new LocalTelemetryDrainData(1, 0))
-        ->and($telemetry->drain($this->app, $path, [], [], $shouldNotStore, $shouldNotStore))->toEqual(new LocalTelemetryDrainData(0, 0));
+        ->and($telemetry->drain($this->app, $options, $shouldNotStore, $shouldNotStore))->toEqual(new LocalTelemetryDrainData(0, 0));
 });
 
 it('samples enabled server and health types before delivery and samples health once per UTC minute', function () {
     $path = localTelemetryConfig($this->app, [
         'runtime' => ['enabled' => true, 'server' => ['name' => 'fixture'], 'health' => ['checks' => ['laravel-maintenance-mode']]],
     ]);
+    $options = new LocalTelemetryOptionsData($path, ['server', 'health']);
     $telemetry = new LocalTelemetryService;
     $aggregates = [];
     $store = function (string $batchId, array $entries) use (&$aggregates): bool {
@@ -214,14 +235,14 @@ it('samples enabled server and health types before delivery and samples health o
     $shouldNotStore = static fn () => throw new LogicException('No batch should be delivered');
     $at = new DateTimeImmutable('2026-12-28T12:34:56Z');
 
-    expect($telemetry->drain($this->app, $path, ['server', 'health'], [], $shouldNotStore, $shouldNotStore, false, $at)->runtime)->toBe(0);
-    $telemetry->drain($this->app, $path, ['server', 'health'], [], $store, $shouldNotStore, true, $at);
+    expect($telemetry->drain($this->app, $options, $shouldNotStore, $shouldNotStore, false, $at)->runtime)->toBe(0);
+    $telemetry->drain($this->app, $options, $store, $shouldNotStore, true, $at);
     $byType = array_column($aggregates, null, 'type');
     expect(array_keys($byType))->toBe(['server', 'health'])
         ->and($byType['server']['server'])->toBe('fixture')
         ->and($byType['server']['bucket'])->toBe('2026-12-28T12:34:00Z')
         ->and($byType['health']['checkId'])->toBe('laravel-maintenance-mode');
 
-    $telemetry->drain($this->app, $path, ['server', 'health'], [], $store, $shouldNotStore, true, $at);
+    $telemetry->drain($this->app, $options, $store, $shouldNotStore, true, $at);
     expect(array_column($aggregates, 'type'))->toBe(['server']);
 });

@@ -27,7 +27,7 @@ final class LaravelReportService
     public function __construct(private readonly ?HttpClientInterface $httpClient = null) {}
 
     /**
-     * Scans the app's base path, including live Laravel posture using the standard probe defaults.
+     * Scans the app's base path, including live Laravel posture with the configured connections and queues.
      * Reads public data sources and may update the response cache. Does not push the report.
      *
      * @throws InvalidConfigurationException
@@ -38,7 +38,7 @@ final class LaravelReportService
         $at ??= new DateTimeImmutable('now', new DateTimeZone('UTC'));
         $projectRoot = $application->basePath();
         $configuration = (new ExcubiaConfigurationLoader)->load($configPath, $projectRoot);
-        $posture = (new LaravelPostureService)->collect($application, $at);
+        $posture = (new LaravelPostureService)->collect($application, $at, $configuration);
         $result = (new HealthCheckRunnerService(new SymfonyHttpClientService($this->httpClient), $at))
             ->run($projectRoot, $configuration, null, null, false, false, $posture);
 

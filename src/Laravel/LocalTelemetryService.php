@@ -10,6 +10,7 @@ use DateTimeZone;
 use Illuminate\Contracts\Foundation\Application;
 use Qiick\Excubia\Configuration\ExcubiaConfigurationLoader;
 use Qiick\Excubia\Data\LocalTelemetryDrainData;
+use Qiick\Excubia\Data\LocalTelemetryOptionsData;
 use Qiick\Excubia\Data\RuntimeConfigurationData;
 use Qiick\Excubia\Data\RuntimeTypeData;
 use Qiick\Excubia\Enums\RuntimeTypeEnum;
@@ -33,23 +34,21 @@ final class LocalTelemetryService
     }
 
     /**
-     * Registers listeners once per app boot, respecting the file's runtime and exception opt-ins.
-     *
-     * @param  list<string>  $enabledTypes  Wire type values. A type omitted from the list is off.
-     * @param  array<string, float>  $sampleRates  Fallback rates by wire type. File rates take precedence.
+     * Respects the file's runtime and exception opt-ins and keeps any collectors already registered
+     * on this application by the provider or by a previous call.
      *
      * @throws InvalidConfigurationException
      */
-    public function register(Application $application, string $configPath, array $enabledTypes, array $sampleRates = []): void
+    public function register(Application $application, LocalTelemetryOptionsData $options): void
     {
-        $configuration = (new ExcubiaConfigurationLoader)->load($configPath, $application->basePath());
-        $runtime = $this->runtimeConfiguration($configuration->runtime, $enabledTypes, $sampleRates);
+        $configuration = (new ExcubiaConfigurationLoader)->load($options->configPath, $application->basePath());
+        $runtime = $this->runtimeConfiguration($configuration->runtime, $options);
 
-        if ($runtime->isEnabled) {
+        if ($runtime->isEnabled && ! $application->bound(RuntimeCollectorService::class)) {
             RuntimeCollectorService::register($application, $runtime);
         }
 
-        if ($configuration->exceptions->isEnabled) {
+        if ($configuration->exceptions->isEnabled && ! $application->bound(ExceptionCollectorService::class)) {
             ExceptionCollectorService::register($application, $configuration->exceptions);
         }
     }
@@ -60,8 +59,6 @@ final class LocalTelemetryService
      * Return true for a new insert or false for an already-stored batch. Both acknowledge the batch.
      * Throw on storage failure to stop the drain and retain that batch and later batches for retry.
      *
-     * @param  list<string>  $enabledTypes  Wire type values used for sampling.
-     * @param  array<string, float>  $sampleRates  Fallback rates by wire type. File rates take precedence.
      * @param  Closure(string, list<array<string, mixed>>): bool  $storeRuntime  Batch ID and runtime aggregates.
      * @param  Closure(string, list<array<string, mixed>>): bool  $storeExceptions  Batch ID and exception groups.
      *
@@ -69,17 +66,15 @@ final class LocalTelemetryService
      */
     public function drain(
         Application $application,
-        string $configPath,
-        array $enabledTypes,
-        array $sampleRates,
+        LocalTelemetryOptionsData $options,
         Closure $storeRuntime,
         Closure $storeExceptions,
         bool $shouldSample = true,
         ?DateTimeImmutable $at = null,
     ): LocalTelemetryDrainData {
         $startedAtMs = LaravelRuntimeSamplingService::clockMs();
-        $configuration = (new ExcubiaConfigurationLoader)->load($configPath, $application->basePath());
-        $runtime = $this->runtimeConfiguration($configuration->runtime, $enabledTypes, $sampleRates);
+        $configuration = (new ExcubiaConfigurationLoader)->load($options->configPath, $application->basePath());
+        $runtime = $this->runtimeConfiguration($configuration->runtime, $options);
         $runtimeBuffer = new RuntimeBufferService($application->storagePath('excubia/runtime'), $runtime->bufferMaxBytes);
 
         if ($shouldSample && $runtime->isEnabled) {
@@ -99,19 +94,15 @@ final class LocalTelemetryService
         return new LocalTelemetryDrainData($runtimeCount, $exceptionCount);
     }
 
-    /**
-     * @param  list<string>  $enabledTypes
-     * @param  array<string, float>  $sampleRates
-     */
-    private function runtimeConfiguration(RuntimeConfigurationData $runtime, array $enabledTypes, array $sampleRates): RuntimeConfigurationData
+    private function runtimeConfiguration(RuntimeConfigurationData $runtime, LocalTelemetryOptionsData $options): RuntimeConfigurationData
     {
-        foreach ($enabledTypes as $type) {
+        foreach ($options->enabledTypes as $type) {
             if (! is_string($type) || RuntimeTypeEnum::tryFrom($type) === null) {
                 throw new InvalidConfigurationException('Enabled types must be runtime wire type names.');
             }
         }
 
-        foreach ($sampleRates as $type => $rate) {
+        foreach ($options->sampleRates as $type => $rate) {
             if (! is_string($type) || RuntimeTypeEnum::tryFrom($type) === null || (! is_int($rate) && ! is_float($rate)) || ! is_finite($rate) || $rate < 0 || $rate > 1) {
                 throw new InvalidConfigurationException('Sample rates must be keyed by runtime wire type and be finite numbers between 0 and 1.');
             }
@@ -120,13 +111,13 @@ final class LocalTelemetryService
         $selection = [];
 
         foreach (RuntimeTypeEnum::cases() as $type) {
-            $selection[$type->value] = in_array($type->value, $enabledTypes, true);
+            $selection[$type->value] = in_array($type->value, $options->enabledTypes, true);
         }
 
         return new RuntimeConfigurationData(
             isEnabled: $runtime->isEnabled,
             enabledTypes: $selection,
-            sampleRates: [...$sampleRates, ...$runtime->sampleRates],
+            sampleRates: [...$options->sampleRates, ...$runtime->sampleRates],
             slowQueryThresholdMs: $runtime->slowQueryThresholdMs,
             bufferMaxBytes: $runtime->bufferMaxBytes,
             duplicateQueryThreshold: $runtime->duplicateQueryThreshold,
