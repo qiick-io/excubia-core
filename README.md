@@ -283,7 +283,7 @@ By default only package names and versions (and runtime versions) leave the mach
 
 ## Versioning and support
 
-Excubia follows SemVer. Public contracts change only in a major; deprecated options keep working with a warning for at least one minor. In `0.x`, minors may still break and only the latest minor gets fixes. Policy and supported versions: [`docs/VERSIONING.md`](./docs/VERSIONING.md). The list of public contracts, with their files, version fields and contract tests: [`docs/CONTRACTS.md`](./docs/CONTRACTS.md); everything else (PHP classes, message wording, table and Markdown layout) is internal.
+Excubia follows SemVer. Breaking changes to public contracts wait for a major release. Deprecated options keep working with a warning for at least one minor. In `0.x`, minors may still break and only the latest minor gets fixes. See the [versioning policy](./docs/VERSIONING.md), [CLI and wire contracts](./docs/CONTRACTS.md) and [public Laravel API](./docs/public-api.md).
 
 ## Contributing
 

@@ -31,6 +31,7 @@ Changing any of these in an incompatible way is a breaking change, so it waits f
 - SARIF rule ids, the `excubiaFinding/v1` fingerprint key and the report `fingerprint` recipe.
 - GitHub Action inputs and outputs.
 - The `skipReason` values.
+- The published PHP methods and types in the [public Laravel API](./public-api.md).
 
 The full list, with source files, version fields, stability and the contract test that guards each one, is [`docs/CONTRACTS.md`](./CONTRACTS.md). A deliberate change to a contract updates the snapshot in `tests/Fixtures/Contracts/public-contracts.json`, `docs/CONTRACTS.md` and the CHANGELOG together.
 
@@ -38,7 +39,7 @@ The full list, with source files, version fields, stability and the contract tes
 
 These can change in a minor or patch release:
 
-- PHP classes. Everything under `src/` is internal (`docs/CONTRACTS.md`, "Internal"); do not extend or call it directly.
+- Internal PHP classes and methods outside the [public Laravel API](./public-api.md).
 - The wording of finding messages, table output and Markdown output. Parse the JSON, not the text.
 - Results that change because an upstream data source changed (endoflife.date, Packagist, GitHub, the npm registry, advisory databases). A new advisory or an EOL date can turn a green run red without a new Excubia release.
 - New optional fields in the report JSON, the push payloads or `excubia.json`. Consumers must ignore fields they do not know.

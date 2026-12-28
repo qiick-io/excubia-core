@@ -8,6 +8,8 @@ use RuntimeException;
 
 /**
  * `composer.lock` is required for every scan. Callers map this to exit code 2.
+ *
+ * @api
  */
 final class LockfileNotFoundException extends RuntimeException
 {
