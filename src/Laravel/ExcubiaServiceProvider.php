@@ -33,18 +33,23 @@ use Qiick\Excubia\Services\RuntimeSamplerService;
  *
  * ponytail: this reads `excubia.json` once per boot (one small file); with
  * `route:cache` the route is baked into the cache when it is built.
+ *
+ * @internal
  */
 final class ExcubiaServiceProvider extends ServiceProvider
 {
     /**
      * The runtime sampler is a container binding so tests can swap in a
      * deterministic one (#230); an app's own binding wins.
+     *
+     * @internal
      */
     public function register(): void
     {
         $this->app->singletonIf(RuntimeSamplerContract::class, RuntimeSamplerService::class);
     }
 
+    /** @internal */
     public function boot(): void
     {
         $this->commands([
@@ -73,6 +78,7 @@ final class ExcubiaServiceProvider extends ServiceProvider
         $this->schedulePushRuntime($configuration);
     }
 
+    /** @internal */
     private function configuration(): ?ExcubiaConfigurationData
     {
         try {
@@ -82,6 +88,7 @@ final class ExcubiaServiceProvider extends ServiceProvider
         }
     }
 
+    /** @internal */
     private function registerHealthEndpoint(ExcubiaConfigurationData $configuration): void
     {
         if ($this->app->routesAreCached() || ! $configuration->isHealthEndpointEnabled || HealthEndpointService::secret() === null) {
@@ -94,6 +101,7 @@ final class ExcubiaServiceProvider extends ServiceProvider
             ->name('excubia.health');
     }
 
+    /** @internal */
     private function registerRuntimeMonitoring(ExcubiaConfigurationData $configuration): void
     {
         if (! $configuration->runtime->isEnabled) {
@@ -103,6 +111,7 @@ final class ExcubiaServiceProvider extends ServiceProvider
         RuntimeCollectorService::register($this->app, $configuration->runtime);
     }
 
+    /** @internal */
     private function registerExceptionCapture(ExcubiaConfigurationData $configuration): void
     {
         if (! $configuration->exceptions->isEnabled) {
@@ -115,6 +124,8 @@ final class ExcubiaServiceProvider extends ServiceProvider
     /**
      * One `excubia:push-runtime` sends both buffers, so it is scheduled when
      * either opt-in is on. Between two runs the data waits in the buffers on disk.
+     *
+     * @internal
      */
     private function schedulePushRuntime(ExcubiaConfigurationData $configuration): void
     {
@@ -127,6 +138,7 @@ final class ExcubiaServiceProvider extends ServiceProvider
         });
     }
 
+    /** @internal */
     private static function everyMinutes(int $minutes): string
     {
         return ($minutes === 1 ? '*' : '*/'.$minutes).' * * * *';

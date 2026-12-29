@@ -14,9 +14,12 @@ use RuntimeException;
  * `--strict` turns into exit code 3. `push` uses
  * `httpStatus` to tell a rejected token from an unreachable app; it is
  * null when no HTTP response arrived.
+ *
+ * @internal
  */
 final class DataSourceUnavailableException extends RuntimeException
 {
+    /** @internal */
     public function __construct(
         public readonly string $dataSourceName,
         string $message,

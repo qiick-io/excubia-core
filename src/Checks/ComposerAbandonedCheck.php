@@ -18,21 +18,27 @@ use Qiick\Excubia\Services\PackagistApiService;
 /**
  * Flags Packagist packages marked abandoned. A direct dependency fails
  * at high. A transitive dependency warns at medium.
+ *
+ * @internal
  */
 final class ComposerAbandonedCheck implements HealthCheckContract
 {
+    /** @internal */
     public function __construct(private readonly PackagistApiService $packagistApi) {}
 
+    /** @internal */
     public function id(): string
     {
         return 'composer-abandoned';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Abandoned packages';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $findings = FindingData::privatePackagesSkipped($this->id(), $configuration->privatePackageNames($projectSnapshot->composerPackages), 'Packagist');
@@ -77,6 +83,8 @@ final class ComposerAbandonedCheck implements HealthCheckContract
      * First non-false abandoned flag across versions: replacement name, true, or null.
      *
      * @param  list<PackagistVersionData>  $versions
+     *
+     * @internal
      */
     private function abandonedFlag(array $versions): string|bool|null
     {

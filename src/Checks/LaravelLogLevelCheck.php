@@ -17,19 +17,24 @@ use Qiick\Excubia\Enums\SeverityEnum;
  * Warns at low in `production` when the default log channel (or a channel
  * it stacks) logs at `debug`: noisy logs, and debug context can carry
  * request data. Skipped outside production.
+ *
+ * @internal
  */
 final class LaravelLogLevelCheck implements HealthCheckContract
 {
+    /** @internal */
     public function id(): string
     {
         return 'laravel-log-level';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Log level';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $posture = $projectSnapshot->laravelPosture;

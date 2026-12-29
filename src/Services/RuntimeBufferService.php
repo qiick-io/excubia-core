@@ -32,11 +32,15 @@ use Qiick\Excubia\Exceptions\InvalidConfigurationException;
  * ponytail: one flock per append serialises concurrent writers on one host;
  * enough for PHP-FPM pools. A shared buffer across hosts would need a store
  * such as Redis.
+ *
+ * @internal
  */
 final class RuntimeBufferService
 {
+    /** @internal */
     public const BUFFER_FILE = 'buffer.ndjson';
 
+    /** @internal */
     private const LOCK_FILE = '.lock';
 
     /**
@@ -45,9 +49,12 @@ final class RuntimeBufferService
      * excubia-app's default body limit (`EXCUBIA_PUSH_MAX_KILOBYTES`, 1024
      * KB), so the envelope never pushes a batch over it. A single
      * entry larger than this is a batch of its own.
+     *
+     * @internal
      */
     public const MAX_BATCH_BYTES = 512 * 1024;
 
+    /** @internal */
     private const BATCH_PATTERN = '/^batch-(\d{20})-([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\.ndjson$/';
 
     /**
@@ -59,14 +66,19 @@ final class RuntimeBufferService
      * payment signal counts of `billingWebhook`, #217, and the login, lockout
      * and token authentication counts of `auth`, #219, and the model count
      * of `scout`, #221, and the feature check counts of `pennant`, #225).
+     *
+     * @internal
      */
     private const COUNTER_FIELDS = ['count', 'errorCount', 'hits', 'misses', 'writes', 'deletes', 'totalRepeats', 'failoverCount', 'workerStarts', 'workerStops', 'requests', 'tasks', 'ticks', 'totalRequestsAtStop', 'connectionsOpened', 'connectionsPruned', 'connectionsRejected', 'messagesReceived', 'messagesSent', 'publicChannelsCreated', 'privateChannelsCreated', 'presenceChannelsCreated', 'publicChannelsRemoved', 'privateChannelsRemoved', 'presenceChannelsRemoved', 'handledCount', 'paymentFailedCount', 'paymentActionRequiredCount', 'subscriptionCanceledCount', 'loginCount', 'lockoutCount', 'tokenAuthenticationCount', 'modelCount', 'activeCount', 'inactiveCount', 'resolvedCount', 'unknownCount'];
 
+    /** @internal */
     private const TOTAL_FIELDS = ['totalMs', 'totalMb'];
 
     /**
      * Metric fields that keep the larger value when two aggregates merge
      * (`maxGrowthMb` of `octane`, #213).
+     *
+     * @internal
      */
     private const MAXIMUM_FIELDS = ['maxMs', 'maxMb', 'maxGrowthMb'];
 
@@ -75,6 +87,8 @@ final class RuntimeBufferService
      * merge, and stay integers (`maxRepeats` of `duplicateQuery`, #148,
      * `findingCount` of `health`, #188, `maxRequestsAtStop` of `octane`, #213,
      * `maxConnections` of `reverb`, #215).
+     *
+     * @internal
      */
     private const MAXIMUM_COUNTER_FIELDS = ['maxRepeats', 'findingCount', 'maxRequestsAtStop', 'maxConnections'];
 
@@ -84,11 +98,15 @@ final class RuntimeBufferService
      * fail, then warn, then pass, then skipped), the most serious `severity`,
      * and the union of `fingerprints`, sorted and cut to
      * HealthSampleService::MAX_FINGERPRINTS.
+     *
+     * @internal
      */
     private const STATUS_FIELD = 'status';
 
+    /** @internal */
     private const SEVERITY_FIELD = 'severity';
 
+    /** @internal */
     private const FINGERPRINTS_FIELD = 'fingerprints';
 
     /**
@@ -97,6 +115,8 @@ final class RuntimeBufferService
      * minute keep the larger reading of each gauge (null only when both are
      * null), so the merge does not depend on order and an alert never
      * misses a peak.
+     *
+     * @internal
      */
     public const GAUGE_FIELDS = ['loadAverage1', 'loadAverage5', 'loadAverage15', 'cpuCores', 'cpuLimit', 'memoryUsedMb', 'memoryTotalMb', 'diskUsedGb', 'diskTotalGb'];
 
@@ -106,6 +126,8 @@ final class RuntimeBufferService
      * two aggregates merge, and the sum is null only when both sides are
      * null (a missing value counts as null), so a count no provider reported
      * never turns into 0.
+     *
+     * @internal
      */
     public const NULLABLE_SUM_FIELDS = [
         'inputTokens',
@@ -122,26 +144,35 @@ final class RuntimeBufferService
     /**
      * Boolean metric fields: true when either side of a merge is true
      * (`isContainer` of `server`, #173). A missing value counts as false.
+     *
+     * @internal
      */
     private const FLAG_FIELDS = ['isContainer'];
 
     /**
      * Metric fields that hold one number each.
+     *
+     * @internal
      */
     private const NUMBER_FIELDS = [...self::COUNTER_FIELDS, ...self::TOTAL_FIELDS, ...self::MAXIMUM_FIELDS, ...self::MAXIMUM_COUNTER_FIELDS];
 
     /**
      * Latency histogram of the duration types (#147): a list of counts, one
      * per bucket of `RuntimeTypeEnum::HISTOGRAM_BOUNDS_MS` plus overflow.
+     *
+     * @internal
      */
     private const HISTOGRAM_FIELD = 'histogram';
 
     /**
      * Every metric field. Every other field is a dimension and part of the
      * merge key.
+     *
+     * @internal
      */
     private const METRIC_FIELDS = [...self::NUMBER_FIELDS, ...self::GAUGE_FIELDS, ...self::NULLABLE_SUM_FIELDS, ...self::FLAG_FIELDS, self::HISTOGRAM_FIELD, self::STATUS_FIELD, self::SEVERITY_FIELD, self::FINGERPRINTS_FIELD];
 
+    /** @internal */
     public function __construct(
         private readonly string $directory,
         private readonly int $maxBytes,
@@ -154,6 +185,8 @@ final class RuntimeBufferService
      * @param  list<array<string, mixed>>  $aggregates
      *
      * @throws InvalidConfigurationException when the directory cannot be created or written
+     *
+     * @internal
      */
     public function append(array $aggregates): void
     {
@@ -192,6 +225,8 @@ final class RuntimeBufferService
      * @return list<array{batchId: string, path: string}>
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     public function claimBatches(): array
     {
@@ -226,6 +261,8 @@ final class RuntimeBufferService
      * @return list<array{batchId: string, path: string}> the two halves, or [] when the batch holds at most one line (or is gone) and cannot be split
      *
      * @throws InvalidConfigurationException when a half cannot be written
+     *
+     * @internal
      */
     public function split(string $batchPath): array
     {
@@ -254,6 +291,8 @@ final class RuntimeBufferService
      * SymfonyHttpClientService::JSON_BODY_FLAGS plus the comma that joins
      * it to the next. A line that is not JSON counts as written (the reader
      * skips it anyway).
+     *
+     * @internal
      */
     public static function encodedBytes(string $line): int
     {
@@ -271,6 +310,8 @@ final class RuntimeBufferService
      * not aggregates (a torn write, a hand edit) are skipped.
      *
      * @return list<array<string, mixed>>
+     *
+     * @internal
      */
     public function read(string $batchPath): array
     {
@@ -283,6 +324,8 @@ final class RuntimeBufferService
      * Lines that are not JSON objects are skipped.
      *
      * @return list<array<string, mixed>>
+     *
+     * @internal
      */
     public function readEntries(string $batchPath): array
     {
@@ -309,6 +352,8 @@ final class RuntimeBufferService
     /**
      * Remove a batch the app acknowledged. A batch the cap already dropped
      * is not an error.
+     *
+     * @internal
      */
     public function delete(string $batchPath): void
     {
@@ -327,6 +372,8 @@ final class RuntimeBufferService
      *
      * @param  list<array<string, mixed>>  $aggregates
      * @return list<array<string, mixed>>
+     *
+     * @internal
      */
     public static function merge(array $aggregates): array
     {
@@ -351,6 +398,8 @@ final class RuntimeBufferService
      * The dimensions of an aggregate as one string.
      *
      * @param  array<string, mixed>  $aggregate
+     *
+     * @internal
      */
     public static function mergeKey(array $aggregate): string
     {
@@ -372,6 +421,8 @@ final class RuntimeBufferService
      * @param  array<string, mixed>  $into
      * @param  array<string, mixed>  $from
      * @return array<string, mixed>
+     *
+     * @internal
      */
     public static function combine(array $into, array $from): array
     {
@@ -445,6 +496,7 @@ final class RuntimeBufferService
         return $into;
     }
 
+    /** @internal */
     private static function worse(FindingStatusEnum $first, FindingStatusEnum $second): FindingStatusEnum
     {
         return $second->sampleRank() > $first->sampleRank() ? $second : $first;
@@ -452,6 +504,8 @@ final class RuntimeBufferService
 
     /**
      * The larger of two gauge readings; a null reading loses to a number.
+     *
+     * @internal
      */
     private static function largerGauge(mixed $first, mixed $second): int|float|null
     {
@@ -463,6 +517,8 @@ final class RuntimeBufferService
     /**
      * The sum of two usage counts (#198), null when neither is a number.
      * Integers stay integers; a decimal sum keeps 3 decimals.
+     *
+     * @internal
      */
     private static function nullableSum(mixed $first, mixed $second): int|float|null
     {
@@ -482,6 +538,8 @@ final class RuntimeBufferService
      * missing or they differ in length.
      *
      * @return list<int>|null
+     *
+     * @internal
      */
     private static function sumHistograms(mixed $first, mixed $second): ?array
     {
@@ -500,6 +558,8 @@ final class RuntimeBufferService
 
     /**
      * @phpstan-assert-if-true list<int> $value
+     *
+     * @internal
      */
     private static function isHistogram(mixed $value): bool
     {
@@ -523,6 +583,8 @@ final class RuntimeBufferService
      * and a `health` status, severity and fingerprint list are known values.
      *
      * @param  array<mixed>  $aggregate
+     *
+     * @internal
      */
     private static function isAggregate(array $aggregate): bool
     {
@@ -568,17 +630,21 @@ final class RuntimeBufferService
 
     /**
      * @phpstan-assert-if-true list<string> $value
+     *
+     * @internal
      */
     private static function isStringList(mixed $value): bool
     {
         return is_array($value) && array_is_list($value) && array_filter($value, is_string(...)) === $value;
     }
 
+    /** @internal */
     private static function integerValue(mixed $value): int
     {
         return is_int($value) ? $value : 0;
     }
 
+    /** @internal */
     private static function numberValue(mixed $value): float
     {
         return is_int($value) || is_float($value) ? (float) $value : 0.0;
@@ -587,6 +653,8 @@ final class RuntimeBufferService
     /**
      * Drop whole lines from the oldest file until all files fit the cap.
      * A file that would end up empty is removed.
+     *
+     * @internal
      */
     private function trimToCap(): void
     {
@@ -627,6 +695,8 @@ final class RuntimeBufferService
      * Written to a temporary file and renamed, so no reader sees half a file.
      *
      * @return int the number of bytes removed
+     *
+     * @internal
      */
     private function dropLeadingBytes(string $path, int $bytes): int
     {
@@ -653,6 +723,8 @@ final class RuntimeBufferService
      * Called under the lock.
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     private function claimBuffer(string $bufferPath): void
     {
@@ -695,6 +767,8 @@ final class RuntimeBufferService
      * @return string the batch path
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     private function writeBatch(string $sequence, string $batchId, array $lines): string
     {
@@ -712,6 +786,8 @@ final class RuntimeBufferService
      * The non-empty lines of a file, or [] when it is gone.
      *
      * @return list<string>
+     *
+     * @internal
      */
     private static function lines(string $path): array
     {
@@ -720,11 +796,13 @@ final class RuntimeBufferService
         return $contents === false ? [] : array_values(array_filter(explode("\n", $contents), static fn (string $line): bool => $line !== ''));
     }
 
+    /** @internal */
     private static function sequence(int $microseconds): string
     {
         return str_pad((string) $microseconds, 20, '0', STR_PAD_LEFT);
     }
 
+    /** @internal */
     private static function batchName(string $sequence, string $batchId): string
     {
         return 'batch-'.$sequence.'-'.$batchId.'.ndjson';
@@ -734,6 +812,8 @@ final class RuntimeBufferService
      * Batch file names, oldest first.
      *
      * @return list<string>
+     *
+     * @internal
      */
     private function batchFiles(): array
     {
@@ -758,6 +838,8 @@ final class RuntimeBufferService
      * @return TResult
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     private function locked(callable $callback): mixed
     {
@@ -782,6 +864,8 @@ final class RuntimeBufferService
     /**
      * True when the nearest existing ancestor of the directory is a writable
      * directory, so `mkdir` can succeed without raising a warning.
+     *
+     * @internal
      */
     private function isCreatable(): bool
     {
@@ -794,6 +878,7 @@ final class RuntimeBufferService
         return is_dir($ancestor) && is_writable($ancestor);
     }
 
+    /** @internal */
     private function path(string $name): string
     {
         return $this->directory.DIRECTORY_SEPARATOR.$name;

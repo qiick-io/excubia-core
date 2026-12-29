@@ -13,9 +13,12 @@ use Qiick\Excubia\Services\CalendarDateService;
  * `securitySupportEndsOn` and `activeSupportEndsOn` are calendar dates when
  * the API sent one. False from the API is stored as null, which means that
  * support has not been given an end date.
+ *
+ * @internal
  */
 final readonly class EndOfLifeCycleData
 {
+    /** @internal */
     public function __construct(
         public string $cycle,
         public ?string $releaseDate,
@@ -26,6 +29,8 @@ final readonly class EndOfLifeCycleData
 
     /**
      * Security-support end as midnight UTC, or null when the API omitted it.
+     *
+     * @internal
      */
     public function securitySupportEndDate(): ?DateTimeImmutable
     {
@@ -34,6 +39,8 @@ final readonly class EndOfLifeCycleData
 
     /**
      * Active/bugfix end as midnight UTC, or null when the API omitted it.
+     *
+     * @internal
      */
     public function activeSupportEndDate(): ?DateTimeImmutable
     {
@@ -45,6 +52,8 @@ final readonly class EndOfLifeCycleData
      * support end dates as `Y-m-d`, null when there is no end date.
      *
      * @return array{cycle: string, securitySupportEndsOn: string|null, activeSupportEndsOn: string|null}
+     *
+     * @internal
      */
     public function findingDetails(): array
     {

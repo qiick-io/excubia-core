@@ -51,6 +51,12 @@
         },
         "Qiick\\Excubia\\Exceptions\\InvalidConfigurationException": "catch-only",
         "Qiick\\Excubia\\Exceptions\\LockfileNotFoundException": "catch-only",
+        "Qiick\\Excubia\\Laravel\\ExcubiaHeartbeatCommand": {
+            "isReadonly": false,
+            "members": [
+                "const CACHE_KEY = \"excubia:scheduler-heartbeat\""
+            ]
+        },
         "Qiick\\Excubia\\Laravel\\LaravelReportService": {
             "isReadonly": false,
             "members": [

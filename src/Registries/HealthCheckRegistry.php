@@ -14,11 +14,15 @@ use Qiick\Excubia\Exceptions\InvalidConfigurationException;
  * An unknown id is a usage error (exit code 2). When both flags are set,
  * `--only` selects first and `--skip` removes from that selection. The
  * registry does not construct checks; the runner passes them in spec order.
+ *
+ * @internal
  */
 final class HealthCheckRegistry
 {
     /**
      * @param  list<HealthCheckContract>  $healthChecks
+     *
+     * @internal
      */
     public function __construct(private readonly array $healthChecks)
     {
@@ -43,6 +47,8 @@ final class HealthCheckRegistry
      * @return list<HealthCheckContract>
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     public function healthChecksFor(?array $onlyCheckIds, ?array $skippedCheckIds): array
     {
@@ -87,6 +93,8 @@ final class HealthCheckRegistry
     /**
      * @param  list<string>|null  $checkIds
      * @param  array<string, HealthCheckContract>  $healthChecksById
+     *
+     * @internal
      */
     private function assertKnownIdentifiers(?array $checkIds, array $healthChecksById): void
     {

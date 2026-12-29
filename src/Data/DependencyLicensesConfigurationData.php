@@ -14,9 +14,12 @@ use Qiick\Excubia\Exceptions\InvalidConfigurationException;
  * license fails the check at high; an allowed one never warns. Denied wins
  * when both match. Development dependencies are left out unless
  * `isDevelopmentDependencyIncluded` is true (`includeDev`, default false).
+ *
+ * @internal
  */
 final readonly class DependencyLicensesConfigurationData
 {
+    /** @internal */
     private const LICENSE_PATTERN_SYNTAX = '#^[A-Za-z0-9.+:*?-]+$#';
 
     /**
@@ -24,6 +27,8 @@ final readonly class DependencyLicensesConfigurationData
      * @param  list<string>  $deniedLicenses
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     public function __construct(
         public array $allowedLicenses = [],
@@ -43,6 +48,8 @@ final readonly class DependencyLicensesConfigurationData
      * True when an `allowed` entry matches one of the spellings of a license id.
      *
      * @param  list<string>  $licenseIdSpellings
+     *
+     * @internal
      */
     public function isAllowed(array $licenseIdSpellings): bool
     {
@@ -53,6 +60,8 @@ final readonly class DependencyLicensesConfigurationData
      * True when a `denied` entry matches one of the spellings of a license id.
      *
      * @param  list<string>  $licenseIdSpellings
+     *
+     * @internal
      */
     public function isDenied(array $licenseIdSpellings): bool
     {
@@ -62,6 +71,8 @@ final readonly class DependencyLicensesConfigurationData
     /**
      * @param  list<string>  $patterns
      * @param  list<string>  $values
+     *
+     * @internal
      */
     private function matchesAny(array $patterns, array $values): bool
     {

@@ -18,18 +18,25 @@ use Qiick\Excubia\Enums\RuntimeTypeEnum;
  * The server is identified by `runtime.server.name`, else by a stable,
  * non-reversible id (`serverIdentity()`); the hostname and the measured
  * directory never leave this class.
+ *
+ * @internal
  */
 final class ServerMetricsService
 {
     /**
      * Hex characters of the hashed server id.
+     *
+     * @internal
      */
     public const SERVER_ID_LENGTH = 12;
 
+    /** @internal */
     private const MEBIBYTE = 1048576;
 
+    /** @internal */
     private const GIBIBYTE = 1073741824;
 
+    /** @internal */
     public function __construct(
         private readonly ServerResourcesContract $resources = new ServerResourcesService,
         private readonly DiskSpaceContract $diskSpace = new DiskSpaceService,
@@ -41,6 +48,8 @@ final class ServerMetricsService
      * of each gauge (RuntimeBufferService::GAUGE_FIELDS).
      *
      * @return array<string, mixed>
+     *
+     * @internal
      */
     public function aggregate(string $server, string $diskDirectory, float $sampleRate, int $timestamp): array
     {
@@ -72,6 +81,8 @@ final class ServerMetricsService
      * `runtime.server.name` when set, else the first 12 hex characters of
      * sha256(hostname + sha256(app key)): stable per machine and app, and
      * not reversible to the hostname without the app key.
+     *
+     * @internal
      */
     public static function serverIdentity(?string $configuredName, string $hostname, string $applicationKey): string
     {

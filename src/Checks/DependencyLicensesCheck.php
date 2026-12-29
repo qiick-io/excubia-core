@@ -32,26 +32,33 @@ use Qiick\Excubia\Services\SpdxExpressionService;
  * `yarn.lock` and `pnpm-lock.yaml` record no licenses (#21): their npm
  * packages without one are left out of the rows and the inventory, and one
  * `skipped` row (`not-applicable`, subject the lockfile) counts them.
+ *
+ * @internal
  */
 final class DependencyLicensesCheck implements HealthCheckContract
 {
+    /** @internal */
     private const EVIDENCE_URL_PREFIXES = [
         'composer' => 'https://packagist.org/packages/',
         'npm' => 'https://www.npmjs.com/package/',
     ];
 
+    /** @internal */
     public function __construct(private readonly SpdxExpressionService $spdxExpressions) {}
 
+    /** @internal */
     public function id(): string
     {
         return 'dependency-licenses';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Dependency licenses';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $policy = $configuration->dependencyLicenses;
@@ -87,6 +94,8 @@ final class DependencyLicensesCheck implements HealthCheckContract
      *
      * @param  list<LockedPackageData>  $packages
      * @return list<LockedPackageData>
+     *
+     * @internal
      */
     private function inspectedPackages(array $packages, DependencyLicensesConfigurationData $policy): array
     {
@@ -108,6 +117,8 @@ final class DependencyLicensesCheck implements HealthCheckContract
      * or no row when there are none.
      *
      * @return list<FindingData>
+     *
+     * @internal
      */
     private function withoutLicenseData(int $count, string $lockfile): array
     {
@@ -130,6 +141,8 @@ final class DependencyLicensesCheck implements HealthCheckContract
     /**
      * @param  list<LockedPackageData>  $packages
      * @return array{packageCount: int, byLicense: array<string, int>}
+     *
+     * @internal
      */
     private function inventory(array $packages): array
     {
@@ -158,6 +171,7 @@ final class DependencyLicensesCheck implements HealthCheckContract
         return ['packageCount' => count($packages), 'byLicense' => $counts];
     }
 
+    /** @internal */
     private function finding(LockedPackageData $package, string $ecosystem, LicenseVerdictEnum $verdict, bool $isPrivate): ?FindingData
     {
         $declared = $package->licenses === [] ? 'none declared' : implode(' OR ', $package->licenses);

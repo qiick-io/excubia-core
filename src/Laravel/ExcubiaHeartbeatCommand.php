@@ -11,6 +11,8 @@ use Illuminate\Console\Command;
  * `schedule.heartbeatMinutes` (default 15); it only stores the current Unix time under `CACHE_KEY` in the
  * default cache store, so `laravel-scheduler-heartbeat` can tell whether
  * the scheduler still runs. It is the only write the posture checks need.
+ *
+ * @api
  */
 final class ExcubiaHeartbeatCommand extends Command
 {
@@ -20,6 +22,7 @@ final class ExcubiaHeartbeatCommand extends Command
 
     protected $description = 'Record that the scheduler ran (used by the laravel-scheduler-heartbeat check).';
 
+    /** @internal */
     public function handle(): int
     {
         $this->getLaravel()->make('cache')->forever(self::CACHE_KEY, time());

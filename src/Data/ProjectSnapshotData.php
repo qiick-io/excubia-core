@@ -13,6 +13,8 @@ namespace Qiick\Excubia\Data;
  * CLI leaves it null and the posture checks skip. `environmentKeys` holds
  * key names only (`.env.example` and `config/*.php`, never `.env`); it is
  * null for a snapshot not read from a project directory.
+ *
+ * @internal
  */
 final readonly class ProjectSnapshotData
 {
@@ -24,6 +26,8 @@ final readonly class ProjectSnapshotData
      * @param  list<string>  $providedPlatformNames  `ext-*` / `php` names a locked package provides or replaces (polyfills)
      * @param  list<string>  $platformOverrideNames  names in the lockfile `platform-overrides` (`composer.json` `config.platform`)
      * @param  list<string>  $npmDevelopmentPackageNames  names only in `package.json` `devDependencies` (not in `dependencies` or `optionalDependencies`)
+     *
+     * @internal
      */
     public function __construct(
         public ?string $phpVersion,
@@ -44,6 +48,8 @@ final readonly class ProjectSnapshotData
 
     /**
      * The next-major blocker targets the major immediately after the locked framework.
+     *
+     * @internal
      */
     public function nextLaravelMajor(): ?int
     {
@@ -58,6 +64,8 @@ final readonly class ProjectSnapshotData
      * The JavaScript lockfile the npm packages came from. A snapshot built
      * by hand (the web scanner) with npm packages but no file name came
      * from `package-lock.json`, the only format it accepts.
+     *
+     * @internal
      */
     public function javascriptLockfileName(): ?string
     {
@@ -70,6 +78,8 @@ final readonly class ProjectSnapshotData
 
     /**
      * False for `yarn.lock` and `pnpm-lock.yaml`, which record no licenses.
+     *
+     * @internal
      */
     public function hasJavascriptLicenseData(): bool
     {
@@ -78,6 +88,8 @@ final readonly class ProjectSnapshotData
 
     /**
      * The same snapshot with the posture of the booted app attached.
+     *
+     * @internal
      */
     public function withLaravelPosture(?LaravelPostureData $laravelPosture): self
     {

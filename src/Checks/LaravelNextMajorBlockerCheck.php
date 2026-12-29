@@ -20,24 +20,30 @@ use Qiick\Excubia\Services\PackagistApiService;
 /**
  * Asks whether each direct dependency's latest release allows the next
  * Laravel major. That major is the locked laravel/framework major plus one.
+ *
+ * @internal
  */
 final class LaravelNextMajorBlockerCheck implements HealthCheckContract
 {
+    /** @internal */
     public function __construct(
         private readonly PackagistApiService $packagistApi,
         private readonly ComposerConstraintService $composerConstraint,
     ) {}
 
+    /** @internal */
     public function id(): string
     {
         return 'laravel-next-blocker';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Next-major blockers';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $nextMajor = $projectSnapshot->nextLaravelMajor();
@@ -84,6 +90,7 @@ final class LaravelNextMajorBlockerCheck implements HealthCheckContract
         return CheckResultData::fromFindings($this->id(), $this->name(), $findings);
     }
 
+    /** @internal */
     private function finding(LockedPackageData $package, FindingStatusEnum $status, SeverityEnum $severity, int $nextMajor): FindingData
     {
         return new FindingData(
@@ -106,6 +113,8 @@ final class LaravelNextMajorBlockerCheck implements HealthCheckContract
      * True when any published version requires laravel/framework or illuminate/*.
      *
      * @param  list<PackagistVersionData>  $versions
+     *
+     * @internal
      */
     private function dependsOnLaravel(array $versions): bool
     {
@@ -124,6 +133,8 @@ final class LaravelNextMajorBlockerCheck implements HealthCheckContract
      * Newest stable (non pre-release) Packagist version, or null when none.
      *
      * @param  list<PackagistVersionData>  $versions
+     *
+     * @internal
      */
     private function latestStable(array $versions): ?PackagistVersionData
     {
@@ -146,6 +157,8 @@ final class LaravelNextMajorBlockerCheck implements HealthCheckContract
      * True when any pre-release version's Laravel constraints accept `$target`.
      *
      * @param  list<PackagistVersionData>  $versions
+     *
+     * @internal
      */
     private function preReleaseAllows(array $versions, string $target): bool
     {
@@ -165,6 +178,8 @@ final class LaravelNextMajorBlockerCheck implements HealthCheckContract
     /**
      * True when every laravel/framework and illuminate/* requirement on the
      * version is satisfied by `$target`.
+     *
+     * @internal
      */
     private function isCompatibleWith(PackagistVersionData $version, string $target): bool
     {
@@ -183,6 +198,8 @@ final class LaravelNextMajorBlockerCheck implements HealthCheckContract
 
     /**
      * Packagist pre-release or branch alias (`dev-*` or any `-` stability suffix).
+     *
+     * @internal
      */
     private function isPreRelease(string $version): bool
     {

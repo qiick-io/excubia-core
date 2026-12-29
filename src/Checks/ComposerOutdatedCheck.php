@@ -26,24 +26,30 @@ use Qiick\Excubia\Services\PackagistApiService;
  * count, unless the locked version is itself a pre-release: then newer
  * pre-releases count too. `minimum-stability` is not read. A locked dev
  * branch (`dev-main`, `2.x-dev`) has nothing to compare and is left out.
+ *
+ * @internal
  */
 final class ComposerOutdatedCheck implements HealthCheckContract
 {
+    /** @internal */
     public function __construct(
         private readonly PackagistApiService $packagistApi,
         private readonly ComposerConstraintService $composerConstraint,
     ) {}
 
+    /** @internal */
     public function id(): string
     {
         return 'composer-outdated';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Outdated packages';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $directPackages = array_values(array_filter(

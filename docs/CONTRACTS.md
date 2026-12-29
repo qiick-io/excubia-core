@@ -219,7 +219,7 @@ Laravel apps can bind implementations of these interfaces in the application con
 
 The table and the [public Laravel API](./public-api.md) define the supported interfaces. Internal details can change in any release:
 
-- PHP classes, interfaces, enums and their methods under `src/` that are outside the public Laravel API. Source files named in this document implement the listed contracts.
+- PHP classes, interfaces, enums, methods and constants under `src/` that are outside the public Laravel API are marked `@internal`. This includes the PHP declarations that implement CLI, Artisan and wire contracts.
 - The wording of finding messages, fix hints, stderr messages and health `notificationMessage` / `shortSummary` texts.
 - The layout of the table and Markdown output, the banner, and the SARIF `message.text`, `name` and `helpUri`.
 - File names and formats of the local buffers and stores under `storage/excubia/` and of the response cache.

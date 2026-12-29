@@ -21,11 +21,15 @@ use Qiick\Excubia\Exceptions\InvalidConfigurationException;
  * choice of directory with a symlink. The cache key is a hash of the request
  * identity. Headers, including a GitHub token, are not part of the key and
  * are not written. Only files named like a cache key are ever deleted.
+ *
+ * @internal
  */
 final class ResponseCacheService
 {
     /**
      * @param  string|null  $temporaryDirectory  tests point the shared temporary directory elsewhere; null is sys_get_temp_dir()
+     *
+     * @internal
      */
     public function __construct(
         private readonly ?string $directory,
@@ -41,6 +45,8 @@ final class ResponseCacheService
      *
      * @throws DataSourceUnavailableException
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     public function remember(string $cacheKey, callable $resolve): array
     {
@@ -54,6 +60,8 @@ final class ResponseCacheService
      *
      * @throws DataSourceUnavailableException
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     public function rememberWithTimestamp(string $cacheKey, callable $resolve): CachedResponseData
     {
@@ -86,6 +94,8 @@ final class ResponseCacheService
      * Only the cache directory is touched. The scanned project is not.
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     public function clear(): void
     {
@@ -112,6 +122,7 @@ final class ResponseCacheService
         }
     }
 
+    /** @internal */
     private function read(string $cacheKey): ?CachedResponseData
     {
         $path = $this->path($cacheKey);
@@ -151,6 +162,7 @@ final class ResponseCacheService
         return new CachedResponseData($decoded['body'], $storedAt);
     }
 
+    /** @internal */
     private function write(string $cacheKey, CachedResponseData $response): void
     {
         $directory = $this->directory();
@@ -174,11 +186,13 @@ final class ResponseCacheService
         }
     }
 
+    /** @internal */
     private function path(string $cacheKey): string
     {
         return $this->directory().DIRECTORY_SEPARATOR.hash('sha256', $cacheKey).'.json';
     }
 
+    /** @internal */
     private function directory(): string
     {
         if ($this->isConfiguredDirectory()) {
@@ -190,6 +204,7 @@ final class ResponseCacheService
         return ($this->temporaryDirectory ?? sys_get_temp_dir()).DIRECTORY_SEPARATOR.'qiick-excubia-'.(preg_replace('/[^A-Za-z0-9_.-]/', '_', $user) ?? 'user');
     }
 
+    /** @internal */
     private function isConfiguredDirectory(): bool
     {
         return $this->directory !== null && $this->directory !== '';
@@ -199,6 +214,8 @@ final class ResponseCacheService
      * A configured directory is the user's choice. The default one, in the
      * shared temporary directory, must not exist yet or be a real directory
      * owned by this user that nobody else can write to.
+     *
+     * @internal
      */
     private function isTrustedDirectory(): bool
     {

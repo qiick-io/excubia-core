@@ -16,17 +16,23 @@ namespace Qiick\Excubia\Data;
  * `licenses` are the license entries the lockfile declares, each an SPDX id
  * or expression as written; more than one entry means the package offers a
  * choice (Composer's `license` array). Empty means none was declared.
+ *
+ * @internal
  */
 final readonly class LockedPackageData
 {
     /**
      * A license string longer than this, or with characters SPDX never
      * uses, is dropped so free text from a lockfile cannot reach the report.
+     *
+     * @internal
      */
     private const LICENSE_PATTERN = '#^[A-Za-z0-9.+:() -]{1,128}$#';
 
     /**
      * @param  list<string>  $licenses
+     *
+     * @internal
      */
     public function __construct(
         public string $name,
@@ -46,6 +52,8 @@ final readonly class LockedPackageData
      * `LICENSE_PATTERN` (paths, URLs, free text) are left out.
      *
      * @return list<string>
+     *
+     * @internal
      */
     public static function licensesFrom(mixed $declared): array
     {

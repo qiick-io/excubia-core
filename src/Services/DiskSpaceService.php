@@ -9,9 +9,12 @@ use Qiick\Excubia\Contracts\DiskSpaceContract;
 /**
  * Disk usage through `disk_total_space()` and `disk_free_space()`.
  * Read-only; the directory never leaves this class.
+ *
+ * @internal
  */
 final class DiskSpaceService implements DiskSpaceContract
 {
+    /** @internal */
     public function usedPercent(string $directory): ?int
     {
         $usage = $this->usage($directory);
@@ -23,6 +26,7 @@ final class DiskSpaceService implements DiskSpaceContract
         return (int) floor($usage['usedBytes'] / $usage['totalBytes'] * 100);
     }
 
+    /** @internal */
     public function usage(string $directory): ?array
     {
         if (! is_dir($directory)) {

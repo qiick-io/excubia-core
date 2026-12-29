@@ -11,9 +11,12 @@ use Qiick\Excubia\Enums\SeverityEnum;
 
 /**
  * Markdown report for agents. Same groups as the table, without colour.
+ *
+ * @internal
  */
 final class MarkdownReportRenderer implements ReportRendererContract
 {
+    /** @internal */
     public function render(HealthReportData $healthReport): string
     {
         $lines = [

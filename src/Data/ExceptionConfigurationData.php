@@ -18,9 +18,12 @@ use Qiick\Excubia\Exceptions\InvalidConfigurationException;
  * subclasses) that are never captured. `bufferMaxBytes` caps the local
  * buffer under `storage/excubia/exceptions/`; the oldest entries are dropped
  * first.
+ *
+ * @internal
  */
 final readonly class ExceptionConfigurationData
 {
+    /** @internal */
     public const DEFAULT_BUFFER_MAX_BYTES = 8388608;
 
     /**
@@ -28,6 +31,8 @@ final readonly class ExceptionConfigurationData
      * @param  list<string>  $ignoredClasses
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     public function __construct(
         public bool $isEnabled = false,

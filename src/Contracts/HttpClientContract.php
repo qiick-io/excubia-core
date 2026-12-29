@@ -10,6 +10,8 @@ use Qiick\Excubia\Exceptions\DataSourceUnavailableException;
  * The only HTTP boundary in the package. Tests substitute a fake so no
  * test opens a socket. Timeouts, TLS, and retries belong to the
  * implementation, not to this contract.
+ *
+ * @internal
  */
 interface HttpClientContract
 {
@@ -25,6 +27,8 @@ interface HttpClientContract
      * @return array<int|string, mixed>
      *
      * @throws DataSourceUnavailableException
+     *
+     * @internal
      */
     public function getJson(string $url, array $queryParameters = [], array $headers = []): array;
 
@@ -38,6 +42,8 @@ interface HttpClientContract
      * @return array<int|string, mixed>
      *
      * @throws DataSourceUnavailableException
+     *
+     * @internal
      */
     public function postJson(string $url, array $payload, array $headers = []): array;
 }

@@ -11,9 +11,12 @@ namespace Qiick\Excubia\Parsers;
  * `package.json` `engines.node`. The first non-empty value wins. The text is
  * returned unchanged apart from trimming, so a range such as `>=20` stays a
  * range for the check to interpret.
+ *
+ * @internal
  */
 final class NodeVersionParser
 {
+    /** @internal */
     public function declarationFrom(?string $nvmrcContents, ?string $nodeVersionContents, ?string $enginesNode): ?string
     {
         foreach ([$nvmrcContents, $nodeVersionContents, $enginesNode] as $candidate) {
@@ -27,6 +30,7 @@ final class NodeVersionParser
         return null;
     }
 
+    /** @internal */
     private function firstNonEmptyLine(?string $contents): ?string
     {
         if ($contents === null) {

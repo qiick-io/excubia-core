@@ -7,13 +7,20 @@ namespace Qiick\Excubia\Enums;
 /**
  * How serious a finding is. A higher weight outranks a lower one when
  * `--fail-on` decides the process exit code.
+ *
+ * @internal
  */
 enum SeverityEnum: string
 {
+    /** @internal */
     case Critical = 'critical';
+    /** @internal */
     case High = 'high';
+    /** @internal */
     case Medium = 'medium';
+    /** @internal */
     case Low = 'low';
+    /** @internal */
     case Info = 'info';
 
     /**
@@ -21,6 +28,8 @@ enum SeverityEnum: string
      *
      * Critical outranks high, high outranks medium, medium outranks low,
      * and low outranks info.
+     *
+     * @internal
      */
     public function isAtLeastAsSevereAs(self $threshold): bool
     {
@@ -29,6 +38,8 @@ enum SeverityEnum: string
 
     /**
      * Comparable rank used by `isAtLeastAsSevereAs`. Not a user-facing score.
+     *
+     * @internal
      */
     public function weight(): int
     {

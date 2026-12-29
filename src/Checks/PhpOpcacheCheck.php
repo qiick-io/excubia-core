@@ -25,25 +25,33 @@ use Qiick\Excubia\Enums\SeverityEnum;
  * health endpoint stores is checked; without one the check is skipped. The
  * CLI values never reach a finding. Booleans, percentages and a count only:
  * never an ini file or script path.
+ *
+ * @internal
  */
 final class PhpOpcacheCheck implements HealthCheckContract
 {
+    /** @internal */
     private const MIN_HIT_RATE = 90.0;
 
+    /** @internal */
     private const MAX_MEMORY_USED_PERCENT = 90.0;
 
+    /** @internal */
     private const DOCUMENTATION = 'https://www.php.net/manual/en/opcache.configuration.php';
 
+    /** @internal */
     public function id(): string
     {
         return 'php-opcache';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'OPcache';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $posture = $projectSnapshot->laravelPosture;
@@ -95,6 +103,8 @@ final class PhpOpcacheCheck implements HealthCheckContract
 
     /**
      * @param  array{sapi: string, ageMinutes: int, isOpcacheEnabled: bool, hitRate: float|null, memoryUsedPercent: float|null, cachedScripts: int|null, isValidateTimestampsEnabled: bool}  $details
+     *
+     * @internal
      */
     private function finding(SeverityEnum $severity, string $subject, string $message, string $fixHint, array $details): FindingData
     {

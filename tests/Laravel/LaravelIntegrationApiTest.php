@@ -26,50 +26,85 @@ use Qiick\Excubia\Tests\Support\FakeServerResources;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
-/** Reflect the types and named arguments PHP consumers can call or read. */
+/** Reflect the supported PHP declarations and require internal annotations on the rest. */
 it('matches the published PHP API snapshot', function () {
     $snapshot = [];
     $documentation = (string) file_get_contents(dirname(__DIR__, 2).'/docs/public-api.md');
+    $sourceDirectory = dirname(__DIR__, 2).'/src/';
+    $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($sourceDirectory, FilesystemIterator::SKIP_DOTS));
+    $hasAnnotation = static fn (string|false $docComment, string $annotation): bool => preg_match('~(?:/\*\*|\*)\h*@'.$annotation.'\b~', (string) $docComment) === 1;
 
-    foreach (glob(dirname(__DIR__, 2).'/src/*/*.php') as $file) {
-        if (! str_contains((string) file_get_contents($file), '* @api')) {
+    foreach ($files as $file) {
+        if (! $file instanceof SplFileInfo || $file->getExtension() !== 'php') {
             continue;
         }
 
-        $type = new ReflectionClass('Qiick\\Excubia\\'.basename(dirname($file)).'\\'.basename($file, '.php'));
-        expect($documentation)->toContain($type->getName());
+        $relativeType = substr($file->getPathname(), strlen($sourceDirectory), -4);
+        $type = new ReflectionClass('Qiick\\Excubia\\'.str_replace(DIRECTORY_SEPARATOR, '\\', $relativeType));
+        $typeName = $type->getName();
+        $isApi = $hasAnnotation($type->getDocComment(), 'api');
+        $isCatchOnly = $hasAnnotation($type->getDocComment(), 'api catch-only');
+        expect($hasAnnotation($type->getDocComment(), 'internal'))->toBe(! $isApi, $typeName.' must have exactly one of @api or @internal');
 
-        if (str_contains((string) $type->getDocComment(), '@api catch-only')) {
-            expect($type->implementsInterface(Throwable::class))->toBeTrue();
-            $snapshot[$type->getName()] = 'catch-only';
-
-            continue;
+        if ($isApi) {
+            expect($documentation)->toContain($typeName);
         }
 
         $members = [];
 
-        foreach ($type->getProperties(ReflectionProperty::IS_PUBLIC) as $property) {
-            if ($property->getDeclaringClass()->getName() === $type->getName()) {
-                $members[] = '$'.$property->getName().': '.$property->getType();
+        foreach ([...$type->getMethods(), ...$type->getReflectionConstants()] as $member) {
+            // PHP supplies enum methods such as cases() without a source declaration.
+            if ($member->getDeclaringClass()->getName() !== $typeName
+                || ($member instanceof ReflectionMethod && $member->isInternal())) {
+                continue;
             }
-        }
 
-        foreach ($type->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
-            if ($method->getDeclaringClass()->getName() !== $type->getName()) {
+            $isInternal = $hasAnnotation($member->getDocComment(), 'internal');
+
+            if (! $isApi || $isCatchOnly || ! $member->isPublic()) {
+                expect($isInternal)->toBeTrue($typeName.'::'.$member->getName().' must be @internal');
+
+                continue;
+            }
+
+            if ($isInternal) {
+                continue;
+            }
+
+            if ($member instanceof ReflectionClassConstant) {
+                $members[] = 'const '.$member->getName().' = '.json_encode($member->getValue(), JSON_THROW_ON_ERROR);
+
                 continue;
             }
 
             $parameters = [];
 
-            foreach ($method->getParameters() as $parameter) {
+            foreach ($member->getParameters() as $parameter) {
                 $parameters[] = $parameter->getType().' $'.$parameter->getName().($parameter->isDefaultValueAvailable() ? ' = '.json_encode($parameter->getDefaultValue(), JSON_THROW_ON_ERROR) : '');
             }
 
-            $members[] = ($method->isStatic() ? 'static ' : '').$method->getName().'('.implode(', ', $parameters).')'.($method->hasReturnType() ? ': '.$method->getReturnType() : '');
+            $members[] = ($member->isStatic() ? 'static ' : '').$member->getName().'('.implode(', ', $parameters).')'.($member->hasReturnType() ? ': '.$member->getReturnType() : '');
+        }
+
+        if (! $isApi) {
+            continue;
+        }
+
+        if ($isCatchOnly) {
+            expect($type->implementsInterface(Throwable::class))->toBeTrue();
+            $snapshot[$typeName] = 'catch-only';
+
+            continue;
+        }
+
+        foreach ($type->getProperties(ReflectionProperty::IS_PUBLIC) as $property) {
+            if ($property->getDeclaringClass()->getName() === $typeName) {
+                $members[] = '$'.$property->getName().': '.$property->getType();
+            }
         }
 
         sort($members);
-        $snapshot[$type->getName()] = ['isReadonly' => $type->isReadOnly(), 'members' => $members];
+        $snapshot[$typeName] = ['isReadonly' => $type->isReadOnly(), 'members' => $members];
     }
 
     ksort($snapshot);

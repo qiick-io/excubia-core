@@ -31,17 +31,23 @@ use Throwable;
  * past its check budget is bounded only by its own client timeout (3 s
  * connect for a database the probe opens); run the probes in a child
  * process with a hard deadline if a hung service ever stalls the push.
+ *
+ * @internal
  */
 final class HealthSampleService
 {
     /**
      * The most fingerprints one aggregate carries; `findingCount` still
      * counts every warn and fail finding.
+     *
+     * @internal
      */
     public const MAX_FINGERPRINTS = 20;
 
     /**
      * @param  Closure(): float  $clockMs  a monotonic clock in milliseconds
+     *
+     * @internal
      */
     public function __construct(
         private readonly int $checkBudgetMs,
@@ -56,6 +62,8 @@ final class HealthSampleService
      * @param  list<string>  $checkIds
      * @param  Closure(string): CheckResultData  $runCheck  probes and runs one check
      * @return list<array<string, mixed>>
+     *
+     * @internal
      */
     public function aggregates(array $checkIds, Closure $runCheck, float $startedAtMs, string $server, float $sampleRate, int $timestamp): array
     {
@@ -83,6 +91,8 @@ final class HealthSampleService
      * `skipped` with no findings.
      *
      * @return array<string, mixed>
+     *
+     * @internal
      */
     public static function aggregate(string $checkId, ?CheckResultData $result, string $server, float $sampleRate, int $timestamp): array
     {

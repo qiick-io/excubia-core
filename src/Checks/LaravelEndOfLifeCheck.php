@@ -20,25 +20,31 @@ use Qiick\Excubia\Services\EndOfLifeApiService;
 
 /**
  * Reports when the locked Laravel version is out of security fixes, or close to it.
+ *
+ * @internal
  */
 final class LaravelEndOfLifeCheck implements HealthCheckContract
 {
+    /** @internal */
     public function __construct(
         private readonly EndOfLifeApiService $endOfLifeApi,
         private readonly DateTimeImmutable $today,
         private readonly CalendarDateService $calendarDate = new CalendarDateService,
     ) {}
 
+    /** @internal */
     public function id(): string
     {
         return 'laravel-eol';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Laravel end of life';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         if ($projectSnapshot->laravelFrameworkVersion === null) {
@@ -81,6 +87,8 @@ final class LaravelEndOfLifeCheck implements HealthCheckContract
 
     /**
      * One finding for the locked laravel/framework subject.
+     *
+     * @internal
      */
     private function singleFindingResult(EndOfLifeCycleData $cycle, FindingStatusEnum $status, SeverityEnum $severity, string $message, string $fixHint): CheckResultData
     {
@@ -91,6 +99,8 @@ final class LaravelEndOfLifeCheck implements HealthCheckContract
 
     /**
      * Leading major digit from a locked Composer version (`v12.0.1` → `12`).
+     *
+     * @internal
      */
     private function majorVersion(string $lockedVersion): ?string
     {

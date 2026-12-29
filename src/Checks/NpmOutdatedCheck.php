@@ -28,24 +28,30 @@ use Qiick\Excubia\Services\NpmRegistryService;
  * when the locked version is a pre-release, and a stable release newer than
  * the `latest` dist-tag is ignored. A version Composer cannot read (a
  * pre-release tag such as `-canary.abc`) is left out.
+ *
+ * @internal
  */
 final class NpmOutdatedCheck implements HealthCheckContract
 {
+    /** @internal */
     public function __construct(
         private readonly NpmRegistryService $npmRegistry,
         private readonly ComposerConstraintService $composerConstraint,
     ) {}
 
+    /** @internal */
     public function id(): string
     {
         return 'npm-outdated';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Outdated packages (npm)';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         if ($projectSnapshot->javascriptLockfileName() === null) {
@@ -80,6 +86,8 @@ final class NpmOutdatedCheck implements HealthCheckContract
      * when development dependencies are excluded.
      *
      * @return list<LockedPackageData>
+     *
+     * @internal
      */
     private function directPackages(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): array
     {
@@ -106,6 +114,8 @@ final class NpmOutdatedCheck implements HealthCheckContract
      * @param  list<LockedPackageData>  $packages
      * @param  list<string>  $privateNames
      * @return list<array{string, string, string}> name, version as written, normalized version
+     *
+     * @internal
      */
     private function lockedVersions(array $packages, array $privateNames): array
     {

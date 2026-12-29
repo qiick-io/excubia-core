@@ -13,9 +13,12 @@ use Qiick\Excubia\Exceptions\DataSourceUnavailableException;
  *
  * `GITHUB_TOKEN` is read from the environment at call time, sent as a
  * header, and never included in the cache key or the stored body.
+ *
+ * @internal
  */
 final class GitHubRepositoryApiService
 {
+    /** @internal */
     public function __construct(
         private readonly HttpClientContract $httpClient,
         private readonly ResponseCacheService $responseCache,
@@ -23,6 +26,8 @@ final class GitHubRepositoryApiService
 
     /**
      * @throws DataSourceUnavailableException
+     *
+     * @internal
      */
     public function repository(string $owner, string $name): GitHubRepositoryData
     {
@@ -49,6 +54,8 @@ final class GitHubRepositoryApiService
 
     /**
      * Same as `repository`, except a data-source outage returns null.
+     *
+     * @internal
      */
     public function repositoryIfAvailable(string $owner, string $name): ?GitHubRepositoryData
     {
@@ -62,6 +69,8 @@ final class GitHubRepositoryApiService
     /**
      * A GitHub owner or repository name. `.` and `..` are refused so a
      * source URL from Packagist cannot walk the API path.
+     *
+     * @internal
      */
     private static function isPathSegment(string $segment): bool
     {

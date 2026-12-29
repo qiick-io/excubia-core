@@ -6,9 +6,12 @@ namespace Qiick\Excubia\Data;
 
 /**
  * One Packagist security advisory. `affectedVersions` is a Composer constraint.
+ *
+ * @internal
  */
 final readonly class ComposerAdvisoryData
 {
+    /** @internal */
     public function __construct(
         public string $advisoryId,
         public string $packageName,
@@ -24,6 +27,8 @@ final readonly class ComposerAdvisoryData
      * adds nothing.
      *
      * @return list<string>
+     *
+     * @internal
      */
     public function fixedVersions(): array
     {

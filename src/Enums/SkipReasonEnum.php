@@ -10,10 +10,15 @@ namespace Qiick\Excubia\Enums;
  * response, a check that does not apply to the project or was disabled).
  * Checks left out with `--only` / `--skip` and rows removed by an ignore
  * rule are not in the report at all.
+ *
+ * @internal
  */
 enum SkipReasonEnum: string
 {
+    /** @internal */
     case DataSourceFailure = 'data-source-failure';
+    /** @internal */
     case Offline = 'offline';
+    /** @internal */
     case NotApplicable = 'not-applicable';
 }

@@ -18,13 +18,18 @@ use Throwable;
  *
  * It must never throw: a failing tap makes Laravel replace the channel with
  * its emergency logger.
+ *
+ * @internal
  */
 final class LogChannelTapService
 {
+    /** @internal */
     public function __construct(private readonly Container $container) {}
 
     /**
      * @param  string  ...$channelParts  the channel name, split by Laravel on commas
+     *
+     * @internal
      */
     public function __invoke(Logger $logger, string ...$channelParts): void
     {

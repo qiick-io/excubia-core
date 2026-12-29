@@ -25,21 +25,27 @@ use Qiick\Excubia\Enums\SeverityEnum;
  * `checks.laravel-queue-workers.staleAfterMinutes` (default 5). It is
  * skipped for the `sync` driver, for drivers whose backlog is not read, and
  * while no worker has ever reported. Connection and queue names only.
+ *
+ * @internal
  */
 final class LaravelQueueWorkersCheck implements HealthCheckContract
 {
+    /** @internal */
     private const SUPPORTED_DRIVERS = ['database', 'redis'];
 
+    /** @internal */
     public function id(): string
     {
         return 'laravel-queue-workers';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Queue workers';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $posture = $projectSnapshot->laravelPosture;
@@ -109,6 +115,7 @@ final class LaravelQueueWorkersCheck implements HealthCheckContract
         return CheckResultData::fromFindings($this->id(), $this->name(), $findings);
     }
 
+    /** @internal */
     private function horizonResult(LaravelPostureData $posture): CheckResultData
     {
         $horizon = $posture->horizonStatus;

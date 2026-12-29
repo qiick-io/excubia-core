@@ -74,9 +74,12 @@ use Qiick\Excubia\Services\SymfonyHttpClientService;
  *
  * ponytail: a batch the app keeps rejecting with another 4xx stays until
  * the cap drops it; drop it on a permanent 4xx if that ever blocks real data.
+ *
+ * @internal
  */
 final class ExcubiaPushRuntimeCommand extends Command
 {
+    /** @internal */
     private const PAYLOAD_TOO_LARGE = 413;
 
     protected $signature = 'excubia:push-runtime
@@ -84,6 +87,7 @@ final class ExcubiaPushRuntimeCommand extends Command
 
     protected $description = 'Send the buffered runtime aggregates and exceptions to your excubia-app.';
 
+    /** @internal */
     public function handle(): int
     {
         $startedAtMs = LaravelRuntimeSamplingService::clockMs();
@@ -155,6 +159,8 @@ final class ExcubiaPushRuntimeCommand extends Command
      * @return bool false when the app rejected, failed or could not be reached
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     private function sendBuffer(RuntimeBufferService $buffer, Closure $read, Closure $send, array $nouns): bool
     {
@@ -191,6 +197,8 @@ final class ExcubiaPushRuntimeCommand extends Command
      *
      * @throws DataSourceUnavailableException on any other failure; the batch is kept
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     private function sendBatch(RuntimeBufferService $buffer, array $batch, Closure $read, Closure $send, int &$sentCount, int &$droppedCount): void
     {
@@ -225,6 +233,8 @@ final class ExcubiaPushRuntimeCommand extends Command
     /**
      * Name on stderr how many entries were dropped because the app refused
      * them even alone (HTTP 413). A count only, never the data.
+     *
+     * @internal
      */
     private function reportDropped(int $droppedCount, string $entryNoun): void
     {
@@ -236,6 +246,8 @@ final class ExcubiaPushRuntimeCommand extends Command
     /**
      * Warn on stderr once per run when `EXCUBIA_SERVER_NAME` is invalid and
      * a type that names the server (`server`, `health`) is on.
+     *
+     * @internal
      */
     private function warnAboutInvalidServerName(RuntimeConfigurationData $runtime): void
     {
@@ -247,6 +259,8 @@ final class ExcubiaPushRuntimeCommand extends Command
     /**
      * The container binding when there is one (tests bind a fake), else the
      * Symfony client with the push timeouts and retries.
+     *
+     * @internal
      */
     private function httpClient(): HttpClientContract
     {
@@ -260,6 +274,8 @@ final class ExcubiaPushRuntimeCommand extends Command
      *
      * @param  class-string<TContract>  $contract
      * @return TContract|null
+     *
+     * @internal
      */
     private function bound(string $contract): ?object
     {
@@ -272,6 +288,7 @@ final class ExcubiaPushRuntimeCommand extends Command
         return $instance instanceof $contract ? $instance : null;
     }
 
+    /** @internal */
     private static function environmentValue(string $name): ?string
     {
         $value = getenv($name);

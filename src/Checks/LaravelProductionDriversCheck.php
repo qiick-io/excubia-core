@@ -20,11 +20,15 @@ use Qiick\Excubia\Enums\SeverityEnum;
  * `array`. One row per component (subjects `queue-driver`, `cache-driver`,
  * `session-driver`, `mail-driver`). Only driver names from these lists are
  * reported. Skipped outside production.
+ *
+ * @internal
  */
 final class LaravelProductionDriversCheck implements HealthCheckContract
 {
     /**
      * @var array<string, array{drivers: list<string>, variable: string, documentation: string}>
+     *
+     * @internal
      */
     private const DEVELOPMENT_DRIVERS = [
         'queue' => ['drivers' => ['sync'], 'variable' => 'QUEUE_CONNECTION', 'documentation' => 'https://laravel.com/docs/queues#driver-prerequisites'],
@@ -33,16 +37,19 @@ final class LaravelProductionDriversCheck implements HealthCheckContract
         'mail' => ['drivers' => ['log', 'array'], 'variable' => 'MAIL_MAILER', 'documentation' => 'https://laravel.com/docs/mail#configuration'],
     ];
 
+    /** @internal */
     public function id(): string
     {
         return 'laravel-production-drivers';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Production drivers';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $posture = $projectSnapshot->laravelPosture;

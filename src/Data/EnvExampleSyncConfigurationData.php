@@ -14,6 +14,8 @@ use Qiick\Excubia\Exceptions\InvalidConfigurationException;
  * neither reported as missing from `.env.example` nor as unused.
  * `ignoreKeys` extends `DEFAULT_IGNORE_KEYS`; with `useDefaultIgnoreKeys`
  * false it replaces them.
+ *
+ * @internal
  */
 final readonly class EnvExampleSyncConfigurationData
 {
@@ -24,6 +26,8 @@ final readonly class EnvExampleSyncConfigurationData
      * than `config/` (Vite, `php artisan serve`) or for config files a fresh
      * application does not publish (`hashing.php`, `broadcasting.php`).
      * With these defaults a fresh Laravel application reports nothing.
+     *
+     * @internal
      */
     public const DEFAULT_IGNORE_KEYS = [
         'ABLY_*',
@@ -103,12 +107,15 @@ final readonly class EnvExampleSyncConfigurationData
         'VITE_*',
     ];
 
+    /** @internal */
     private const KEY_PATTERN_SYNTAX = '#^[A-Za-z0-9_*?]+$#';
 
     /**
      * @param  list<string>  $ignoreKeys  `checks.env-example-sync.ignoreKeys`
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     public function __construct(
         public array $ignoreKeys = [],
@@ -121,6 +128,7 @@ final readonly class EnvExampleSyncConfigurationData
         }
     }
 
+    /** @internal */
     public function isIgnored(string $key): bool
     {
         foreach ($this->shouldUseDefaultIgnoreKeys ? [...self::DEFAULT_IGNORE_KEYS, ...$this->ignoreKeys] : $this->ignoreKeys as $pattern) {

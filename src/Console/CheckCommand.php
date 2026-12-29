@@ -41,6 +41,8 @@ use Symfony\Component\Console\Output\OutputInterface;
  * standalone CLI passes none, so the posture checks are skipped.
  * The report carries the release from `ReleaseService`; the git fallback of
  * that service runs only for the standalone CLI (no posture passed).
+ *
+ * @internal
  */
 final class CheckCommand extends Command
 {
@@ -48,6 +50,8 @@ final class CheckCommand extends Command
      * `excubia.json` is normally committed, so a token there ends up in Git
      * history and every clone. Removing `app.token` would break existing
      * configs, so it keeps working with a warning.
+     *
+     * @internal
      */
     public const APP_TOKEN_IN_FILE_WARNING = 'app.token is set in excubia.json; prefer EXCUBIA_APP_TOKEN so the token is not committed.';
 
@@ -55,6 +59,8 @@ final class CheckCommand extends Command
      * @param  (Closure(HealthReportData): void)|null  $reportListener  called with every finished report;
      *                                                                  the Laravel aliases store it for the health endpoint
      * @param  array<string, string>|null  $environment  tests pass variables here; null reads getenv()
+     *
+     * @internal
      */
     public function __construct(
         private readonly ?HttpClientContract $httpClient = null,
@@ -66,6 +72,7 @@ final class CheckCommand extends Command
         parent::__construct();
     }
 
+    /** @internal */
     protected function configure(): void
     {
         $this->setName('check')
@@ -84,6 +91,7 @@ final class CheckCommand extends Command
             ->addOption('strict', null, InputOption::VALUE_NONE, 'Exit 3 when a data source failure skipped a check');
     }
 
+    /** @internal */
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         try {
@@ -126,6 +134,8 @@ final class CheckCommand extends Command
      *     no-banner?: bool,
      *     strict?: bool
      * }  $options
+     *
+     * @internal
      */
     public function runWithOptions(?string $path, array $options, OutputInterface $output): int
     {
@@ -157,6 +167,8 @@ final class CheckCommand extends Command
      *
      * @throws InvalidConfigurationException
      * @throws LockfileNotFoundException
+     *
+     * @internal
      */
     private function render(?string $path, array $options, OutputInterface $output): int
     {
@@ -196,6 +208,8 @@ final class CheckCommand extends Command
      *
      * @throws InvalidConfigurationException
      * @throws LockfileNotFoundException
+     *
+     * @internal
      */
     public function scan(?string $path, array $options, OutputInterface $output): array
     {
@@ -234,6 +248,8 @@ final class CheckCommand extends Command
      * @param  array<string, mixed>  $options
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     private function configuration(string $projectRoot, array $options): ExcubiaConfigurationData
     {
@@ -300,6 +316,8 @@ final class CheckCommand extends Command
 
     /**
      * Injected client, or Symfony; wraps with request logging when `-v` or higher.
+     *
+     * @internal
      */
     public function httpClient(OutputInterface $output): HttpClientContract
     {
@@ -318,6 +336,8 @@ final class CheckCommand extends Command
      * Absolute project root: explicit path, or the process working directory.
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     private function projectRoot(?string $path): string
     {
@@ -338,6 +358,8 @@ final class CheckCommand extends Command
      * Split a comma-separated `--only` / `--skip` value into check ids.
      *
      * @return list<string>|null
+     *
+     * @internal
      */
     private function checkIds(?string $value): ?array
     {
@@ -366,6 +388,8 @@ final class CheckCommand extends Command
      * Parse `--fail-on`. `none` means null (never fail the process on findings).
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     private function failOn(string $value): ?SeverityEnum
     {
@@ -387,6 +411,8 @@ final class CheckCommand extends Command
      * SARIF gets the project-relative file that declares the Node version.
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     private function renderer(?string $format, OutputInterface $output, ?string $outputFile, ?string $path): ReportRendererContract
     {
@@ -417,6 +443,8 @@ final class CheckCommand extends Command
      * Machine-readable formats never get the banner, so their stdout parses as-is.
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     private function writeReport(string $rendered, ?string $outputFile, bool $isBannerHidden, OutputInterface $output): void
     {
@@ -439,6 +467,7 @@ final class CheckCommand extends Command
         }
     }
 
+    /** @internal */
     public static function warnAboutTokenInFile(ExcubiaConfigurationData $configuration, OutputInterface $output): void
     {
         if ($configuration->appToken !== null) {
@@ -448,6 +477,8 @@ final class CheckCommand extends Command
 
     /**
      * Prefer stderr when the output supports it so report stdout stays clean.
+     *
+     * @internal
      */
     public static function writeError(OutputInterface $output, string $message): void
     {
@@ -462,6 +493,8 @@ final class CheckCommand extends Command
 
     /**
      * Brand banner from `brand/excubia/cli/banner.txt`, or empty when missing.
+     *
+     * @internal
      */
     private function banner(): string
     {
@@ -484,6 +517,8 @@ final class CheckCommand extends Command
      * Read a string CLI option; reject non-string values from the input definition.
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     private function stringOption(InputInterface $input, string $name): ?string
     {

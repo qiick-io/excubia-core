@@ -16,19 +16,24 @@ use Qiick\Excubia\Enums\SeverityEnum;
 /**
  * Fails at high when the default cache store could not write, read and
  * delete a probe key. Skipped with no default store or the `null` driver.
+ *
+ * @internal
  */
 final class LaravelCacheCheck implements HealthCheckContract
 {
+    /** @internal */
     public function id(): string
     {
         return 'laravel-cache';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Cache';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $posture = $projectSnapshot->laravelPosture;

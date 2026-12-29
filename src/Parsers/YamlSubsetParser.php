@@ -24,6 +24,8 @@ use Qiick\Excubia\Exceptions\InvalidConfigurationException;
  * Upgrade path: `symfony/yaml`, which needs the maintainer's approval as a
  * new dependency. Unsupported syntax is a configuration error naming the file
  * and line, never a silent partial read.
+ *
+ * @internal
  */
 final class YamlSubsetParser
 {
@@ -42,6 +44,8 @@ final class YamlSubsetParser
      * @return array<string, mixed>
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     public function parse(string $contents, string $fileName): array
     {
@@ -100,6 +104,8 @@ final class YamlSubsetParser
      * A mapping or a sequence whose lines all sit at `$indent`.
      *
      * @return array<int|string, mixed>
+     *
+     * @internal
      */
     private function block(int $indent): array
     {
@@ -114,6 +120,8 @@ final class YamlSubsetParser
 
     /**
      * @return array<string, mixed>
+     *
+     * @internal
      */
     private function mapping(int $indent): array
     {
@@ -139,6 +147,8 @@ final class YamlSubsetParser
      * (`key:` then `- item`): it ends at the next key instead of failing.
      *
      * @return list<mixed>
+     *
+     * @internal
      */
     private function sequence(int $indent, bool $isUnderKey = false): array
     {
@@ -170,6 +180,8 @@ final class YamlSubsetParser
 
     /**
      * The value of a key (or sequence item) whose own line ends with `$rest`.
+     *
+     * @internal
      */
     private function valueAfterKey(string $rest, int $indent, int $lineNumber): mixed
     {
@@ -209,6 +221,8 @@ final class YamlSubsetParser
 
     /**
      * @return array{0: string, 1: string}
+     *
+     * @internal
      */
     private function keyAndRest(string $text, int $lineNumber): array
     {
@@ -237,6 +251,7 @@ final class YamlSubsetParser
         throw $this->error($lineNumber, 'has a line that is not a key');
     }
 
+    /** @internal */
     private function isMappingEntry(string $text): bool
     {
         if ($text[0] === '"' || $text[0] === "'" || $text[0] === '{' || $text[0] === '[') {
@@ -246,6 +261,7 @@ final class YamlSubsetParser
         return str_contains($text, ': ') || str_ends_with($text, ':');
     }
 
+    /** @internal */
     private function inlineValue(string $text, int $lineNumber): mixed
     {
         $offset = 0;
@@ -262,6 +278,8 @@ final class YamlSubsetParser
     /**
      * One value starting at `$offset`, which moves past it. `$terminators`
      * end a plain scalar inside a flow collection (`,}` or `,]`).
+     *
+     * @internal
      */
     private function flowValue(string $text, int &$offset, int $lineNumber, string $terminators): mixed
     {
@@ -306,6 +324,8 @@ final class YamlSubsetParser
      * A one-line `{key: value, …}` or `[value, …]`.
      *
      * @return array<int|string, mixed>
+     *
+     * @internal
      */
     private function flowCollection(string $text, int &$offset, int $lineNumber, string $closing): array
     {
@@ -345,6 +365,7 @@ final class YamlSubsetParser
         }
     }
 
+    /** @internal */
     private function flowKey(string $text, int &$offset, int $lineNumber): string
     {
         if ($text[$offset] === '"' || $text[$offset] === "'") {
@@ -375,6 +396,8 @@ final class YamlSubsetParser
     /**
      * A single- or double-quoted string starting at `$offset`; `$offset`
      * moves past the closing quote.
+     *
+     * @internal
      */
     private function quoted(string $text, int &$offset, int $lineNumber): string
     {
@@ -419,6 +442,8 @@ final class YamlSubsetParser
 
     /**
      * The character a `\` escape in a double-quoted string stands for.
+     *
+     * @internal
      */
     private function escape(string $text, int &$offset, int $lineNumber): string
     {
@@ -440,6 +465,7 @@ final class YamlSubsetParser
         throw $this->error($lineNumber, 'has an unknown escape sequence');
     }
 
+    /** @internal */
     private function scalar(string $text): string|bool|null
     {
         return match ($text) {
@@ -453,12 +479,15 @@ final class YamlSubsetParser
     /**
      * A method, not an inline comparison, because the block readers move
      * `position` and static analysis would keep its old value.
+     *
+     * @internal
      */
     private function hasLinesLeft(): bool
     {
         return $this->position < count($this->lines);
     }
 
+    /** @internal */
     private function error(int $lineNumber, string $problem): InvalidConfigurationException
     {
         return new InvalidConfigurationException($this->fileName.' line '.$lineNumber.' '.$problem.'.');
