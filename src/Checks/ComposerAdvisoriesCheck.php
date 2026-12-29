@@ -19,24 +19,30 @@ use Qiick\Excubia\Services\PackagistApiService;
 
 /**
  * Fails when a Packagist advisory covers a locked Composer version.
+ *
+ * @internal
  */
 final class ComposerAdvisoriesCheck implements HealthCheckContract
 {
+    /** @internal */
     public function __construct(
         private readonly PackagistApiService $packagistApi,
         private readonly ComposerConstraintService $composerConstraint,
     ) {}
 
+    /** @internal */
     public function id(): string
     {
         return 'composer-advisories';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Known vulnerabilities (Composer)';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $packages = $configuration->publicPackages($projectSnapshot->composerPackages);
@@ -71,6 +77,7 @@ final class ComposerAdvisoriesCheck implements HealthCheckContract
         return CheckResultData::fromFindings($this->id(), $this->name(), $findings);
     }
 
+    /** @internal */
     private function finding(ComposerAdvisoryData $advisory, LockedPackageData $package): FindingData
     {
         return new FindingData(
@@ -93,6 +100,8 @@ final class ComposerAdvisoriesCheck implements HealthCheckContract
 
     /**
      * Map a Packagist advisory severity string onto SeverityEnum (default medium).
+     *
+     * @internal
      */
     private function severity(?string $value): SeverityEnum
     {

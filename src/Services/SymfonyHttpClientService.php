@@ -22,6 +22,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  * MAX_RETRY_AFTER_SECONDS is not retried (`retryStrategy()`). Symfony
  * already reads HTTPS_PROXY. ponytail: retry count is fixed; raise it here if a source
  * needs more than two attempts.
+ *
+ * @internal
  */
 final class SymfonyHttpClientService implements HttpClientContract
 {
@@ -32,6 +34,8 @@ final class SymfonyHttpClientService implements HttpClientContract
      * same data written with `JSON_UNESCAPED_*`. RuntimeBufferService
      * measures batches with these flags (#249); a test pins them to the
      * real request body.
+     *
+     * @internal
      */
     public const JSON_BODY_FLAGS = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_PRESERVE_ZERO_FRACTION;
 
@@ -39,11 +43,14 @@ final class SymfonyHttpClientService implements HttpClientContract
      * The longest `Retry-After` honoured inside one request. Two retries of
      * this wait still fit in `max_duration` (15 s); a longer one would end
      * in a timeout that hides the status (#256).
+     *
+     * @internal
      */
     public const MAX_RETRY_AFTER_SECONDS = 5;
 
     private readonly HttpClientInterface $httpClient;
 
+    /** @internal */
     public function __construct(?HttpClientInterface $httpClient = null)
     {
         $this->httpClient = $httpClient ?? new RetryableHttpClient(
@@ -59,6 +66,8 @@ final class SymfonyHttpClientService implements HttpClientContract
      * MAX_RETRY_AFTER_SECONDS is returned as is: the caller sees its status
      * (`excubia-app did not accept … (HTTP 429)`) at once instead of a
      * timeout after a wait that cannot fit in `max_duration`.
+     *
+     * @internal
      */
     public static function retryStrategy(): GenericRetryStrategy
     {
@@ -81,6 +90,8 @@ final class SymfonyHttpClientService implements HttpClientContract
     /**
      * Seconds to wait from a `Retry-After` header: delay seconds or an
      * HTTP date. 0 when the value is neither.
+     *
+     * @internal
      */
     public static function retryAfterSeconds(string $retryAfter): int
     {
@@ -95,6 +106,8 @@ final class SymfonyHttpClientService implements HttpClientContract
 
     /**
      * @return array{timeout: float, max_duration: float, headers: array<string, string>}
+     *
+     * @internal
      */
     public static function defaultOptions(): array
     {
@@ -111,6 +124,8 @@ final class SymfonyHttpClientService implements HttpClientContract
     /**
      * HTTPS, or plain HTTP to a loopback host so `excubia push` can reach
      * an `excubia-app` running on the same machine.
+     *
+     * @internal
      */
     public static function isSecureUrl(string $url): bool
     {
@@ -128,6 +143,7 @@ final class SymfonyHttpClientService implements HttpClientContract
         return strtolower($scheme) === 'http' && in_array(strtolower($host), ['localhost', '127.0.0.1', '[::1]'], true);
     }
 
+    /** @internal */
     public function getJson(string $url, array $queryParameters = [], array $headers = []): array
     {
         $target = $url;
@@ -143,6 +159,8 @@ final class SymfonyHttpClientService implements HttpClientContract
      * Redirects are not followed: a 307 or 308 would resend the payload to
      * the `Location` host, possibly over plain HTTP, after the HTTPS check.
      * A redirect answers as a non-2xx status instead.
+     *
+     * @internal
      */
     public function postJson(string $url, array $payload, array $headers = []): array
     {
@@ -160,6 +178,8 @@ final class SymfonyHttpClientService implements HttpClientContract
      * @return array<int|string, mixed>
      *
      * @throws DataSourceUnavailableException
+     *
+     * @internal
      */
     public function postJsonOnce(string $url, array $payload, array $headers = []): array
     {
@@ -175,6 +195,8 @@ final class SymfonyHttpClientService implements HttpClientContract
      * @return array<int|string, mixed>
      *
      * @throws DataSourceUnavailableException
+     *
+     * @internal
      */
     public static function postJsonOnceThrough(HttpClientContract $httpClient, string $url, array $payload, array $headers = []): array
     {
@@ -187,6 +209,8 @@ final class SymfonyHttpClientService implements HttpClientContract
 
     /**
      * The URL without its `user:password@` part, for messages and logs.
+     *
+     * @internal
      */
     public static function redactedUrl(string $url): string
     {
@@ -197,6 +221,8 @@ final class SymfonyHttpClientService implements HttpClientContract
      * @param  array<string, mixed>|null  $payload
      * @param  array<string, string>  $headers
      * @return array<int|string, mixed>
+     *
+     * @internal
      */
     private function request(string $method, string $url, ?array $payload, array $headers, bool $shouldRetry = true): array
     {

@@ -10,9 +10,12 @@ use Qiick\Excubia\Exceptions\DataSourceUnavailableException;
 
 /**
  * endoflife.date client. Only the product slug is sent.
+ *
+ * @internal
  */
 final class EndOfLifeApiService
 {
+    /** @internal */
     public function __construct(
         private readonly HttpClientContract $httpClient,
         private readonly ResponseCacheService $responseCache,
@@ -22,6 +25,8 @@ final class EndOfLifeApiService
      * @return list<EndOfLifeCycleData>
      *
      * @throws DataSourceUnavailableException
+     *
+     * @internal
      */
     public function cycles(string $product): array
     {
@@ -55,6 +60,8 @@ final class EndOfLifeApiService
      * can skip without depending on the exception type.
      *
      * @return list<EndOfLifeCycleData>|null
+     *
+     * @internal
      */
     public function cyclesIfAvailable(string $product): ?array
     {

@@ -23,15 +23,20 @@ use Qiick\Excubia\Enums\LicenseVerdictEnum;
  * Composer and npm trees, not the full SPDX list (no network, no new
  * dependency). A rarer valid id is reported as unknown (low) until the user
  * allows it; the upgrade path is shipping the SPDX license list as data.
+ *
+ * @internal
  */
 final class SpdxExpressionService
 {
     /**
      * Base ids (upper-cased prefix match) treated as strong copyleft.
      * LGPL, MPL, EPL and CDDL are weak copyleft and count as known.
+     *
+     * @internal
      */
     private const STRONG_COPYLEFT_PREFIXES = ['GPL-', 'AGPL-', 'SSPL-', 'EUPL-', 'OSL-', 'RPL-', 'SLEEPYCAT'];
 
+    /** @internal */
     private const KNOWN_LICENSE_IDS = [
         '0BSD', 'AFL-2.1', 'AFL-3.0', 'Apache-1.1', 'Apache-2.0', 'Artistic-2.0', 'BlueOak-1.0.0',
         'BSD-2-Clause', 'BSD-3-Clause', 'BSD-3-Clause-Clear', 'BSD-4-Clause', 'BSL-1.0', 'CC-BY-3.0',
@@ -41,6 +46,7 @@ final class SpdxExpressionService
         'Unlicense', 'WTFPL', 'X11', 'Zlib',
     ];
 
+    /** @internal */
     private const LICENSE_ID_PATTERN = '#^[A-Za-z0-9.+:-]+$#';
 
     /**
@@ -49,6 +55,8 @@ final class SpdxExpressionService
      * entry at all is unknown.
      *
      * @param  list<string>  $declaredLicenses
+     *
+     * @internal
      */
     public function verdict(array $declaredLicenses, DependencyLicensesConfigurationData $policy): LicenseVerdictEnum
     {
@@ -70,6 +78,8 @@ final class SpdxExpressionService
      * whole, so the inventory still counts it.
      *
      * @return list<string>
+     *
+     * @internal
      */
     public function licenseIds(string $expression): array
     {
@@ -87,6 +97,8 @@ final class SpdxExpressionService
      * One id: denied, then allowed (both against the id as written, with
      * `+` spelled `-or-later`, and the base id), then strong copyleft, then
      * the known list.
+     *
+     * @internal
      */
     public function licenseIdVerdict(string $licenseId, DependencyLicensesConfigurationData $policy): LicenseVerdictEnum
     {
@@ -121,6 +133,8 @@ final class SpdxExpressionService
      * it does not parse.
      *
      * @param  callable(string): LicenseVerdictEnum  $classify
+     *
+     * @internal
      */
     private function evaluate(string $expression, callable $classify): ?LicenseVerdictEnum
     {
@@ -139,6 +153,8 @@ final class SpdxExpressionService
     /**
      * @param  list<string>  $tokens
      * @param  callable(string): LicenseVerdictEnum  $classify
+     *
+     * @internal
      */
     private function disjunction(array $tokens, int &$position, callable $classify): ?LicenseVerdictEnum
     {
@@ -156,6 +172,8 @@ final class SpdxExpressionService
     /**
      * @param  list<string>  $tokens
      * @param  callable(string): LicenseVerdictEnum  $classify
+     *
+     * @internal
      */
     private function conjunction(array $tokens, int &$position, callable $classify): ?LicenseVerdictEnum
     {
@@ -175,6 +193,8 @@ final class SpdxExpressionService
      *
      * @param  list<string>  $tokens
      * @param  callable(string): LicenseVerdictEnum  $classify
+     *
+     * @internal
      */
     private function operand(array $tokens, int &$position, callable $classify): ?LicenseVerdictEnum
     {
@@ -210,6 +230,7 @@ final class SpdxExpressionService
         return $classify((string) $token);
     }
 
+    /** @internal */
     private function isLicenseId(?string $token): bool
     {
         if ($token === null || preg_match(self::LICENSE_ID_PATTERN, $token) !== 1) {
@@ -219,11 +240,13 @@ final class SpdxExpressionService
         return ! in_array(strtoupper($token), ['AND', 'OR', 'WITH'], true);
     }
 
+    /** @internal */
     private function isOperator(?string $token, string $operator): bool
     {
         return $token !== null && strtoupper($token) === $operator;
     }
 
+    /** @internal */
     private function milder(LicenseVerdictEnum $first, LicenseVerdictEnum $second): LicenseVerdictEnum
     {
         return $second->value < $first->value ? $second : $first;

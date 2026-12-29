@@ -18,19 +18,24 @@ use Qiick\Excubia\Enums\SeverityEnum;
  * missing in `production`. One row per cache, so an ignore rule can accept
  * one of them (subjects `config-cache`, `route-cache`, `event-cache`).
  * Outside production the check is skipped: caches are a deploy step.
+ *
+ * @internal
  */
 final class LaravelProductionCachesCheck implements HealthCheckContract
 {
+    /** @internal */
     public function id(): string
     {
         return 'laravel-production-caches';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Production caches';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $posture = $projectSnapshot->laravelPosture;

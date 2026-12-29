@@ -7,12 +7,18 @@ namespace Qiick\Excubia\Enums;
 /**
  * Outcome of one finding. Pass and skipped never change the exit code.
  * Warn and fail do, once their severity reaches the configured threshold.
+ *
+ * @internal
  */
 enum FindingStatusEnum: string
 {
+    /** @internal */
     case Pass = 'pass';
+    /** @internal */
     case Warn = 'warn';
+    /** @internal */
     case Fail = 'fail';
+    /** @internal */
     case Skipped = 'skipped';
 
     /**
@@ -21,6 +27,8 @@ enum FindingStatusEnum: string
      * warn, warn outranks pass, and pass outranks skipped, because a skipped
      * sample carries no reading and must never hide one. This differs from
      * the report rollup (CheckResultData), where skipped outranks pass.
+     *
+     * @internal
      */
     public function sampleRank(): int
     {

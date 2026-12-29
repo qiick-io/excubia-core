@@ -41,13 +41,18 @@ use UnexpectedValueException;
  * One JavaScript lockfile is read (#21): the one of the `packageManager`
  * named in `package.json` when it exists, else the first present of
  * `pnpm-lock.yaml`, `yarn.lock` and `package-lock.json`.
+ *
+ * @internal
  */
 final class ProjectSnapshotService
 {
+    /** @internal */
     private const LARAVEL_FRAMEWORK_PACKAGE = 'laravel/framework';
 
     /**
      * JavaScript lockfile per package manager, in fallback order.
+     *
+     * @internal
      */
     private const JAVASCRIPT_LOCKFILES = [
         'pnpm' => 'pnpm-lock.yaml',
@@ -55,6 +60,7 @@ final class ProjectSnapshotService
         'npm' => 'package-lock.json',
     ];
 
+    /** @internal */
     public function __construct(
         private readonly ComposerJsonParser $composerJsonParser = new ComposerJsonParser,
         private readonly ComposerLockParser $composerLockParser = new ComposerLockParser,
@@ -74,6 +80,8 @@ final class ProjectSnapshotService
      *
      * @throws LockfileNotFoundException
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     public function snapshot(string $projectRoot, ExcubiaConfigurationData $configuration, bool $isRunningApplication = false): ProjectSnapshotData
     {
@@ -154,6 +162,8 @@ final class ProjectSnapshotService
      * nested config directories are not scanned. Recurse when asked.
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     private function environmentKeys(string $projectRoot): EnvironmentKeysData
     {
@@ -187,6 +197,8 @@ final class ProjectSnapshotService
      * Excubia does not read, falls back to the fixed order.
      *
      * @param  array<string, mixed>|null  $packageJson
+     *
+     * @internal
      */
     public function javascriptLockfile(string $projectRoot, ?array $packageJson): ?string
     {
@@ -210,6 +222,8 @@ final class ProjectSnapshotService
     /**
      * @param  list<string>  $directPackageNames
      * @return list<LockedPackageData>
+     *
+     * @internal
      */
     private function javascriptPackages(string $projectRoot, string $javascriptLockfile, array $directPackageNames): array
     {
@@ -234,6 +248,8 @@ final class ProjectSnapshotService
      * Project-relative name of the file the Node declaration comes from, in
      * the same order as `snapshot`: `.nvmrc`, `.node-version`, then
      * `package.json`. The SARIF renderer uses it as the `node-eol` location.
+     *
+     * @internal
      */
     public function nodeVersionManifest(string $projectRoot): string
     {
@@ -251,6 +267,8 @@ final class ProjectSnapshotService
     /**
      * @param  list<LockedPackageData>  $packages
      * @return list<LockedPackageData>
+     *
+     * @internal
      */
     private function filterDevelopmentPackages(array $packages, bool $isDevelopmentDependencyIncluded): array
     {
@@ -273,6 +291,8 @@ final class ProjectSnapshotService
 
     /**
      * @param  list<LockedPackageData>  $packages
+     *
+     * @internal
      */
     private function laravelFrameworkVersion(array $packages): ?string
     {
@@ -295,12 +315,15 @@ final class ProjectSnapshotService
      * The running PHP, normalized like the manifest versions (`8.5.1.0`).
      * The constants leave out the `-dev` or distribution suffix that
      * `PHP_VERSION` can carry.
+     *
+     * @internal
      */
     private function runningPhpVersion(): ?string
     {
         return $this->normalizeExactVersion($this->runningPhpVersion ?? PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION.'.'.PHP_RELEASE_VERSION);
     }
 
+    /** @internal */
     private function resolvePhpVersion(?string $platformPhpVersion, ?string $phpConstraint, ?string $lockPlatformPhpVersion): ?string
     {
         foreach ([$platformPhpVersion, $phpConstraint, $lockPlatformPhpVersion] as $index => $candidate) {
@@ -331,6 +354,8 @@ final class ProjectSnapshotService
     /**
      * Exact versions normalize. Constraints such as `^8.2` do not, and the
      * caller falls through to the lower bound for `require.php` only.
+     *
+     * @internal
      */
     private function normalizeExactVersion(string $version): ?string
     {
@@ -348,6 +373,8 @@ final class ProjectSnapshotService
      * bound, so the next PHP source is tried. An `||` constraint uses the
      * lowest start. Composer records that start as `x.y.z.0-dev`; the
      * stable version is what end-of-life checks compare.
+     *
+     * @internal
      */
     private function lowerBound(string $constraintText): ?string
     {
@@ -382,6 +409,8 @@ final class ProjectSnapshotService
     /**
      * @param  array<string, mixed>|null  $packageJson
      * @return list<string>
+     *
+     * @internal
      */
     private function npmDirectPackageNames(?array $packageJson): array
     {
@@ -422,6 +451,8 @@ final class ProjectSnapshotService
      *
      * @param  array<string, mixed>|null  $packageJson
      * @return list<string>
+     *
+     * @internal
      */
     private function npmDevelopmentPackageNames(?array $packageJson): array
     {
@@ -438,6 +469,8 @@ final class ProjectSnapshotService
 
     /**
      * @param  array<string, mixed>|null  $packageJson
+     *
+     * @internal
      */
     private function enginesNode(?array $packageJson): ?string
     {
@@ -470,6 +503,8 @@ final class ProjectSnapshotService
 
     /**
      * @return array<string, mixed>|null
+     *
+     * @internal
      */
     private function optionalJsonObject(string $path): ?array
     {
@@ -482,6 +517,8 @@ final class ProjectSnapshotService
 
     /**
      * @return array<string, mixed>
+     *
+     * @internal
      */
     private function requiredJsonObject(string $path): array
     {
@@ -511,6 +548,7 @@ final class ProjectSnapshotService
         return $decoded;
     }
 
+    /** @internal */
     private function optionalText(string $path): ?string
     {
         if (! is_file($path)) {
@@ -520,6 +558,7 @@ final class ProjectSnapshotService
         return $this->read($path);
     }
 
+    /** @internal */
     private function read(string $path): string
     {
         $contents = file_get_contents($path);

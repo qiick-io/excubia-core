@@ -27,23 +27,33 @@ use Qiick\Excubia\Renderers\JsonReportRenderer;
  * the old path without `/v1` (`legacyPath()`), on the same host and with
  * the same `batchId`, which the app stores once. That fallback is a single
  * attempt without HTTP retries; a failed batch waits for the next run.
+ *
+ * @internal
  */
 final class ReportPushService
 {
+    /** @internal */
     public const PROTOCOL_VERSION = 1;
 
+    /** @internal */
     public const REPORTS_PATH = '/api/v1/reports';
 
+    /** @internal */
     public const RUNTIME_PATH = '/api/v1/runtime';
 
+    /** @internal */
     public const RUNTIME_TYPE = 'runtime';
 
+    /** @internal */
     public const RUNTIME_BUCKET_SECONDS = 60;
 
+    /** @internal */
     public const EXCEPTIONS_PATH = '/api/v1/exceptions';
 
+    /** @internal */
     public const EXCEPTIONS_TYPE = 'exceptions';
 
+    /** @internal */
     public function __construct(private readonly HttpClientContract $httpClient) {}
 
     /**
@@ -51,6 +61,8 @@ final class ReportPushService
      *
      * @throws InvalidConfigurationException when the URL or token is missing, or the URL is not HTTPS
      * @throws DataSourceUnavailableException when the app rejects the token or does not accept the report
+     *
+     * @internal
      */
     public function push(
         HealthReportData $report,
@@ -82,6 +94,8 @@ final class ReportPushService
      *
      * @throws InvalidConfigurationException when the URL or token is missing, or the URL is not HTTPS
      * @throws DataSourceUnavailableException when the app rejects the token or does not accept the batch
+     *
+     * @internal
      */
     public function pushRuntime(
         array $aggregates,
@@ -111,6 +125,8 @@ final class ReportPushService
      *
      * @throws InvalidConfigurationException when the URL or token is missing, or the URL is not HTTPS
      * @throws DataSourceUnavailableException when the app rejects the token or does not accept the batch
+     *
+     * @internal
      */
     public function pushExceptions(
         array $groups,
@@ -135,6 +151,8 @@ final class ReportPushService
      * the whole batch, omitted when unknown. Fingerprints do not include it.
      *
      * @return array{release?: string}
+     *
+     * @internal
      */
     private static function release(?string $release): array
     {
@@ -146,6 +164,8 @@ final class ReportPushService
      * unknown or not a short name (`HealthReportData::ENVIRONMENT_PATTERN`).
      *
      * @return array{environment?: string}
+     *
+     * @internal
      */
     private static function environment(?string $environment): array
     {
@@ -156,6 +176,8 @@ final class ReportPushService
 
     /**
      * Random UUID version 4.
+     *
+     * @internal
      */
     public static function newBatchId(): string
     {
@@ -170,6 +192,8 @@ final class ReportPushService
      * and the app still stores it once.
      *
      * @param  int<1, 2>  $half
+     *
+     * @internal
      */
     public static function derivedBatchId(string $parentBatchId, int $half): string
     {
@@ -178,6 +202,8 @@ final class ReportPushService
 
     /**
      * 16 bytes as a lowercase UUID with the version 4 and RFC 4122 variant bits set.
+     *
+     * @internal
      */
     private static function uuidVersion4(string $bytes): string
     {
@@ -192,6 +218,8 @@ final class ReportPushService
      *
      * @throws InvalidConfigurationException
      * @throws DataSourceUnavailableException
+     *
+     * @internal
      */
     private function send(
         string $path,
@@ -238,17 +266,21 @@ final class ReportPushService
      * becomes `/api/runtime`. excubia-app keeps those paths as deprecated
      * aliases until 2.0. ponytail: this fallback costs one extra request per
      * push to an old app; remove it in 2.0 together with the aliases.
+     *
+     * @internal
      */
     private static function legacyPath(string $path): string
     {
         return '/api'.substr($path, strlen('/api/v1'));
     }
 
+    /** @internal */
     private static function sentAt(DateTimeImmutable $sentAt): string
     {
         return $sentAt->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z');
     }
 
+    /** @internal */
     private function failureMessage(string $endpoint, string $subject, DataSourceUnavailableException $exception): string
     {
         if ($exception->httpStatus === 401 || $exception->httpStatus === 403) {

@@ -2,6 +2,10 @@
 
 See the [general 1.0 upgrade guide](docs/guides/upgrading.md) when moving from 0.x. The [changelog](CHANGELOG.md) records changes in earlier pre-releases.
 
+## PHP integration after 1.0.0-rc.6
+
+Use the [public Laravel API](docs/public-api.md) for in-process reporting, local telemetry, and host sampling. PHP declarations marked `@internal` can change in any release. Applications that read the scheduler heartbeat can continue to use `ExcubiaHeartbeatCommand::CACHE_KEY` with the default cache store.
+
 ## 1.0.0-rc.5 to 1.0.0-rc.6
 
 With the package already constrained to `^1.0@rc`, run `composer update qiick/excubia-core`. This upgrade requires no database migration or configuration changes. CLI and Artisan commands and report, push, runtime and exception payloads keep their existing formats.

@@ -26,11 +26,15 @@ use Qiick\Excubia\Enums\SeverityEnum;
  * production, low elsewhere), and very long token lifetimes (low). One info
  * row per package when there is no problem. Never a token, a name, an
  * ability, a user id, key material, a path or a domain.
+ *
+ * @internal
  */
 final class LaravelApiTokensCheck implements HealthCheckContract
 {
     /**
      * A Sanctum token not used for this many days counts as stale.
+     *
+     * @internal
      */
     public const STALE_TOKEN_DAYS = 90;
 
@@ -39,25 +43,33 @@ final class LaravelApiTokensCheck implements HealthCheckContract
      * very long: 30 days for access tokens (the OAuth access token is meant
      * to be short-lived; Passport's default is one year), a year for
      * refresh and personal access tokens (Passport's defaults stay under).
+     *
+     * @internal
      */
     public const MAX_ACCESS_TOKEN_LIFETIME_MINUTES = 30 * 24 * 60;
 
+    /** @internal */
     public const MAX_LONG_LIVED_TOKEN_LIFETIME_MINUTES = 366 * 24 * 60;
 
+    /** @internal */
     private const SANCTUM_EVIDENCE_URL = 'https://laravel.com/docs/sanctum#token-expiration';
 
+    /** @internal */
     private const PASSPORT_EVIDENCE_URL = 'https://laravel.com/docs/passport#deploying-passport';
 
+    /** @internal */
     public function id(): string
     {
         return 'laravel-api-tokens';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'API tokens';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $posture = $projectSnapshot->laravelPosture;
@@ -90,6 +102,8 @@ final class LaravelApiTokensCheck implements HealthCheckContract
     /**
      * @param  array<string, bool|int|string|null>  $details
      * @return list<FindingData>
+     *
+     * @internal
      */
     private function sanctumProblems(array $details, bool $isProduction): array
     {
@@ -134,6 +148,8 @@ final class LaravelApiTokensCheck implements HealthCheckContract
     /**
      * @param  array<string, bool|int|string|null>  $details
      * @return list<FindingData>
+     *
+     * @internal
      */
     private function passportProblems(array $details, bool $isProduction): array
     {
@@ -186,6 +202,8 @@ final class LaravelApiTokensCheck implements HealthCheckContract
 
     /**
      * @param  array<string, bool|int|string|null>  $details
+     *
+     * @internal
      */
     private function summary(array $details): string
     {
@@ -200,6 +218,8 @@ final class LaravelApiTokensCheck implements HealthCheckContract
 
     /**
      * @param  array<string, bool|int|string|null>  $details
+     *
+     * @internal
      */
     private function finding(SeverityEnum $severity, FindingStatusEnum $status, string $subject, string $message, string $fixHint, ?string $evidenceUrl, array $details): FindingData
     {

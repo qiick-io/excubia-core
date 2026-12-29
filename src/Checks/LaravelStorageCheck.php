@@ -16,19 +16,24 @@ use Qiick\Excubia\Enums\SeverityEnum;
 /**
  * Fails at high for `storage` and `bootstrap/cache` when they are not
  * writable directories. Only those relative names are reported.
+ *
+ * @internal
  */
 final class LaravelStorageCheck implements HealthCheckContract
 {
+    /** @internal */
     public function id(): string
     {
         return 'laravel-storage';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Writable storage';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $posture = $projectSnapshot->laravelPosture;

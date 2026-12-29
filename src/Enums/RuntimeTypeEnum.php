@@ -30,6 +30,8 @@ namespace Qiick\Excubia\Enums;
  * The duration types (`request`, `slowQuery`, `job`, `scheduledTask`,
  * `outgoingHttp`, `queueWait`, `command`, `ai`, `aiTool`, `billingWebhook`, and the index operations of `scout`) also carry a latency `histogram` (#147) with
  * the bucket bounds below, a public contract (`docs/CONTRACTS.md`).
+ *
+ * @internal
  */
 enum RuntimeTypeEnum: string
 {
@@ -39,37 +41,66 @@ enum RuntimeTypeEnum: string
      * the last bound, so it holds `count(HISTOGRAM_BOUNDS_MS) + 1` counts.
      * Fixed and the same for every type, so histograms always add up
      * element by element; changing them is a contract change.
+     *
+     * @internal
      */
     public const HISTOGRAM_BOUNDS_MS = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
 
+    /** @internal */
     case Request = 'request';
+    /** @internal */
     case SlowQuery = 'slowQuery';
+    /** @internal */
     case Job = 'job';
+    /** @internal */
     case ScheduledTask = 'scheduledTask';
+    /** @internal */
     case OutgoingHttp = 'outgoingHttp';
+    /** @internal */
     case RequestMemory = 'requestMemory';
+    /** @internal */
     case JobMemory = 'jobMemory';
+    /** @internal */
     case QueueWait = 'queueWait';
+    /** @internal */
     case Cache = 'cache';
+    /** @internal */
     case Mail = 'mail';
+    /** @internal */
     case Notification = 'notification';
+    /** @internal */
     case LogLevel = 'logLevel';
+    /** @internal */
     case Deprecation = 'deprecation';
+    /** @internal */
     case DuplicateQuery = 'duplicateQuery';
+    /** @internal */
     case Server = 'server';
+    /** @internal */
     case Command = 'command';
+    /** @internal */
     case Health = 'health';
+    /** @internal */
     case Ai = 'ai';
+    /** @internal */
     case AiTool = 'aiTool';
+    /** @internal */
     case Octane = 'octane';
+    /** @internal */
     case Reverb = 'reverb';
+    /** @internal */
     case BillingWebhook = 'billingWebhook';
+    /** @internal */
     case Auth = 'auth';
+    /** @internal */
     case Scout = 'scout';
+    /** @internal */
     case Pennant = 'pennant';
 
     /**
      * The `excubia.json` key under `runtime` that switches this type.
+     *
+     * @internal
      */
     public function configurationKey(): string
     {
@@ -105,6 +136,8 @@ enum RuntimeTypeEnum: string
     /**
      * Whether the type is collected when `runtime.enabled` is true and its
      * own `enabled` key is absent.
+     *
+     * @internal
      */
     public function isEnabledByDefault(): bool
     {
@@ -117,6 +150,8 @@ enum RuntimeTypeEnum: string
     /**
      * Index of the histogram bucket a duration falls into: the first bucket
      * whose upper bound is at or above it, else the overflow bucket.
+     *
+     * @internal
      */
     public static function histogramBucket(float $durationMs): int
     {

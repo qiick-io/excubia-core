@@ -43,9 +43,12 @@ use WeakMap;
  *
  * Every step swallows its own exceptions: capture never reaches the host
  * application and never stops its reporting.
+ *
+ * @internal
  */
 final class ExceptionCollectorService
 {
+    /** @internal */
     public const MAX_PENDING_GROUPS = 100;
 
     /** @var array<string, array<string, mixed>> */
@@ -68,6 +71,8 @@ final class ExceptionCollectorService
 
     /**
      * @param  (Closure(): int)|null  $clock  current Unix time; tests pass a fixed one
+     *
+     * @internal
      */
     public function __construct(
         private readonly Application $application,
@@ -82,6 +87,8 @@ final class ExceptionCollectorService
     /**
      * Register the collector, its `reportable()` callback, the context
      * listeners and the flushes.
+     *
+     * @internal
      */
     public static function register(Application $application, ExceptionConfigurationData $configuration): void
     {
@@ -119,6 +126,8 @@ final class ExceptionCollectorService
      * `reportable()` to the handler it wraps: in console processes
      * nunomaduro/collision replaces the handler with one (#241). Any other
      * handler is left alone and `isAttached()` stays false.
+     *
+     * @internal
      */
     public function attach(mixed $handler): void
     {
@@ -135,6 +144,8 @@ final class ExceptionCollectorService
     /**
      * Whether a `reportable()` callback reached an exception handler.
      * `excubia:check` warns when capture is on and this is false.
+     *
+     * @internal
      */
     public function isAttached(): bool
     {
@@ -148,6 +159,8 @@ final class ExceptionCollectorService
      *
      * Failed mails are not counted here: the runtime `mail` type counts them
      * on its own (#175), so a reported transport exception is not counted twice.
+     *
+     * @internal
      */
     public function capture(Throwable $exception): void
     {
@@ -178,6 +191,7 @@ final class ExceptionCollectorService
         });
     }
 
+    /** @internal */
     public function rememberJob(JobExceptionOccurred|JobFailed $event): void
     {
         $this->guard(function () use ($event): void {
@@ -185,12 +199,14 @@ final class ExceptionCollectorService
         });
     }
 
+    /** @internal */
     public function startCommand(CommandStarting $event): void
     {
         $this->failedCommand = null;
         $this->commands[] = $event->command === '' ? 'unknown' : $event->command;
     }
 
+    /** @internal */
     public function finishCommand(int $exitCode): void
     {
         $command = array_pop($this->commands);
@@ -199,6 +215,8 @@ final class ExceptionCollectorService
 
     /**
      * Write the pending groups to the buffer and forget them.
+     *
+     * @internal
      */
     public function flush(): void
     {
@@ -215,6 +233,8 @@ final class ExceptionCollectorService
 
     /**
      * @return array{kind: string, name: string}
+     *
+     * @internal
      */
     private function context(Throwable $exception): array
     {
@@ -249,6 +269,8 @@ final class ExceptionCollectorService
      *
      * ponytail: errors are dropped, not logged: logging from inside the
      * exception handler could loop back into it. A debug log is the upgrade path.
+     *
+     * @internal
      */
     private function guard(Closure $callback): void
     {

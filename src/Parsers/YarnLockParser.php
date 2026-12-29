@@ -24,9 +24,12 @@ use Qiick\Excubia\Exceptions\InvalidConfigurationException;
  * Neither format records licenses or whether a package is a development
  * dependency, so `licenses` stays empty and `isDevelopmentDependency`
  * false: `dependency-licenses` reports these packages in one summary row.
+ *
+ * @internal
  */
 final class YarnLockParser
 {
+    /** @internal */
     public function __construct(private readonly YamlSubsetParser $yamlParser = new YamlSubsetParser) {}
 
     /**
@@ -34,6 +37,8 @@ final class YarnLockParser
      * @return list<LockedPackageData>
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     public function parse(string $contents, ?string $yarnrcContents, array $directPackageNames): array
     {
@@ -49,6 +54,8 @@ final class YarnLockParser
     /**
      * @param  array<string, true>  $direct
      * @return list<LockedPackageData>
+     *
+     * @internal
      */
     private function classicPackages(string $contents, array $direct): array
     {
@@ -105,6 +112,8 @@ final class YarnLockParser
 
     /**
      * A classic field value: a JSON-style quoted string or a bare word.
+     *
+     * @internal
      */
     private function classicValue(string $value): string
     {
@@ -123,6 +132,8 @@ final class YarnLockParser
      * @param  list<string>  $privateRegistryScopes
      * @param  array<string, true>  $direct
      * @return list<LockedPackageData>
+     *
+     * @internal
      */
     private function berryPackages(string $contents, array $privateRegistryScopes, array $direct): array
     {
@@ -168,6 +179,8 @@ final class YarnLockParser
      * style); its scopes then count as the default registry.
      *
      * @return list<string>
+     *
+     * @internal
      */
     private function privateRegistryScopes(?string $yarnrcContents): array
     {
@@ -224,6 +237,8 @@ final class YarnLockParser
     /**
      * The URL of an `npmRegistryServer: …` line, quotes removed, or null for
      * any other line.
+     *
+     * @internal
      */
     private function registryServer(string $line): ?string
     {
@@ -236,6 +251,8 @@ final class YarnLockParser
 
     /**
      * @param  array<string, true>  $direct
+     *
+     * @internal
      */
     private function package(string $name, string $version, array $direct, bool $isPrivate): LockedPackageData
     {

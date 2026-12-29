@@ -25,23 +25,30 @@ use Qiick\Excubia\Enums\SeverityEnum;
  * cache then rejects writes instead of evicting keys. Connections that could
  * not be read are left out (reachability is `laravel-cache`'s job). Names,
  * sizes and the policy only: never a host, port or password.
+ *
+ * @internal
  */
 final class LaravelRedisMemoryCheck implements HealthCheckContract
 {
+    /** @internal */
     private const BYTES_PER_MEGABYTE = 1_048_576;
 
+    /** @internal */
     private const EVIDENCE_URL = 'https://redis.io/docs/latest/develop/reference/eviction/';
 
+    /** @internal */
     public function id(): string
     {
         return 'laravel-redis-memory';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Redis memory';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $posture = $projectSnapshot->laravelPosture;
@@ -77,6 +84,7 @@ final class LaravelRedisMemoryCheck implements HealthCheckContract
         return CheckResultData::fromFindings($this->id(), $this->name(), $findings);
     }
 
+    /** @internal */
     private function finding(string $connection, bool $isCacheConnection, int $usedBytes, int $maxBytes, ?string $policy, ExcubiaConfigurationData $configuration): ?FindingData
     {
         $details = [
@@ -107,6 +115,8 @@ final class LaravelRedisMemoryCheck implements HealthCheckContract
 
     /**
      * @param  array{connection: string, usedMb: float, maxMb: float|null, policy: string|null}  $details
+     *
+     * @internal
      */
     private function redisFinding(SeverityEnum $severity, string $connection, string $message, string $fixHint, array $details): FindingData
     {

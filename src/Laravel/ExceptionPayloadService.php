@@ -21,15 +21,21 @@ use Throwable;
  * `file|function` lines, without line numbers, so an edit that only moves
  * code keeps the group. Vendor frames are ignored; with no in-app frame the
  * top frame is used.
+ *
+ * @internal
  */
 final class ExceptionPayloadService
 {
+    /** @internal */
     public const MAX_MESSAGE_LENGTH = 1000;
 
+    /** @internal */
     public const MAX_FRAMES = 50;
 
+    /** @internal */
     public const MAX_PREVIOUS = 5;
 
+    /** @internal */
     public const MASKED = '[masked]';
 
     /**
@@ -37,6 +43,8 @@ final class ExceptionPayloadService
      * rule never matches an earlier placeholder.
      *
      * @var array<string, string>
+     *
+     * @internal
      */
     private const MASKS = [
         // Database connection details that Laravel appends to query errors.
@@ -71,6 +79,8 @@ final class ExceptionPayloadService
      * masks; quoted literals too when the message carries SQL.
      *
      * @param  list<string>  $extraPatterns  validated by ExceptionConfigurationData
+     *
+     * @internal
      */
     public static function mask(string $message, string $basePath, array $extraPatterns = []): string
     {
@@ -102,6 +112,8 @@ final class ExceptionPayloadService
      * ran in; no arguments, no local variables.
      *
      * @return list<array{file: string|null, line: int|null, function: string|null, inApp: bool}>
+     *
+     * @internal
      */
     public static function frames(Throwable $throwable, string $basePath): array
     {
@@ -134,6 +146,8 @@ final class ExceptionPayloadService
 
     /**
      * @param  list<array{file: string|null, line: int|null, function: string|null, inApp: bool}>  $frames
+     *
+     * @internal
      */
     public static function fingerprint(string $class, array $frames): string
     {
@@ -150,6 +164,8 @@ final class ExceptionPayloadService
      * @param  list<string>  $extraPatterns
      * @param  array{kind: string, name: string}  $context
      * @return array<string, mixed>
+     *
+     * @internal
      */
     public static function group(Throwable $throwable, string $basePath, array $extraPatterns, array $context, string $environment, string $seenAt): array
     {
@@ -182,6 +198,8 @@ final class ExceptionPayloadService
      *
      * @param  list<array<string, mixed>>  $groups
      * @return list<array<string, mixed>>
+     *
+     * @internal
      */
     public static function merge(array $groups): array
     {
@@ -201,6 +219,8 @@ final class ExceptionPayloadService
 
     /**
      * @param  array<string, mixed>  $group
+     *
+     * @internal
      */
     public static function mergeKey(array $group): string
     {
@@ -211,6 +231,8 @@ final class ExceptionPayloadService
      * @param  array<string, mixed>  $into
      * @param  array<string, mixed>  $from
      * @return array<string, mixed>
+     *
+     * @internal
      */
     public static function combine(array $into, array $from): array
     {
@@ -223,6 +245,8 @@ final class ExceptionPayloadService
 
     /**
      * @param  array<string, mixed>  $group
+     *
+     * @internal
      */
     private static function isGroup(array $group): bool
     {
@@ -240,6 +264,8 @@ final class ExceptionPayloadService
      * Query errors carry the SQL with its bindings and the database host in
      * their message; rebuild it from the driver message, the connection name
      * and the SQL without bindings.
+     *
+     * @internal
      */
     private static function rawMessage(Throwable $throwable): string
     {
@@ -259,6 +285,8 @@ final class ExceptionPayloadService
      * Anonymous classes carry the absolute file path in their name; keep
      * only `Parent@anonymous`. Runtime aggregates use it for job, mailable
      * and notification classes.
+     *
+     * @internal
      */
     public static function className(string $class): string
     {
@@ -270,6 +298,8 @@ final class ExceptionPayloadService
     /**
      * PHP 8.4 closure names hold a file or method and a line
      * (`{closure:App\Foo::bar():12}`); the line goes, a path becomes relative.
+     *
+     * @internal
      */
     private static function functionName(string $function, string $basePath): string
     {
@@ -280,6 +310,7 @@ final class ExceptionPayloadService
         ) ?? $function;
     }
 
+    /** @internal */
     private static function relativeFile(string $file, string $basePath): string
     {
         $file = preg_replace("/\\(\\d+\\) : eval\\(\\)'d code$/", '', $file) ?? $file;
@@ -288,6 +319,7 @@ final class ExceptionPayloadService
         return str_starts_with($file, $prefix) ? substr($file, strlen($prefix)) : basename($file);
     }
 
+    /** @internal */
     private static function isInsideProject(string $file, string $basePath): bool
     {
         return str_starts_with($file, rtrim($basePath, '/\\').DIRECTORY_SEPARATOR);
@@ -297,6 +329,8 @@ final class ExceptionPayloadService
      * The host and port of a URL become `[host]`, so internal host names
      * never leave the project; the scheme and the path stay for debugging.
      * `file:///…` has no host and is left alone.
+     *
+     * @internal
      */
     private static function withoutHost(string $authorityAndPath): string
     {
@@ -311,6 +345,8 @@ final class ExceptionPayloadService
      * name: `/…` paths, Windows drive paths (`C:\…`, `C:/…`) and UNC paths
      * (`\\server\share\…`). Slashes after a scheme (`https://`) or a host are
      * left alone, and so are namespaces such as `App\Models\User`.
+     *
+     * @internal
      */
     private static function relativePaths(string $message, string $basePath): string
     {

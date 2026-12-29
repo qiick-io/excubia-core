@@ -43,26 +43,36 @@ use Throwable;
  * ponytail: the secret is read from the process environment like
  * `EXCUBIA_APP_TOKEN`, so with `config:cache` (no `.env` load) it must be
  * set in the real environment; add a published config file if that becomes a need.
+ *
+ * @internal
  */
 final class HealthEndpointService
 {
+    /** @internal */
     public const SECRET_VARIABLE = 'EXCUBIA_HEALTH_SECRET';
 
+    /** @internal */
     public const SECRET_HEADER = 'oh-dear-health-check-secret';
 
+    /** @internal */
     public const MIN_SECRET_LENGTH = 32;
 
+    /** @internal */
     public const SHORT_SECRET_WARNING = self::SECRET_VARIABLE.' is shorter than 32 characters, so the health endpoint is not registered. Use a long random secret, for example the output of `openssl rand -hex 32`.';
 
     /**
      * 60 requests a minute per client IP with Laravel's own rate limiter
      * (the app's default cache store). The class, not the `throttle` alias:
      * aliases are synced by the HTTP kernel, which `route:cache` never builds.
+     *
+     * @internal
      */
     public const THROTTLE_MIDDLEWARE = ThrottleRequests::class.':60,1';
 
+    /** @internal */
     public function __construct(private readonly Application $application) {}
 
+    /** @internal */
     public function __invoke(Request $request): Response
     {
         $secret = self::secret();
@@ -87,6 +97,8 @@ final class HealthEndpointService
      * The configuration when the endpoint is enabled in `excubia.json`, else null.
      * An invalid file also gives null: booting the app must never fail on
      * Excubia config; the commands report the error instead.
+     *
+     * @internal
      */
     public static function enabledConfiguration(Application $application, ?string $configPath): ?ExcubiaConfigurationData
     {
@@ -110,6 +122,8 @@ final class HealthEndpointService
      * @param  Closure((Closure(HealthReportData): void)|null): int  $run  receives the report listener
      *
      * @throws Throwable the run's own exception, after the crash is stored
+     *
+     * @internal
      */
     public static function recording(Application $application, ?string $configPath, Closure $run, ?OutputInterface $output = null): int
     {
@@ -146,6 +160,8 @@ final class HealthEndpointService
     /**
      * The secret from the environment, or null when it is missing or shorter
      * than `MIN_SECRET_LENGTH` characters.
+     *
+     * @internal
      */
     public static function secret(): ?string
     {
@@ -154,11 +170,13 @@ final class HealthEndpointService
         return $value !== null && strlen($value) >= self::MIN_SECRET_LENGTH ? $value : null;
     }
 
+    /** @internal */
     public static function hasShortSecret(): bool
     {
         return self::rawSecret() !== null && self::secret() === null;
     }
 
+    /** @internal */
     private static function rawSecret(): ?string
     {
         $value = getenv(self::SECRET_VARIABLE);
@@ -166,11 +184,13 @@ final class HealthEndpointService
         return is_string($value) && $value !== '' ? $value : null;
     }
 
+    /** @internal */
     private static function store(Application $application): HealthResultStoreService
     {
         return new HealthResultStoreService($application->storagePath('excubia'.DIRECTORY_SEPARATOR.'health.json'));
     }
 
+    /** @internal */
     private static function now(): DateTimeImmutable
     {
         return new DateTimeImmutable('now', new DateTimeZone('UTC'));

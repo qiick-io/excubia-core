@@ -10,11 +10,17 @@ namespace Qiick\Excubia\Enums;
  * was skipped because a data source failed. `push` returns 3 for the same
  * reason before sending, and when excubia-app rejects the token or does
  * not accept the report.
+ *
+ * @internal
  */
 enum ExitCodeEnum: int
 {
+    /** @internal */
     case NoFindingsAtOrAboveFailOn = 0;
+    /** @internal */
     case FindingsAtOrAboveFailOn = 1;
+    /** @internal */
     case UsageOrConfigurationError = 2;
+    /** @internal */
     case DataSourceFailure = 3;
 }

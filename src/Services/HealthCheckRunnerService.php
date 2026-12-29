@@ -70,11 +70,15 @@ use Qiick\Excubia\Registries\HealthCheckRegistry;
  * `SkipReasonEnum::DataSourceFailure` (or `Offline` under `--offline`);
  * the command decides whether `--strict` turns it into exit code 3. This
  * service does not write the report and does not print warnings.
+ *
+ * @internal
  */
 final class HealthCheckRunnerService
 {
+    /** @internal */
     private const PACKAGE_NAME = 'qiick/excubia-core';
 
+    /** @internal */
     public function __construct(
         private readonly HttpClientContract $httpClient,
         private readonly DateTimeImmutable $today,
@@ -94,6 +98,8 @@ final class HealthCheckRunnerService
      *
      * @throws InvalidConfigurationException
      * @throws LockfileNotFoundException
+     *
+     * @internal
      */
     public function run(
         string $projectRoot,
@@ -125,6 +131,8 @@ final class HealthCheckRunnerService
      * @return array{report: HealthReportData, expiredIgnoreWarnings: list<string>}
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     public function runForSnapshot(
         ProjectSnapshotData $snapshot,
@@ -191,6 +199,8 @@ final class HealthCheckRunnerService
      * `health` type only allows checks that never do.
      *
      * @throws InvalidConfigurationException for an unknown check id
+     *
+     * @internal
      */
     public function runCheck(ProjectSnapshotData $snapshot, ExcubiaConfigurationData $configuration, string $checkId): CheckResultData
     {
@@ -205,6 +215,8 @@ final class HealthCheckRunnerService
     /**
      * The installed package version, the same value `bin/excubia --version`
      * prints; `dev` when Composer does not know it.
+     *
+     * @internal
      */
     public static function excubiaVersion(): string
     {
@@ -214,6 +226,8 @@ final class HealthCheckRunnerService
     /**
      * A source checkout can move ahead of Composer's installed reference.
      * Read the collector's own checkout, regardless of the project being scanned.
+     *
+     * @internal
      */
     private static function collectorRevision(): ?string
     {
@@ -221,6 +235,7 @@ final class HealthCheckRunnerService
             ?? (self::hasInstalledPackage() ? InstalledVersions::getReference(self::PACKAGE_NAME) : null);
     }
 
+    /** @internal */
     private static function hasInstalledPackage(): bool
     {
         return class_exists(InstalledVersions::class) && InstalledVersions::isInstalled(self::PACKAGE_NAME);
@@ -230,6 +245,8 @@ final class HealthCheckRunnerService
      * Under `--offline` no request is sent, so a data source that "did not
      * respond" is a cache miss the user asked for: a deliberate skip that
      * `--strict` must not turn into exit code 3.
+     *
+     * @internal
      */
     private function withOfflineSkips(CheckResultData $checkResult): CheckResultData
     {
@@ -261,6 +278,8 @@ final class HealthCheckRunnerService
 
     /**
      * @return list<HealthCheckContract>
+     *
+     * @internal
      */
     private function healthChecks(ResponseCacheService $cache, PackagistApiService $packagist): array
     {

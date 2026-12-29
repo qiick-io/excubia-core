@@ -24,19 +24,29 @@ use Qiick\Excubia\Exceptions\InvalidConfigurationException;
  * The one environment variable read here is `EXCUBIA_SERVER_NAME` (#162),
  * which wins over `runtime.server.name`. An invalid value is not an error:
  * the server falls back to its hashed id and the push command warns.
+ *
+ * @internal
  */
 final class ExcubiaConfigurationLoader
 {
-    /** The heartbeat staleness default is two intervals, but never less: a short interval must not flag one slow run. */
+    /**
+     * The heartbeat staleness default is two intervals, but never less: a short interval must not flag one slow run.
+     *
+     * @internal
+     */
     private const MINIMUM_HEARTBEAT_STALE_MINUTES = 10;
 
     /**
      * @param  array<string, string>|null  $environment  tests pass variables here; null reads getenv()
+     *
+     * @internal
      */
     public function __construct(private readonly ?array $environment = null) {}
 
     /**
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     public function load(?string $configuredPath, string $projectRoot): ExcubiaConfigurationData
     {
@@ -55,6 +65,8 @@ final class ExcubiaConfigurationLoader
 
     /**
      * @param  array<string, mixed>  $document
+     *
+     * @internal
      */
     private function fromDocument(array $document): ExcubiaConfigurationData
     {
@@ -121,6 +133,8 @@ final class ExcubiaConfigurationLoader
      * @return array{heartbeatMinutes: int, pushRuntimeMinutes: int}
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     private function schedule(mixed $schedule): array
     {
@@ -143,6 +157,8 @@ final class ExcubiaConfigurationLoader
      * by the data object.
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     private function envExampleSync(mixed $checks): EnvExampleSyncConfigurationData
     {
@@ -167,6 +183,8 @@ final class ExcubiaConfigurationLoader
      * The glob syntax is checked by the data object.
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     private function dependencyLicenses(mixed $checks): DependencyLicensesConfigurationData
     {
@@ -193,6 +211,8 @@ final class ExcubiaConfigurationLoader
      * @param  array<string, mixed>  $document
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     private function release(array $document): ?string
     {
@@ -214,6 +234,8 @@ final class ExcubiaConfigurationLoader
      * @return list<string>
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     private function skippedPackagePatterns(mixed $privacy): array
     {
@@ -231,6 +253,8 @@ final class ExcubiaConfigurationLoader
      * `runtime`. The app URL and token are the shared `app` keys.
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     private function exceptions(mixed $exceptions): ExceptionConfigurationData
     {
@@ -250,6 +274,8 @@ final class ExcubiaConfigurationLoader
 
     /**
      * @return list<string>
+     *
+     * @internal
      */
     private function stringList(mixed $value, string $label): array
     {
@@ -270,6 +296,8 @@ final class ExcubiaConfigurationLoader
      * token are the `app` keys shared with `excubia push`.
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     private function runtime(mixed $runtime): RuntimeConfigurationData
     {
@@ -376,6 +404,8 @@ final class ExcubiaConfigurationLoader
 
     /**
      * A non-empty environment variable, else null.
+     *
+     * @internal
      */
     private function environmentValue(string $name): ?string
     {
@@ -390,6 +420,8 @@ final class ExcubiaConfigurationLoader
      * never committed with the file.
      *
      * @return array{enabled: bool, path: string}
+     *
+     * @internal
      */
     private function healthEndpoint(mixed $healthEndpoint): array
     {
@@ -412,6 +444,8 @@ final class ExcubiaConfigurationLoader
      * reports what is missing after the environment variables are applied.
      *
      * @return array{url: string|null, token: string|null}
+     *
+     * @internal
      */
     private function app(mixed $app): array
     {
@@ -451,6 +485,8 @@ final class ExcubiaConfigurationLoader
      *     redisMemoryFailAtPercentUsed: int,
      *     redisMemoryConnectionNames: list<string>
      * }
+     *
+     * @internal
      */
     private function checks(mixed $checks, ExcubiaConfigurationData $defaults, int $heartbeatIntervalMinutes): array
     {
@@ -501,6 +537,8 @@ final class ExcubiaConfigurationLoader
      * @return array<mixed>
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     private function checkObject(array $checks, string $checkId, array $allowedKeys): array
     {
@@ -517,6 +555,8 @@ final class ExcubiaConfigurationLoader
 
     /**
      * @param  array<mixed>  $checks
+     *
+     * @internal
      */
     private function integerSetting(array $checks, string $checkId, string $key, int $default): int
     {
@@ -541,6 +581,8 @@ final class ExcubiaConfigurationLoader
 
     /**
      * @param  array<mixed>  $checks
+     *
+     * @internal
      */
     private function booleanSetting(array $checks, string $checkId, string $key, bool $defaultValue): bool
     {
@@ -565,6 +607,8 @@ final class ExcubiaConfigurationLoader
 
     /**
      * @return array{directory: string|null, ttlHours: int}
+     *
+     * @internal
      */
     private function cache(mixed $cache): array
     {
@@ -594,6 +638,8 @@ final class ExcubiaConfigurationLoader
 
     /**
      * @return list<array{checkId: string, subject: string, advisoryId: string|null, reason: string, until: string|null}>
+     *
+     * @internal
      */
     private function ignoreRules(mixed $ignore): array
     {
@@ -634,6 +680,7 @@ final class ExcubiaConfigurationLoader
         return $rules;
     }
 
+    /** @internal */
     private function failOn(mixed $value): ?SeverityEnum
     {
         if ($value === 'none') {
@@ -653,6 +700,7 @@ final class ExcubiaConfigurationLoader
         return $severity;
     }
 
+    /** @internal */
     private function boolean(mixed $value, string $label): bool
     {
         if (! is_bool($value)) {
@@ -662,6 +710,7 @@ final class ExcubiaConfigurationLoader
         return $value;
     }
 
+    /** @internal */
     private function integer(mixed $value, string $label): int
     {
         if (! is_int($value)) {
@@ -671,6 +720,7 @@ final class ExcubiaConfigurationLoader
         return $value;
     }
 
+    /** @internal */
     private function requiredString(mixed $value, string $label): string
     {
         if (! is_string($value) || $value === '') {
@@ -683,6 +733,8 @@ final class ExcubiaConfigurationLoader
     /**
      * @param  array<mixed>  $document
      * @param  list<string>  $allowedKeys
+     *
+     * @internal
      */
     private function rejectUnknownKeys(array $document, array $allowedKeys, string $label): void
     {
@@ -695,6 +747,8 @@ final class ExcubiaConfigurationLoader
 
     /**
      * @return array<string, mixed>
+     *
+     * @internal
      */
     private function readObject(string $path): array
     {

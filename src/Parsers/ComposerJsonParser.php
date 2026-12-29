@@ -11,6 +11,8 @@ use Qiick\Excubia\Exceptions\InvalidConfigurationException;
  *
  * Platform packages (`php`, `ext-*`, Composer runtime APIs) are not package
  * names. Everything else in `require` and `require-dev` is a direct dependency.
+ *
+ * @internal
  */
 final class ComposerJsonParser
 {
@@ -22,6 +24,8 @@ final class ComposerJsonParser
      *     directPackageNames: list<string>,
      *     directDevelopmentPackageNames: list<string>
      * }
+     *
+     * @internal
      */
     public function parse(array $document): array
     {
@@ -38,6 +42,8 @@ final class ComposerJsonParser
 
     /**
      * @param  array<string, mixed>  $document
+     *
+     * @internal
      */
     private function platformPhpVersion(array $document): ?string
     {
@@ -76,6 +82,8 @@ final class ComposerJsonParser
 
     /**
      * @return array<string, string>
+     *
+     * @internal
      */
     private function constraintMap(mixed $require, string $key): array
     {
@@ -103,6 +111,8 @@ final class ComposerJsonParser
     /**
      * @param  array<string, string>  $constraints
      * @return list<string>
+     *
+     * @internal
      */
     private function packageNames(array $constraints): array
     {
@@ -119,6 +129,7 @@ final class ComposerJsonParser
         return $names;
     }
 
+    /** @internal */
     private function isPlatformRequirement(string $name): bool
     {
         return $name === 'php'

@@ -18,11 +18,15 @@ use Qiick\Excubia\Enums\SkipReasonEnum;
  * cycle, also when they pass, so the report's `project` object can carry the
  * support dates without a second request. `licenseInventory` is set by
  * `dependency-licenses` and becomes the report's top-level `licenses`.
+ *
+ * @internal
  */
 final readonly class CheckResultData
 {
     /**
      * @param  list<FindingData>  $findings
+     *
+     * @internal
      */
     public function __construct(
         public string $checkId,
@@ -39,6 +43,8 @@ final readonly class CheckResultData
      * Checks use this so they do not each invent a different rollup.
      *
      * @param  list<FindingData>  $findings
+     *
+     * @internal
      */
     public static function fromFindings(
         string $checkId,
@@ -57,6 +63,8 @@ final readonly class CheckResultData
      * whose data source did not answer passes `SkipReasonEnum::DataSourceFailure`
      * so `--strict` can see it; the runner turns that into `Offline` under
      * `--offline`, where no request is allowed.
+     *
+     * @internal
      */
     public static function skipped(
         string $checkId,
@@ -81,6 +89,8 @@ final readonly class CheckResultData
 
     /**
      * @param  list<FindingData>  $findings
+     *
+     * @internal
      */
     private static function combinedStatus(array $findings): FindingStatusEnum
     {

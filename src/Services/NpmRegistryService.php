@@ -16,17 +16,23 @@ use Qiick\Excubia\Exceptions\DataSourceUnavailableException;
  * the abbreviated-metadata `Accept`, which keeps the answer small (versions
  * and dist-tags without readmes). Timeouts, retries and the response cache
  * are the ones every data source shares.
+ *
+ * @internal
  */
 final class NpmRegistryService
 {
     /**
      * npm package names: an optional `@scope/`, then URL-safe characters.
      * Old packages may still use capitals.
+     *
+     * @internal
      */
     private const PACKAGE_NAME_PATTERN = '#^(?:@[A-Za-z0-9~-][A-Za-z0-9._~-]*/)?[A-Za-z0-9~-][A-Za-z0-9._~-]*$#';
 
+    /** @internal */
     private const ABBREVIATED_METADATA = 'application/vnd.npm.install-v1+json';
 
+    /** @internal */
     public function __construct(
         private readonly HttpClientContract $httpClient,
         private readonly ResponseCacheService $responseCache,
@@ -37,6 +43,8 @@ final class NpmRegistryService
      * registry does not know (HTTP 404) has no versions, so nothing is newer.
      *
      * @throws DataSourceUnavailableException when the name is not an npm package name or the registry did not answer
+     *
+     * @internal
      */
     public function metadata(string $packageName): NpmPackageMetadataData
     {
@@ -73,6 +81,8 @@ final class NpmRegistryService
 
     /**
      * Same as `metadata`, except a data-source outage returns null.
+     *
+     * @internal
      */
     public function metadataIfAvailable(string $packageName): ?NpmPackageMetadataData
     {

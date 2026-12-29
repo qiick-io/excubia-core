@@ -12,6 +12,8 @@ use UnexpectedValueException;
 /**
  * Composer constraint and version checks live here so health checks do not depend on
  * the semver library directly.
+ *
+ * @internal
  */
 final class ComposerConstraintService
 {
@@ -19,6 +21,8 @@ final class ComposerConstraintService
      * True when `$version` satisfies the Composer `$constraint`.
      *
      * Empty or invalid constraints return false instead of throwing.
+     *
+     * @internal
      */
     public function isSatisfiedBy(string $version, string $constraint): bool
     {
@@ -36,6 +40,8 @@ final class ComposerConstraintService
     /**
      * Composer's normalized form (`v7.4.1` is `7.4.1.0`, `2.0.0-beta1` is
      * `2.0.0.0-beta1`), or null when Composer does not read it as a version.
+     *
+     * @internal
      */
     public function normalizedVersion(string $version): ?string
     {
@@ -48,6 +54,8 @@ final class ComposerConstraintService
 
     /**
      * `stable`, `RC`, `beta`, `alpha` or `dev`, as Composer reads the version.
+     *
+     * @internal
      */
     public function stability(string $version): string
     {
@@ -56,6 +64,8 @@ final class ComposerConstraintService
 
     /**
      * True when the normalized `$version` is newer than the normalized `$other`.
+     *
+     * @internal
      */
     public function isNewer(string $version, string $other): bool
     {
@@ -76,6 +86,8 @@ final class ComposerConstraintService
      *
      * @param  list<string>  $versions
      * @return array{latestPatch: string|null, latestMinor: string|null, latestMajor: string|null}
+     *
+     * @internal
      */
     public function newerReleases(array $versions, string $lockedVersion, ?string $latestVersion = null): array
     {
@@ -117,6 +129,8 @@ final class ComposerConstraintService
 
     /**
      * @return array{int, int}
+     *
+     * @internal
      */
     private function majorAndMinor(string $normalizedVersion): array
     {

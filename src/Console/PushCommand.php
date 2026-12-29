@@ -32,6 +32,8 @@ use Symfony\Component\Console\Output\OutputInterface;
  * `excubia.json`, so CI can override a committed file.
  * `--deploy` marks the report as a deploy: it carries `deployedAt` (the
  * push time) next to its `release`, so the app can draw a deploy marker.
+ *
+ * @internal
  */
 final class PushCommand extends Command
 {
@@ -39,6 +41,8 @@ final class PushCommand extends Command
      * @param  array<string, string>|null  $environment  tests pass variables here; null reads getenv()
      * @param  (Closure(HealthReportData): void)|null  $reportListener  passed to the scan (see CheckCommand)
      * @param  LaravelPostureData|null  $laravelPosture  set by `excubia:push` from the booted app
+     *
+     * @internal
      */
     public function __construct(
         private readonly ?HttpClientContract $httpClient = null,
@@ -50,6 +54,7 @@ final class PushCommand extends Command
         parent::__construct();
     }
 
+    /** @internal */
     protected function configure(): void
     {
         $this->setName('push')
@@ -60,6 +65,7 @@ final class PushCommand extends Command
             ->addOption('deploy', null, InputOption::VALUE_NONE, 'Mark the report as a deploy (adds deployedAt)');
     }
 
+    /** @internal */
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $path = $input->getArgument('path');
@@ -78,6 +84,8 @@ final class PushCommand extends Command
      * otherwise store an incomplete report as if it were the full picture.
      *
      * @param  array{config?: string|null, strict?: bool, deploy?: bool}  $options
+     *
+     * @internal
      */
     public function runWithOptions(?string $path, array $options, OutputInterface $output): int
     {
@@ -122,6 +130,7 @@ final class PushCommand extends Command
         return self::SUCCESS;
     }
 
+    /** @internal */
     private function environmentValue(string $name): ?string
     {
         $value = $this->environment !== null ? ($this->environment[$name] ?? null) : getenv($name);

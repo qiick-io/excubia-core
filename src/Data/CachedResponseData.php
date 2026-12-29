@@ -8,11 +8,15 @@ use DateTimeImmutable;
 
 /**
  * A response body and its original fetch time, preserved across cache hits.
+ *
+ * @internal
  */
 final readonly class CachedResponseData
 {
     /**
      * @param  array<array-key, mixed>  $body
+     *
+     * @internal
      */
     public function __construct(
         public array $body,

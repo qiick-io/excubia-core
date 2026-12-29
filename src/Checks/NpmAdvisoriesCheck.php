@@ -20,21 +20,27 @@ use Qiick\Excubia\Services\OsvApiService;
  * The packages come from `package-lock.json`, `yarn.lock` or
  * `pnpm-lock.yaml` (#21); each finding names the lockfile in its message
  * and in `details.lockfile`.
+ *
+ * @internal
  */
 final class NpmAdvisoriesCheck implements HealthCheckContract
 {
+    /** @internal */
     public function __construct(private readonly OsvApiService $osvApi) {}
 
+    /** @internal */
     public function id(): string
     {
         return 'npm-advisories';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Known vulnerabilities (npm)';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $lockfile = $projectSnapshot->javascriptLockfileName();
@@ -83,6 +89,8 @@ final class NpmAdvisoriesCheck implements HealthCheckContract
 
     /**
      * Map a numeric CVSS score string onto SeverityEnum; non-numeric → medium.
+     *
+     * @internal
      */
     private function severity(?string $value): SeverityEnum
     {

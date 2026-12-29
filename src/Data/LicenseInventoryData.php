@@ -13,18 +13,25 @@ namespace Qiick\Excubia\Data;
  * counts once under each id it names; a package that declares none counts
  * under `NOASSERTION`. Ids are sorted so the JSON is stable. Names and
  * versions are not part of the inventory; the findings carry them.
+ *
+ * @internal
  */
 final readonly class LicenseInventoryData
 {
+    /** @internal */
     public const NO_LICENSE_KEY = 'NOASSERTION';
 
     /**
      * @param  array<string, array{packageCount: int, byLicense: array<string, int>}>  $ecosystems
+     *
+     * @internal
      */
     public function __construct(public array $ecosystems) {}
 
     /**
      * Packages across every ecosystem.
+     *
+     * @internal
      */
     public function packageCount(): int
     {
@@ -35,6 +42,8 @@ final readonly class LicenseInventoryData
      * License id counts summed across ecosystems, sorted by id.
      *
      * @return array<string, int>
+     *
+     * @internal
      */
     public function byLicense(): array
     {

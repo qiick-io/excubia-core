@@ -15,9 +15,12 @@ use Qiick\Excubia\Contracts\PhpRuntimeContract;
  * OPcache counts as enabled only when `opcache_get_status()` says so, so
  * on the CLI it follows `opcache.enable_cli`. With `opcache.restrict_api`
  * the status is unreadable and OPcache counts as disabled.
+ *
+ * @internal
  */
 final class PhpRuntimeService implements PhpRuntimeContract
 {
+    /** @internal */
     public function read(): array
     {
         $status = function_exists('opcache_get_status') ? @opcache_get_status(false) : false;
@@ -41,6 +44,8 @@ final class PhpRuntimeService implements PhpRuntimeContract
     /**
      * Whether an ini value means "on". `display_errors` also takes `stdout`
      * and `stderr`, which both display errors.
+     *
+     * @internal
      */
     public static function isOn(string|false $value): bool
     {
@@ -52,6 +57,8 @@ final class PhpRuntimeService implements PhpRuntimeContract
      * the first lookup.
      *
      * @param  array<array-key, mixed>  $statistics  the `opcache_statistics` section
+     *
+     * @internal
      */
     public static function hitRate(array $statistics): ?float
     {
@@ -70,6 +77,8 @@ final class PhpRuntimeService implements PhpRuntimeContract
      * percent with two decimals: wasted memory is only freed by a restart.
      *
      * @param  array<array-key, mixed>  $memory  the `memory_usage` section
+     *
+     * @internal
      */
     public static function memoryUsedPercent(array $memory): ?float
     {

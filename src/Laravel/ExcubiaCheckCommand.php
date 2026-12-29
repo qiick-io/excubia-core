@@ -16,6 +16,8 @@ use Qiick\Excubia\Exceptions\InvalidConfigurationException;
  * booted app (`LaravelPostureService`) attached for the `laravel-*` checks.
  * With the health endpoint enabled, the result is stored for it
  * (`HealthEndpointService`).
+ *
+ * @internal
  */
 final class ExcubiaCheckCommand extends Command
 {
@@ -34,6 +36,7 @@ final class ExcubiaCheckCommand extends Command
 
     protected $description = 'Health checks for Laravel apps.';
 
+    /** @internal */
     public function handle(): int
     {
         $configPath = $this->stringOption('config');
@@ -59,6 +62,8 @@ final class ExcubiaCheckCommand extends Command
      * The scanned path for every Artisan alias.
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     public static function applicationBasePath(mixed $laravel): string
     {
@@ -80,6 +85,8 @@ final class ExcubiaCheckCommand extends Command
      * exception handler (one that is neither Laravel's nor a decorator
      * forwarding `reportable()`): say so instead of capturing nothing quietly.
      * Resolving the handler runs the pending attach first.
+     *
+     * @internal
      */
     private function warnWhenExceptionCaptureIsDetached(): void
     {
@@ -95,6 +102,7 @@ final class ExcubiaCheckCommand extends Command
         }
     }
 
+    /** @internal */
     private function stringOption(string $name): ?string
     {
         $value = $this->option($name);

@@ -23,9 +23,12 @@ use Qiick\Excubia\Exceptions\InvalidConfigurationException;
  *
  * Licenses come from the entry's `license` array, which Composer copies
  * from the package's `composer.json`; no request is needed.
+ *
+ * @internal
  */
 final class ComposerLockParser
 {
+    /** @internal */
     private const PACKAGIST_NOTIFICATION_URL = 'https://packagist.org/downloads/';
 
     /**
@@ -38,6 +41,8 @@ final class ComposerLockParser
      *     providedPlatformNames: list<string>,
      *     platformOverrideNames: list<string>
      * }
+     *
+     * @internal
      */
     public function parse(array $document, array $directPackageNames): array
     {
@@ -90,6 +95,8 @@ final class ComposerLockParser
      * checked; add them here and in `PhpPlatformRequirementsCheck` if needed.
      *
      * @return list<PlatformRequirementData>
+     *
+     * @internal
      */
     private function platformLinks(mixed $links, string $requiredBy, bool $isDevelopmentDependency): array
     {
@@ -115,6 +122,8 @@ final class ComposerLockParser
     /**
      * @param  array<string, bool>  $directPackageNames
      * @return list<LockedPackageData>
+     *
+     * @internal
      */
     private function lockedPackages(mixed $packages, bool $isDevelopmentDependency, array $directPackageNames): array
     {
@@ -158,6 +167,8 @@ final class ComposerLockParser
      * notification URL; a missing URL counts as private.
      *
      * @param  array<mixed>  $package
+     *
+     * @internal
      */
     private function isPrivate(array $package): bool
     {
@@ -172,6 +183,8 @@ final class ComposerLockParser
 
     /**
      * @param  array<string, mixed>  $document
+     *
+     * @internal
      */
     private function platformPhpVersion(array $document): ?string
     {

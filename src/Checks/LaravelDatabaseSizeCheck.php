@@ -22,19 +22,24 @@ use Qiick\Excubia\Services\DatabaseStatisticsService;
  * row at info; above it the row warns at medium. Other drivers are skipped.
  * Only the connection name, megabytes and table names are reported, never
  * the database name, host or file path.
+ *
+ * @internal
  */
 final class LaravelDatabaseSizeCheck implements HealthCheckContract
 {
+    /** @internal */
     public function id(): string
     {
         return 'laravel-database-size';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Database size';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $posture = $projectSnapshot->laravelPosture;
@@ -77,6 +82,7 @@ final class LaravelDatabaseSizeCheck implements HealthCheckContract
         ]);
     }
 
+    /** @internal */
     private static function megabytes(float $sizeMb): string
     {
         return rtrim(rtrim(number_format($sizeMb, 2, '.', ''), '0'), '.').' MB';

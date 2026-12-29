@@ -25,39 +25,48 @@ use Qiick\Excubia\Enums\SeverityEnum;
  * (medium: subscriptions and failed payments never reach the app). One
  * info row when there is none. Booleans only: never a key, a secret or
  * a prefix of either.
+ *
+ * @internal
  */
 final class LaravelCashierCheck implements HealthCheckContract
 {
+    /** @internal */
     private const EVIDENCE_URLS = [
         'stripe' => 'https://laravel.com/docs/billing#handling-stripe-webhooks',
         'paddle' => 'https://laravel.com/docs/cashier-paddle#handling-paddle-webhooks',
     ];
 
+    /** @internal */
     private const LABELS = [
         'stripe' => 'Cashier (Stripe)',
         'paddle' => 'Cashier Paddle',
     ];
 
+    /** @internal */
     private const SECRET_FIX_HINTS = [
         'stripe' => 'Set STRIPE_WEBHOOK_SECRET to the signing secret of your Stripe webhook endpoint.',
         'paddle' => 'Set PADDLE_WEBHOOK_SECRET to the secret key of your Paddle notification destination.',
     ];
 
+    /** @internal */
     private const KEYS_FIX_HINTS = [
         'stripe' => 'Set STRIPE_KEY and STRIPE_SECRET to your live keys in production.',
         'paddle' => 'Set PADDLE_SANDBOX=false and use your live API key and client-side token in production.',
     ];
 
+    /** @internal */
     public function id(): string
     {
         return 'laravel-cashier';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Cashier billing';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $posture = $projectSnapshot->laravelPosture;
@@ -104,6 +113,8 @@ final class LaravelCashierCheck implements HealthCheckContract
 
     /**
      * @param  array{provider: string, isWebhookSecretConfigured: bool, isWebhookRouteRegistered: bool, hasTestKeys: bool}  $details
+     *
+     * @internal
      */
     private function finding(SeverityEnum $severity, FindingStatusEnum $status, string $subject, string $message, string $fixHint, ?string $evidenceUrl, array $details): FindingData
     {

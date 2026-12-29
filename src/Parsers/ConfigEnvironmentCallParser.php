@@ -13,25 +13,35 @@ namespace Qiick\Excubia\Parsers;
  * the `Illuminate\Support\Env` name written out). Methods called `env`
  * (`$this->env()`, `Foo::env()`), function declarations and calls with a
  * computed or interpolated key are ignored.
+ *
+ * @internal
  */
 final class ConfigEnvironmentCallParser
 {
+    /** @internal */
     private const KEY_NAME = '/^[A-Za-z_][A-Za-z0-9_]*$/';
 
+    /** @internal */
     private const ENV_CLASS_NAMES = ['env', '\env', 'illuminate\support\env', '\illuminate\support\env'];
 
+    /** @internal */
     private const ENV_CLASS_METHODS = ['get', 'getorfail'];
 
+    /** @internal */
     private const IGNORED_TOKENS = [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT];
 
     /**
      * Token ids before `env` that make it something other than a call to
      * the global helper.
+     *
+     * @internal
      */
     private const NOT_A_HELPER_CALL_AFTER = [T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION, T_NEW, T_CONST];
 
     /**
      * @return list<string> unique key names in source order
+     *
+     * @internal
      */
     public function keyNames(string $phpSource): array
     {
@@ -54,6 +64,8 @@ final class ConfigEnvironmentCallParser
      * first argument is a single string literal holding a key name.
      *
      * @param  list<array{int, string}|string>  $tokens
+     *
+     * @internal
      */
     private function literalKey(array $tokens, int $position): ?string
     {
@@ -91,6 +103,8 @@ final class ConfigEnvironmentCallParser
      * Position of `(` after `Env::get` / `Env::getOrFail`, or null.
      *
      * @param  list<array{int, string}|string>  $tokens
+     *
+     * @internal
      */
     private function staticMethodOpening(array $tokens, int $position): ?int
     {
@@ -107,6 +121,8 @@ final class ConfigEnvironmentCallParser
     /**
      * @param  list<array{int, string}|string>  $tokens
      * @param  list<int>  $tokenIds
+     *
+     * @internal
      */
     private function follows(array $tokens, int $position, array $tokenIds): bool
     {
@@ -120,6 +136,8 @@ final class ConfigEnvironmentCallParser
      * (an escape, an interpolation or other characters).
      *
      * @param  array{int, string}  $literal
+     *
+     * @internal
      */
     private function keyName(array $literal): ?string
     {
@@ -132,6 +150,8 @@ final class ConfigEnvironmentCallParser
      * Tokens without whitespace and comments, re-indexed.
      *
      * @return list<array{int, string}|string>
+     *
+     * @internal
      */
     private function significantTokens(string $phpSource): array
     {

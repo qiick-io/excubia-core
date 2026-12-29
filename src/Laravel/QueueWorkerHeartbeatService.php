@@ -22,16 +22,22 @@ use Throwable;
  * in-memory timestamp, so a busy worker costs one array lookup per loop and
  * one cache write a minute. Every error is swallowed: a heartbeat must never
  * stop or slow down a worker.
+ *
+ * @internal
  */
 final class QueueWorkerHeartbeatService
 {
     /**
      * Prefix of the heartbeat cache keys, followed by `<connection>:<queue>`.
+     *
+     * @internal
      */
     public const CACHE_KEY_PREFIX = 'excubia:worker-heartbeat:';
 
     /**
      * At most one write per connection and queue in this many seconds.
+     *
+     * @internal
      */
     public const THROTTLE_SECONDS = 60;
 
@@ -45,6 +51,8 @@ final class QueueWorkerHeartbeatService
     /**
      * Listens to `Looping` on the app's event dispatcher once the app builds
      * its first queue worker.
+     *
+     * @internal
      */
     public static function register(Application $application): void
     {
@@ -65,6 +73,8 @@ final class QueueWorkerHeartbeatService
     /**
      * Writes the heartbeat of each queue in `$queue` (a comma-separated
      * worker queue list) unless it was written less than a minute ago.
+     *
+     * @internal
      */
     public static function record(Application $application, string $connectionName, string $queue, int $now): void
     {
@@ -84,6 +94,7 @@ final class QueueWorkerHeartbeatService
         }
     }
 
+    /** @internal */
     public static function cacheKey(string $connectionName, string $queueName): string
     {
         return self::CACHE_KEY_PREFIX.$connectionName.':'.$queueName;
@@ -91,6 +102,8 @@ final class QueueWorkerHeartbeatService
 
     /**
      * Forgets the in-memory throttle, for tests.
+     *
+     * @internal
      */
     public static function reset(): void
     {

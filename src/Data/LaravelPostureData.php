@@ -21,17 +21,23 @@ use DateTimeImmutable;
  * value, so a hand-built posture only names what it tests. The
  * infrastructure probe fields (#131) default to "not measured", so their
  * checks skip on a hand-built posture.
+ *
+ * @internal
  */
 final readonly class LaravelPostureData
 {
     /**
      * Skip message of every posture check when the snapshot has no posture.
+     *
+     * @internal
      */
     public const REQUIRES_ARTISAN_MESSAGE = 'This check requires Artisan: run php artisan excubia:check in the app.';
 
     /**
      * Skip message of `php-opcache` and `php-production-ini` when there is no
      * web-SAPI snapshot: the CLI that runs Artisan is never checked instead.
+     *
+     * @internal
      */
     public const PHP_WEB_RUNTIME_UNKNOWN_MESSAGE = 'PHP web settings unknown: enable the health endpoint so Excubia can read the web SAPI (the CLI uses different ini settings).';
 
@@ -65,6 +71,8 @@ final readonly class LaravelPostureData
      * @param  list<array{provider: string, isWebhookSecretConfigured: bool, isWebhookRouteRegistered: bool, hasTestKeys: bool}>|null  $cashier  Laravel Cashier (#217), one entry per installed package (`stripe` for laravel/cashier, `paddle` for laravel/cashier-paddle): whether the webhook secret is set, whether a route reaches Cashier's webhook controller, and whether the keys are test keys (by prefix, or Paddle's sandbox flag); booleans only, never a key, secret or prefix; null when neither is installed or not probed
      * @param  list<array{provider: 'sanctum', expirationMinutes: int|null, hasStatefulWildcard: bool, isStatefulEmpty: bool, tokenCount: int|null, nonExpiringTokenCount: int|null, staleTokenCount: int|null, neverUsedTokenCount: int|null}|array{provider: 'passport', hasKeys: bool, keySource?: string|null, isPrivateKeyTooOpen: bool|null, accessTokenLifetimeMinutes: int, refreshTokenLifetimeMinutes: int, personalAccessTokenLifetimeMinutes: int, personalAccessClientCount: int|null}>|null  $apiTokens  Laravel Sanctum and Passport token posture (#219), one entry per installed package: Sanctum's `expiration` (minutes, null when tokens never expire), whether `stateful` has a wildcard or no domain, and counts of its unexpired personal access tokens (all, without `expires_at`, unused for 90 days, never used; null when the table is missing or unreadable); Passport's keys (usable, source label, private key file mode too open, null without a private key file), token lifetimes in minutes and active personal access clients (null when the table is missing). Never a key, path, token, name, ability, user id or domain; null when neither is installed or not probed
      * @param  bool|null  $isExcubiaPushScheduledDaily  the schedule runs `excubia:push` at least daily; null when no excubia-app URL is configured, the schedule could not be read or not probed
+     *
+     * @internal
      */
     public function __construct(
         public string $environment,
@@ -116,6 +124,8 @@ final readonly class LaravelPostureData
     /**
      * Where the `php-opcache` and `php-production-ini` values come from, for
      * their messages: the web-SAPI snapshot of the health endpoint.
+     *
+     * @internal
      */
     public function phpRuntimeSource(): string
     {

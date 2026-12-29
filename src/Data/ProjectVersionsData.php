@@ -19,11 +19,15 @@ namespace Qiick\Excubia\Data;
  * The cycles come from the results of `php-eol`, `laravel-eol` and
  * `node-eol`, which fetched them anyway: no extra request. A cycle is null
  * when its check did not run, was skipped, or matched no cycle.
+ *
+ * @internal
  */
 final readonly class ProjectVersionsData
 {
+    /** @internal */
     private const NODE_DECLARATION_PATTERN = '#^[0-9A-Za-z.<>=^~*|/ -]{1,64}$#';
 
+    /** @internal */
     public function __construct(
         public ?string $php,
         public ?string $laravel,
@@ -35,6 +39,8 @@ final readonly class ProjectVersionsData
 
     /**
      * @param  list<CheckResultData>  $checkResults
+     *
+     * @internal
      */
     public static function fromSnapshot(ProjectSnapshotData $projectSnapshot, array $checkResults = []): self
     {

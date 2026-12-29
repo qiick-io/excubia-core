@@ -23,21 +23,27 @@ use Qiick\Excubia\Enums\SeverityEnum;
  * and 0 or less warns at medium: Octane keeps every worker forever, so a
  * memory leak or stale state builds up until it crashes. Names and
  * integers only.
+ *
+ * @internal
  */
 final class LaravelOctaneConfigCheck implements HealthCheckContract
 {
+    /** @internal */
     private const EVIDENCE_URL = 'https://laravel.com/docs/octane#managing-memory-leaks';
 
+    /** @internal */
     public function id(): string
     {
         return 'laravel-octane-config';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Octane configuration';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $posture = $projectSnapshot->laravelPosture;
@@ -68,6 +74,8 @@ final class LaravelOctaneConfigCheck implements HealthCheckContract
 
     /**
      * @param  array{server: string, maxRequests: int|null}  $details
+     *
+     * @internal
      */
     private function finding(SeverityEnum $severity, FindingStatusEnum $status, string $subject, string $message, string $fixHint, ?string $evidenceUrl, array $details): FindingData
     {

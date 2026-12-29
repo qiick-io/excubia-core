@@ -153,16 +153,22 @@ use WeakReference;
  *
  * ponytail: request peak memory is the process peak; under Octane it only
  * grows across requests. Reset it per request if Octane users need it.
+ *
+ * @internal
  */
 final class RuntimeCollectorService
 {
+    /** @internal */
     public const MAX_PENDING_AGGREGATES = 500;
 
+    /** @internal */
     public const MAX_SQL_LENGTH = 2000;
 
     /**
      * Key added to every job payload when `queueWait` is on: the Unix time,
      * with microseconds, when the job was pushed.
+     *
+     * @internal
      */
     public const QUEUED_AT_PAYLOAD_KEY = 'excubiaQueuedAt';
 
@@ -171,22 +177,30 @@ final class RuntimeCollectorService
      * hands to the collector instead of `microtime(true)`. Only the test
      * suite binds it, so that events recorded in one test land in one UTC
      * minute bucket (#248). Nothing reads it when it is not bound.
+     *
+     * @internal
      */
     public const CLOCK_BINDING = 'excubia.runtime.clock';
 
+    /** @internal */
     public const MASKED_KEY_PREFIX = '[masked]';
 
+    /** @internal */
     public const MAX_DEPRECATION_MESSAGE_LENGTH = 300;
 
     /**
      * Distinct query shapes counted per request or job (`duplicateQuery`);
      * a new shape past it is ignored, so memory stays bounded.
+     *
+     * @internal
      */
     public const MAX_QUERY_SHAPES = 200;
 
     /**
      * Raw SQL longer than this is normalised on every execution instead of
      * being remembered, so the memo of normalised SQL stays small.
+     *
+     * @internal
      */
     private const MAX_MEMOISED_SQL_LENGTH = 4000;
 
@@ -194,6 +208,8 @@ final class RuntimeCollectorService
      * Environment variable the scheduler commands set for the task processes
      * they start (#152), so a scheduled Artisan command, already counted as
      * `scheduledTask`, is not counted again as `command`.
+     *
+     * @internal
      */
     public const SCHEDULER_ENVIRONMENT_VARIABLE = 'EXCUBIA_INSIDE_SCHEDULER';
 
@@ -202,14 +218,19 @@ final class RuntimeCollectorService
      * its exit code to. On Laravel Cloud the scheduler pipes a foreground
      * task through `tee`, so the exit code it reads is tee's 0, and a failed
      * task would count as finished.
+     *
+     * @internal
      */
     public const TASK_EXIT_FILE_ENVIRONMENT_VARIABLE = 'EXCUBIA_SCHEDULED_TASK_EXIT_FILE';
 
+    /** @internal */
     private const string TASK_EXIT_FILE_PREFIX = 'excubia-task-';
 
     /**
      * Commands that run scheduled tasks: the ones they start, in the same
      * process or as child processes, are `scheduledTask`, never `command`.
+     *
+     * @internal
      */
     private const SCHEDULER_COMMANDS = ['schedule:run', 'schedule:work', 'schedule:test'];
 
@@ -217,22 +238,30 @@ final class RuntimeCollectorService
      * AI invocations whose start time is kept until they end (`ai`, #198):
      * one that never ends (a stream nobody reads) is forgotten, oldest first,
      * past this many.
+     *
+     * @internal
      */
     public const MAX_PENDING_AI_INVOCATIONS = 200;
 
+    /** @internal */
     private const BYTES_PER_MEGABYTE = 1048576;
 
     /**
      * The Octane servers `octane.server` may name (#213).
+     *
+     * @internal
      */
     public const OCTANE_SERVERS = ['swoole', 'roadrunner', 'frankenphp'];
 
     /**
      * The container key of the client Octane binds in each worker, and the
      * server of each client class.
+     *
+     * @internal
      */
     private const OCTANE_CLIENT = 'Laravel\\Octane\\Contracts\\Client';
 
+    /** @internal */
     private const OCTANE_CLIENT_SERVERS = [
         'Laravel\\Octane\\Swoole\\SwooleClient' => 'swoole',
         'Laravel\\Octane\\RoadRunner\\RoadRunnerClient' => 'roadrunner',
@@ -241,6 +270,8 @@ final class RuntimeCollectorService
 
     /**
      * The container key of the Swoole server Octane binds in a Swoole worker.
+     *
+     * @internal
      */
     private const SWOOLE_SERVER = 'Swoole\\Http\\Server';
 
@@ -248,9 +279,12 @@ final class RuntimeCollectorService
      * Laravel Reverb's container keys (#215): its application provider (the
      * configured apps) and its channel manager (the channels and the
      * connections subscribed to them, per app).
+     *
+     * @internal
      */
     private const REVERB_APPLICATION_PROVIDER = 'Laravel\\Reverb\\Contracts\\ApplicationProvider';
 
+    /** @internal */
     private const REVERB_CHANNEL_MANAGER = 'Laravel\\Reverb\\Protocols\\Pusher\\Contracts\\ChannelManager';
 
     /**
@@ -258,16 +292,22 @@ final class RuntimeCollectorService
      * connection, for an error, and for the error a pruned connection gets
      * (code 4201): `json_encode` of `['event' => …, 'data' => …]`. Only these
      * fixed prefixes are compared; nothing else of a message is read.
+     *
+     * @internal
      */
     private const REVERB_CONNECTION_ESTABLISHED = '{"event":"pusher:connection_established"';
 
+    /** @internal */
     private const REVERB_ERROR = '{"event":"pusher:error"';
 
+    /** @internal */
     private const REVERB_PRUNED_ERROR = '{"event":"pusher:error","data":"{\\"code\\":4201,';
 
     /**
      * The Reverb app id when it is a short name; a longer or unusual one is
      * hashed.
+     *
+     * @internal
      */
     private const REVERB_APPLICATION_ID_PATTERN = '/^[A-Za-z0-9_-]{1,32}$/';
 
@@ -275,6 +315,8 @@ final class RuntimeCollectorService
      * A billing webhook's event type (#217) is kept only when it is a short
      * enum-like name such as `invoice.payment_failed`; anything else, which
      * a forged or unusual payload could carry, becomes `unknown`.
+     *
+     * @internal
      */
     private const BILLING_EVENT_TYPE_PATTERN = '/^[a-z0-9_.]{1,64}$/';
 
@@ -286,6 +328,8 @@ final class RuntimeCollectorService
      * subscription (renewal unpaid, the customer must update the payment
      * method) and canceled subscription, plus the Paddle Classic alert
      * names of cashier-paddle 1.x.
+     *
+     * @internal
      */
     private const BILLING_SIGNALS = [
         'stripe' => [
@@ -305,6 +349,8 @@ final class RuntimeCollectorService
     /**
      * An auth guard name (#219) or a Scout engine name (#221) is kept only
      * when it looks like a config key; anything else becomes `unknown`.
+     *
+     * @internal
      */
     private const CONFIG_NAME_PATTERN = '/^[A-Za-z0-9_.-]{1,64}$/';
 
@@ -314,12 +360,16 @@ final class RuntimeCollectorService
      * `ModelIdentifier` whose `class` is the model class (null for an empty
      * collection) and whose `id` is the array of keys. Only the class and the
      * length of that array are read, never the keys.
+     *
+     * @internal
      */
     private const SCOUT_MODELS_PATTERN = '/"Illuminate\\\\Contracts\\\\Database\\\\ModelIdentifier":\d+:\{s:5:"class";(?:s:\d+:"([^"]+)"|N);s:2:"id";a:(\d+):/';
 
     /**
      * The guard Laravel Sanctum registers, under which its token
      * authentications are counted.
+     *
+     * @internal
      */
     private const SANCTUM_GUARD = 'sanctum';
 
@@ -327,6 +377,8 @@ final class RuntimeCollectorService
      * A Pennant feature name (#225) is kept when it is a short name or a
      * class name (`new-checkout`, `App\Features\NewCheckout`); anything
      * else, which an app could build from user data, is hashed.
+     *
+     * @internal
      */
     private const PENNANT_FEATURE_PATTERN = '/^[A-Za-z0-9_.:\\\\-]{1,128}$/';
 
@@ -339,6 +391,7 @@ final class RuntimeCollectorService
      */
     private array $pennantDimensions = [];
 
+    /** @internal */
     private const LOG_LEVELS = ['emergency', 'alert', 'critical', 'error', 'warning', 'notice', 'info', 'debug'];
 
     /** @var array<string, array<string, mixed>> */
@@ -545,6 +598,8 @@ final class RuntimeCollectorService
     /**
      * @param  (Closure(): float)|null  $clock  current Unix time with microseconds; tests pass a fixed one
      * @param  RuntimeSamplerContract  $sampler  the draw for fractional sample rates; tests pass a deterministic one
+     *
+     * @internal
      */
     public function __construct(
         private readonly RuntimeConfigurationData $configuration,
@@ -567,6 +622,8 @@ final class RuntimeCollectorService
      * Register the collector, its listeners and the terminating flush. Only
      * the enabled types get a listener. The sampler is the container's
      * `RuntimeSamplerContract` binding (`RuntimeSamplerService` by default).
+     *
+     * @internal
      */
     public static function register(Application $application, RuntimeConfigurationData $configuration): void
     {
@@ -702,6 +759,7 @@ final class RuntimeCollectorService
         });
     }
 
+    /** @internal */
     public function recordRequest(RequestHandled $event): void
     {
         $this->guard(function () use ($event): void {
@@ -734,6 +792,8 @@ final class RuntimeCollectorService
     /**
      * The route name, else its URI template (`Route::uri()`, parameters stay `{placeholders}`), so an app
      * of unnamed routes still shows which endpoint is slow without a raw URL, id or query string.
+     *
+     * @internal
      */
     private static function routeLabel(mixed $route): string
     {
@@ -746,6 +806,7 @@ final class RuntimeCollectorService
         return is_string($name) && $name !== '' ? $name : '/'.ltrim($route->uri(), '/');
     }
 
+    /** @internal */
     public function recordQuery(QueryExecuted $event): void
     {
         $this->guard(function () use ($event): void {
@@ -767,6 +828,8 @@ final class RuntimeCollectorService
     /**
      * Drop the query shapes counted so far: after each request and job, and
      * when the process terminates (queries outside a request or job).
+     *
+     * @internal
      */
     public function forgetQueryShapes(): void
     {
@@ -779,6 +842,8 @@ final class RuntimeCollectorService
      * thrown and released), then put back the counts of the request or job
      * around it. A job whose start was not seen, or that was already
      * evaluated (`JobExceptionOccurred` then `JobFailed`), is skipped.
+     *
+     * @internal
      */
     public function recordJobQueryShapes(JobProcessed|JobFailed|JobExceptionOccurred $event): void
     {
@@ -803,6 +868,8 @@ final class RuntimeCollectorService
      * One execution of a query shape: the SQL normalised (`normaliseSql()`)
      * per connection. Bindings are never read. A new shape past
      * MAX_QUERY_SHAPES is ignored.
+     *
+     * @internal
      */
     private function countQueryShape(string $sql, string $connection): void
     {
@@ -840,6 +907,8 @@ final class RuntimeCollectorService
      * then forget the counts. The sample rate applies per request or job.
      *
      * @param  'request'|'job'  $origin
+     *
+     * @internal
      */
     private function recordQueryShapes(string $origin, string $name): void
     {
@@ -871,6 +940,8 @@ final class RuntimeCollectorService
      * `jobMemory`, reset the PHP peak so the job's own peak can be read when
      * it ends (the earlier peak is kept for the request around it). For
      * `duplicateQuery`, set the counts of the request or job around it aside.
+     *
+     * @internal
      */
     public function startJob(JobProcessing $event): void
     {
@@ -893,6 +964,7 @@ final class RuntimeCollectorService
         });
     }
 
+    /** @internal */
     public function recordJob(JobProcessed|JobFailed $event): void
     {
         $this->guard(function () use ($event): void {
@@ -939,6 +1011,8 @@ final class RuntimeCollectorService
      *
      * ponytail: the push and the worker may run on different hosts; clock
      * skew between them shows up in the wait (negative waits become 0).
+     *
+     * @internal
      */
     private function recordQueueWait(JobProcessing $event): void
     {
@@ -964,6 +1038,8 @@ final class RuntimeCollectorService
 
     /**
      * One hit, miss, write or delete per cache store and masked key prefix.
+     *
+     * @internal
      */
     public function recordCache(CacheHit|CacheMissed|KeyWritten|KeyForgotten $event): void
     {
@@ -991,6 +1067,8 @@ final class RuntimeCollectorService
      * hex-only text, more than 64 characters, nothing but a mask
      * placeholder such as `[uuid]`) becomes `[masked]`: only letters, `_`,
      * `-`, `/` and the masks' own `[…]` placeholders inside a word pass.
+     *
+     * @internal
      */
     public function keyPrefix(string $key): string
     {
@@ -1008,6 +1086,8 @@ final class RuntimeCollectorService
      * Remember the message being sent. A message still pending from an
      * earlier `MessageSending` never reached `MessageSent`, so it is counted
      * as failed first (the app caught the transport exception and went on).
+     *
+     * @internal
      */
     public function rememberMail(MessageSending $event): void
     {
@@ -1017,6 +1097,7 @@ final class RuntimeCollectorService
         });
     }
 
+    /** @internal */
     public function recordMail(MessageSent $event): void
     {
         $this->guard(function () use ($event): void {
@@ -1043,6 +1124,8 @@ final class RuntimeCollectorService
      * listener (a queued listener on the sync driver) counts the send as
      * failed and then as sent. Wrapping the mail transport is the upgrade
      * path if that ever matters.
+     *
+     * @internal
      */
     public function settlePendingMail(): void
     {
@@ -1056,6 +1139,7 @@ final class RuntimeCollectorService
         });
     }
 
+    /** @internal */
     public function recordNotification(NotificationSent|NotificationFailed $event): void
     {
         $this->guard(function () use ($event): void {
@@ -1089,6 +1173,8 @@ final class RuntimeCollectorService
      * they copy a tapped channel's processors (a stack of named channels
      * reports the first one). An entry whose handler throws fires no
      * `MessageLogged`; its channel is overwritten by the next entry.
+     *
+     * @internal
      */
     public function tapLogChannels(Application $application): void
     {
@@ -1136,6 +1222,8 @@ final class RuntimeCollectorService
      * Push a Monolog processor onto the channel's logger that remembers the
      * channel name for the next `MessageLogged`. The processor returns the
      * record unchanged and never reads its message or context.
+     *
+     * @internal
      */
     public function watchLogChannel(Logger $logger, string $channel): void
     {
@@ -1162,6 +1250,8 @@ final class RuntimeCollectorService
      * channel. The message and context are never read. A message logged
      * while this runs (a deprecation raised inside Excubia) is ignored, so
      * the listener cannot loop.
+     *
+     * @internal
      */
     public function recordLog(MessageLogged $event): void
     {
@@ -1220,6 +1310,8 @@ final class RuntimeCollectorService
      *
      * ponytail: a handler set later that does not forward to the previous
      * one hides deprecations from Excubia; it is not re-chained.
+     *
+     * @internal
      */
     public function listenToDeprecations(): void
     {
@@ -1242,6 +1334,8 @@ final class RuntimeCollectorService
      * version. The line and the stack are never read. A deprecation raised
      * while this runs is not counted (it is still forwarded), so the
      * collector cannot loop.
+     *
+     * @internal
      */
     public function recordDeprecation(string $message, string $file): void
     {
@@ -1279,6 +1373,8 @@ final class RuntimeCollectorService
      * ponytail: assumes Composer's default `vendor/` directory; a custom
      * `vendor-dir` counts as `app`, and a path repository symlinked into
      * `vendor/` reports its real path.
+     *
+     * @internal
      */
     public function deprecationSource(string $file): string
     {
@@ -1311,6 +1407,8 @@ final class RuntimeCollectorService
      * on the first deprecation only.
      *
      * @return list<string>
+     *
+     * @internal
      */
     private function projectPrefixes(): array
     {
@@ -1345,6 +1443,8 @@ final class RuntimeCollectorService
      * shortcut: only an Artisan command with excubia-core writes the file, so
      * an `exec()` task on Laravel Cloud still counts as finished; upgrade if
      * Laravel stops piping foreground tasks through `tee`.
+     *
+     * @internal
      */
     public function startScheduledTask(ScheduledTaskStarting $event): void
     {
@@ -1380,6 +1480,8 @@ final class RuntimeCollectorService
      * ends to the scheduler's file: the top-level command ends last, so its
      * code is the one left. Only a regular file the scheduler created in this
      * app's task directory is written, never through a symlink.
+     *
+     * @internal
      */
     public function writeTaskExitCode(CommandFinished $event): void
     {
@@ -1416,6 +1518,8 @@ final class RuntimeCollectorService
     /**
      * A regular file, not a symlink, named by the scheduler and directly in
      * this app's task directory.
+     *
+     * @internal
      */
     private function isTaskExitFile(string $path): bool
     {
@@ -1429,6 +1533,7 @@ final class RuntimeCollectorService
         return $directory !== false && realpath(dirname($path)) === $directory;
     }
 
+    /** @internal */
     private static function setTaskExitFile(string|false $path): void
     {
         if ($path === false) {
@@ -1445,6 +1550,8 @@ final class RuntimeCollectorService
     /**
      * The exit code the task process wrote, else null. Removes its file and
      * restores the variable as it was before the task.
+     *
+     * @internal
      */
     private function takeTaskExitCode(object $task): ?int
     {
@@ -1467,6 +1574,8 @@ final class RuntimeCollectorService
      * `ScheduledTaskFailed`; it is recorded once, as failed, with its runtime.
      * The exit code the task process wrote counts too, for the scheduler that
      * reads 0 from `tee` (startScheduledTask).
+     *
+     * @internal
      */
     public function recordScheduledTask(ScheduledTaskFinished|ScheduledTaskFailed|ScheduledTaskSkipped $event): void
     {
@@ -1519,6 +1628,8 @@ final class RuntimeCollectorService
      * (a child `php artisan …` process, top-level there) is skipped as well:
      * it is already a `scheduledTask`. Ignored commands and Excubia's own are
      * skipped, before the sample rate is applied.
+     *
+     * @internal
      */
     public function startCommand(CommandStarting $event): void
     {
@@ -1552,6 +1663,8 @@ final class RuntimeCollectorService
      * not terminate after each command. In a short-lived `artisan` process
      * the terminating flush that follows finds nothing left to write. The
      * input (arguments and options) is never read.
+     *
+     * @internal
      */
     public function recordCommand(CommandFinished $event): void
     {
@@ -1592,6 +1705,8 @@ final class RuntimeCollectorService
     /**
      * Excubia's own commands (`excubia:*`) always, then the configured
      * `runtime.commands.ignore` names and `*` patterns.
+     *
+     * @internal
      */
     private function isIgnoredCommand(string $command): bool
     {
@@ -1604,6 +1719,8 @@ final class RuntimeCollectorService
      * `->user()` goes through `sudo`, which resets the environment, so such a
      * scheduled Artisan command is also counted as `command`. Laravel's own
      * marker for scheduled processes would be the upgrade path, if one lands.
+     *
+     * @internal
      */
     private static function markScheduler(bool $isInside): void
     {
@@ -1618,11 +1735,13 @@ final class RuntimeCollectorService
         putenv(self::SCHEDULER_ENVIRONMENT_VARIABLE);
     }
 
+    /** @internal */
     private static function isInsideScheduler(): bool
     {
         return getenv(self::SCHEDULER_ENVIRONMENT_VARIABLE) === '1' || ($_ENV[self::SCHEDULER_ENVIRONMENT_VARIABLE] ?? null) === '1';
     }
 
+    /** @internal */
     public function recordOutgoingHttp(ResponseReceived $event): void
     {
         $this->guard(function () use ($event): void {
@@ -1647,6 +1766,8 @@ final class RuntimeCollectorService
      * Laravel dispatches an event to the listeners of its own class only, so
      * `StreamingAgent`, `AgentStreamed` and `AgentFailedOver` are listened to
      * apart from the classes they extend.
+     *
+     * @internal
      */
     public function listenToAi(Dispatcher $events): void
     {
@@ -1674,6 +1795,8 @@ final class RuntimeCollectorService
     /**
      * Remember when an AI operation starts, by its invocation id. A streamed
      * agent starts when its stream is first read (`StreamingAgent`).
+     *
+     * @internal
      */
     public function startAiOperation(PromptingAgent|GeneratingImage|GeneratingEmbeddings|GeneratingTranscription|Reranking|GeneratingAudio|Classifying $event): void
     {
@@ -1697,6 +1820,8 @@ final class RuntimeCollectorService
      * read, never the text, reasoning, messages or tool calls, and for a
      * classification (#201) never the classified state, the questions,
      * the attachments or the answers.
+     *
+     * @internal
      */
     public function recordAiOperation(AgentPrompted|ImageGenerated|EmbeddingsGenerated|TranscriptionGenerated|Reranked|AudioGenerated|Classified $event): void
     {
@@ -1729,6 +1854,8 @@ final class RuntimeCollectorService
      * fire their failure once per attempt, and a `ProviderFailedOver` right
      * after it counts the failover (`recordAiFailover()`). The exception is
      * never read.
+     *
+     * @internal
      */
     public function recordAiFailure(AgentFailed|ImageFailed|EmbeddingsFailed|TranscriptionFailed|RerankingFailed|AudioFailed|ClassificationFailed $event): void
     {
@@ -1770,6 +1897,8 @@ final class RuntimeCollectorService
      * between the two events (MAX_PENDING_AGGREGATES reached by that very
      * failure); the error itself is kept. An invocation id on
      * `ProviderFailedOver` would be the upgrade path.
+     *
+     * @internal
      */
     public function recordAiFailover(ProviderFailedOver $event): void
     {
@@ -1806,6 +1935,8 @@ final class RuntimeCollectorService
      * One tool call of an agent (`aiTool`), timed by the SDK itself. Only
      * the agent and tool class names are read, never the arguments or the
      * result.
+     *
+     * @internal
      */
     public function recordAiTool(ToolInvoked|ToolFailed $event): void
     {
@@ -1824,6 +1955,8 @@ final class RuntimeCollectorService
     /**
      * Milliseconds since the operation started, and forget the start; 0
      * when the start was not seen.
+     *
+     * @internal
      */
     private function aiDurationMs(string $invocationId): float
     {
@@ -1835,6 +1968,8 @@ final class RuntimeCollectorService
 
     /**
      * @return array<string, string>
+     *
+     * @internal
      */
     private function aiDimensions(string $operation, ?object $agent, string $provider, string $model): array
     {
@@ -1848,6 +1983,8 @@ final class RuntimeCollectorService
 
     /**
      * A provider or model name, `unknown` when empty.
+     *
+     * @internal
      */
     private static function aiName(string $name): string
     {
@@ -1856,6 +1993,8 @@ final class RuntimeCollectorService
 
     /**
      * @return 'image'|'embeddings'|'transcription'|'reranking'|'audio'|'classification'
+     *
+     * @internal
      */
     private static function aiOperation(ImageGenerated|EmbeddingsGenerated|TranscriptionGenerated|Reranked|AudioGenerated|Classified|ImageFailed|EmbeddingsFailed|TranscriptionFailed|RerankingFailed|AudioFailed|ClassificationFailed $event): string
     {
@@ -1877,6 +2016,8 @@ final class RuntimeCollectorService
      * the provider does not report stays null.
      *
      * @return array<string, int|float|null>
+     *
+     * @internal
      */
     private static function aiUsage(?object $usage): array
     {
@@ -1901,6 +2042,8 @@ final class RuntimeCollectorService
      * provider boots once per worker, before Octane fires `WorkerStarting`,
      * and Octane fires every later event on the same dispatcher (through the
      * request, task or tick sandbox).
+     *
+     * @internal
      */
     public function listenToOctane(Dispatcher $events): void
     {
@@ -1917,6 +2060,8 @@ final class RuntimeCollectorService
 
     /**
      * One worker start, flushed right away so a crash loop shows up.
+     *
+     * @internal
      */
     public function startOctaneWorker(WorkerStarting $event): void
     {
@@ -1937,6 +2082,8 @@ final class RuntimeCollectorService
     /**
      * Count the request for the worker's total. Nothing of the request is
      * read.
+     *
+     * @internal
      */
     public function receiveOctaneRequest(RequestReceived $event): void
     {
@@ -1952,6 +2099,8 @@ final class RuntimeCollectorService
      * ponytail: the request's aggregate is written by the next request's
      * terminating flush, a task, tick or worker stop, or at most a minute
      * later; an idle worker holds it until then.
+     *
+     * @internal
      */
     public function recordOctaneRequest(RequestTerminated $event): void
     {
@@ -1976,6 +2125,8 @@ final class RuntimeCollectorService
     /**
      * One task (`TaskReceived`) or tick (`TickReceived`, Swoole's every
      * second timer). The task data is never read.
+     *
+     * @internal
      */
     public function recordOctaneOperation(TaskReceived|TickReceived $event): void
     {
@@ -1991,6 +2142,8 @@ final class RuntimeCollectorService
     /**
      * One worker error: an exception that escaped a request, task or tick.
      * A request it ended is counted here. The exception is never read.
+     *
+     * @internal
      */
     public function recordOctaneError(WorkerErrorOccurred $event): void
     {
@@ -2009,6 +2162,8 @@ final class RuntimeCollectorService
     /**
      * One worker stop with the requests it handled (`max_requests` reached,
      * a reload or a shutdown), then flush.
+     *
+     * @internal
      */
     public function stopOctaneWorker(WorkerStopping $event): void
     {
@@ -2029,6 +2184,8 @@ final class RuntimeCollectorService
      * One `octane` event with every metric field: the ones not given are 0.
      *
      * @param  array<string, int|float>  $metrics
+     *
+     * @internal
      */
     private function recordOctane(Application $application, array $metrics): void
     {
@@ -2056,6 +2213,8 @@ final class RuntimeCollectorService
      * in a Swoole task worker (which also runs the ticks), else `http`.
      *
      * @return array{server: string, octaneServer: string, workerType: string}
+     *
+     * @internal
      */
     private function octaneDimensions(Application $application): array
     {
@@ -2084,12 +2243,14 @@ final class RuntimeCollectorService
         ];
     }
 
+    /** @internal */
     private function flushOctane(): void
     {
         $this->octaneFlushedAt = $this->now();
         $this->flush();
     }
 
+    /** @internal */
     private function flushOctaneEveryMinute(): void
     {
         if ($this->now() - $this->octaneFlushedAt >= 60) {
@@ -2097,6 +2258,7 @@ final class RuntimeCollectorService
         }
     }
 
+    /** @internal */
     private static function megabytes(int $bytes): float
     {
         return round(max($bytes, 0) / self::BYTES_PER_MEGABYTE, 3);
@@ -2109,6 +2271,8 @@ final class RuntimeCollectorService
      * boots the app (and this provider) once and fires every event on this
      * dispatcher; it never terminates between messages, so a timer on its
      * event loop samples the open connections and flushes once a minute.
+     *
+     * @internal
      */
     public function listenToReverb(Application $application, Dispatcher $events): void
     {
@@ -2139,6 +2303,8 @@ final class RuntimeCollectorService
      * server is killed or stops on a signal (Symfony exits without
      * Laravel's terminating callbacks); a `reverb:restart` ends the command
      * normally and flushes.
+     *
+     * @internal
      */
     public function startReverbServer(CommandStarting $event, Application $application): void
     {
@@ -2158,6 +2324,8 @@ final class RuntimeCollectorService
      * gauge, except that sample rate 0 records nothing. Reverb's channel manager is a singleton scoped with `for()`,
      * which Reverb itself calls before every use, so scoping it here between
      * two loop callbacks changes nothing.
+     *
+     * @internal
      */
     public function sampleReverb(Application $application): void
     {
@@ -2179,6 +2347,8 @@ final class RuntimeCollectorService
     /**
      * One message a client sent (`MessageReceived`, after Reverb handled it:
      * Pusher pings and subscriptions included). The message is never read.
+     *
+     * @internal
      */
     public function recordReverbMessageReceived(ReverbMessageReceived $event): void
     {
@@ -2197,6 +2367,8 @@ final class RuntimeCollectorService
      * error (rate limit, unauthorized subscription, invalid message); the
      * error a pruned connection gets is counted by `ConnectionPruned`. Only
      * the fixed prefix of the frame is compared, never its data.
+     *
+     * @internal
      */
     public function recordReverbMessageSent(ReverbMessageSent $event): void
     {
@@ -2220,6 +2392,8 @@ final class RuntimeCollectorService
 
     /**
      * One connection Reverb pruned: it missed the pong in time.
+     *
+     * @internal
      */
     public function recordReverbConnectionPruned(ConnectionPruned $event): void
     {
@@ -2237,6 +2411,8 @@ final class RuntimeCollectorService
      * events carry no app, so it is the one Reverb's channel manager is
      * scoped to while it creates or removes the channel. The channel name
      * is never kept.
+     *
+     * @internal
      */
     public function recordReverbChannel(ChannelCreated|ChannelRemoved $event, Application $application): void
     {
@@ -2264,6 +2440,8 @@ final class RuntimeCollectorService
      * One `reverb` event with every metric field: the ones not given are 0.
      *
      * @param  array<string, int>  $metrics
+     *
+     * @internal
      */
     private function recordReverb(string $applicationId, array $metrics): void
     {
@@ -2297,6 +2475,8 @@ final class RuntimeCollectorService
      * handler and `WebhookHandled` after it returns, and nothing when it
      * throws, so `RequestHandled` settles a webhook still pending with the
      * response status.
+     *
+     * @internal
      */
     public function listenToBillingWebhooks(Dispatcher $events): void
     {
@@ -2317,6 +2497,8 @@ final class RuntimeCollectorService
      * Classic) when it matches BILLING_EVENT_TYPE_PATTERN, else `unknown`,
      * and when it arrived. Nothing else of the payload is read: never
      * amounts, currencies, customer or subscription ids, emails or cards.
+     *
+     * @internal
      */
     public function receiveBillingWebhook(StripeWebhookReceived|PaddleWebhookReceived $event): void
     {
@@ -2341,6 +2523,8 @@ final class RuntimeCollectorService
 
     /**
      * Cashier's handler for the pending webhook returned.
+     *
+     * @internal
      */
     public function recordBillingWebhookHandled(StripeWebhookHandled|PaddleWebhookHandled $event): void
     {
@@ -2363,6 +2547,8 @@ final class RuntimeCollectorService
      * the provider retries it. Otherwise Cashier has no handler for its
      * event type (the controller answers 200 without `WebhookHandled`), and
      * it counts as received only.
+     *
+     * @internal
      */
     public function settlePendingBillingWebhook(?int $statusCode = null): void
     {
@@ -2381,6 +2567,8 @@ final class RuntimeCollectorService
      * `WebhookHandled` or to the end of the request, with every counter.
      *
      * @param  array{provider: string, eventType: string, startedAt: float}  $pending
+     *
+     * @internal
      */
     private function recordBillingWebhook(array $pending, bool $isHandled, bool $isFailed): void
     {
@@ -2401,6 +2589,8 @@ final class RuntimeCollectorService
      * `TokenAuthenticated`, fired for each request a personal access token
      * authenticates. Passport fires no event when a token authenticates a
      * request, so its token requests are not counted here.
+     *
+     * @internal
      */
     public function listenToAuth(Application $application, Dispatcher $events): void
     {
@@ -2421,6 +2611,8 @@ final class RuntimeCollectorService
      * credentials, the token or the request (no username, email, id or IP).
      * A lockout has no guard and counts under `auth.defaults.guard`, a
      * Sanctum token authentication under `sanctum`.
+     *
+     * @internal
      */
     public function recordAuthentication(Login|Failed|Lockout|TokenAuthenticated $event): void
     {
@@ -2447,6 +2639,8 @@ final class RuntimeCollectorService
     /**
      * A guard or engine name from the config when it matches
      * CONFIG_NAME_PATTERN, else `unknown`.
+     *
+     * @internal
      */
     private static function configName(mixed $name): string
     {
@@ -2467,6 +2661,8 @@ final class RuntimeCollectorService
      * both would need Scout's builder or engines wrapped. The engine is
      * `scout.driver`; a model that overrides `searchableUsing()` is still
      * counted under it.
+     *
+     * @internal
      */
     public function listenToScout(Application $application, Dispatcher $events): void
     {
@@ -2480,6 +2676,8 @@ final class RuntimeCollectorService
     /**
      * Remember a sampled Scout index job when it starts: its operation
      * (`index` or `remove`), model class and record count from the payload.
+     *
+     * @internal
      */
     public function startScoutJob(JobProcessing $event): void
     {
@@ -2509,6 +2707,8 @@ final class RuntimeCollectorService
      * Record a Scout index job that ends, processed or failed, and flush.
      * A job released for a retry fires neither event and is not counted
      * until its last attempt.
+     *
+     * @internal
      */
     public function recordScoutJob(JobProcessed|JobFailed $event): void
     {
@@ -2530,6 +2730,8 @@ final class RuntimeCollectorService
     /**
      * Count one search: a Scout builder made by `Model::search()`. Only the
      * model class is read, never the query, the callback or the results.
+     *
+     * @internal
      */
     public function recordScoutSearch(object $builder): void
     {
@@ -2553,6 +2755,8 @@ final class RuntimeCollectorService
      * set with `Scout::makeSearchableUsing()`), `remove` for
      * `RemoveFromSearch`, else null. A name that is not a loaded class (a
      * queued closure) is never autoloaded.
+     *
+     * @internal
      */
     private static function scoutOperation(string $job): ?string
     {
@@ -2578,6 +2782,8 @@ final class RuntimeCollectorService
      * own counters. Only the feature name is kept, hashed unless it matches
      * PENNANT_FEATURE_PATTERN; the value is only compared with `false`, and
      * the scope (a user, a team) is never read.
+     *
+     * @internal
      */
     public function recordFeature(FeatureRetrieved|FeatureResolved|UnknownFeatureResolved $event): void
     {
@@ -2599,6 +2805,8 @@ final class RuntimeCollectorService
 
     /**
      * @return array{feature: string}
+     *
+     * @internal
      */
     private function pennantDimensions(string $feature): array
     {
@@ -2617,6 +2825,8 @@ final class RuntimeCollectorService
 
     /**
      * Write the pending aggregates to the buffer and forget them.
+     *
+     * @internal
      */
     public function flush(): void
     {
@@ -2640,6 +2850,8 @@ final class RuntimeCollectorService
      * `$1`) and identifiers with digits (`t1`, `col_2`) stay. Double-quoted
      * and backtick-quoted text is left alone, numbers included: it is an
      * identifier on PostgreSQL, SQLite and MySQL.
+     *
+     * @internal
      */
     public static function maskSql(string $sql): string
     {
@@ -2652,6 +2864,8 @@ final class RuntimeCollectorService
      * placeholders after `IN` (`IN (?, ?, ?)`, also `$1, $2`) as `IN (…)`,
      * so the same query with lists of any length is one shape. At most
      * MAX_SQL_LENGTH characters. The slow query `sql` stays `maskSql()`.
+     *
+     * @internal
      */
     public static function normaliseSql(string $sql): string
     {
@@ -2663,6 +2877,8 @@ final class RuntimeCollectorService
 
     /**
      * The literals of `maskSql()` replaced by `?`, without the cut.
+     *
+     * @internal
      */
     private static function maskLiterals(string $sql): string
     {
@@ -2692,6 +2908,8 @@ final class RuntimeCollectorService
      * @param  array<string, string>  $dimensions
      * @param  array<string, int|float|null>  $metrics  further metric fields of the type
      * @return string the merge key of the pending aggregate
+     *
+     * @internal
      */
     private function add(RuntimeTypeEnum $type, array $dimensions, float $durationMs, bool $isError, array $metrics = []): string
     {
@@ -2704,6 +2922,8 @@ final class RuntimeCollectorService
 
     /**
      * @param  array<string, string>  $dimensions
+     *
+     * @internal
      */
     private function addMemory(RuntimeTypeEnum $type, array $dimensions, int $peakBytes): void
     {
@@ -2720,6 +2940,8 @@ final class RuntimeCollectorService
      * @param  array<string, string>  $dimensions
      * @param  array<string, int|float|list<int>|null>  $metrics
      * @return string the merge key of the pending aggregate
+     *
+     * @internal
      */
     private function record(RuntimeTypeEnum $type, array $dimensions, array $metrics): string
     {
@@ -2745,11 +2967,13 @@ final class RuntimeCollectorService
         return $key;
     }
 
+    /** @internal */
     private function shouldRecord(RuntimeTypeEnum $type): bool
     {
         return $this->configuration->isTypeEnabled($type) && $this->isSampled($type);
     }
 
+    /** @internal */
     private function isSampled(RuntimeTypeEnum $type): bool
     {
         $sampleRate = $this->configuration->sampleRate($type);
@@ -2761,6 +2985,7 @@ final class RuntimeCollectorService
         return $sampleRate > 0.0 && $this->sampler->isSampled($sampleRate);
     }
 
+    /** @internal */
     private function relative(string $value): string
     {
         return ScheduledTaskIdentityService::relative($value, $this->basePath);
@@ -2768,6 +2993,8 @@ final class RuntimeCollectorService
 
     /**
      * A class name without the absolute path of an anonymous class.
+     *
+     * @internal
      */
     private function className(string $class): string
     {
@@ -2781,6 +3008,8 @@ final class RuntimeCollectorService
      *
      * @param  array<mixed>  $data
      * @return array{mailable: string, mailer: string}
+     *
+     * @internal
      */
     private function mailDimensions(array $data): array
     {
@@ -2793,11 +3022,13 @@ final class RuntimeCollectorService
         ];
     }
 
+    /** @internal */
     private static function statusClass(int $status): string
     {
         return intdiv($status, 100).'xx';
     }
 
+    /** @internal */
     private function now(): float
     {
         return $this->clock !== null ? ($this->clock)() : microtime(true);
@@ -2808,6 +3039,8 @@ final class RuntimeCollectorService
      *
      * ponytail: errors are dropped, not logged, so a broken buffer directory
      * cannot flood the host app's log; a debug log is the upgrade path.
+     *
+     * @internal
      */
     private function guard(Closure $callback): void
     {

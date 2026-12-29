@@ -18,19 +18,24 @@ use Qiick\Excubia\Enums\SeverityEnum;
  * secure while `app.url` is https, or is readable by JavaScript. One row
  * per key (subjects `session.secure` and `session.http_only`) so an
  * ignore rule can accept one of them. Skipped outside production.
+ *
+ * @internal
  */
 final class LaravelSessionSecurityCheck implements HealthCheckContract
 {
+    /** @internal */
     public function id(): string
     {
         return 'laravel-session-security';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Session cookie security';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $posture = $projectSnapshot->laravelPosture;
@@ -56,6 +61,7 @@ final class LaravelSessionSecurityCheck implements HealthCheckContract
         return CheckResultData::fromFindings($this->id(), $this->name(), $findings);
     }
 
+    /** @internal */
     private function finding(string $subject, string $message, string $fixHint): FindingData
     {
         return new FindingData(

@@ -15,6 +15,8 @@ use Qiick\Excubia\Data\EndOfLifeCycleData;
  * Checks must not each re-implement Y-m-d UTC parsing, day diffs, or cycle
  * lookup. Packagist timestamps that are not plain Y-m-d fall through to the
  * PHP date parser so release-age comparisons keep their time component.
+ *
+ * @internal
  */
 final class CalendarDateService
 {
@@ -23,6 +25,8 @@ final class CalendarDateService
      *
      * Plain `Y-m-d` values become midnight UTC. Other strings use PHP's
      * parser (Packagist `time` values). Null or unparseable input returns null.
+     *
+     * @internal
      */
     public function parseUtcDate(?string $value): ?DateTimeImmutable
     {
@@ -49,6 +53,8 @@ final class CalendarDateService
 
     /**
      * Whole calendar days from `$today` to `$end` (absolute day count from diff).
+     *
+     * @internal
      */
     public function daysUntil(DateTimeImmutable $today, DateTimeImmutable $end): int
     {
@@ -59,6 +65,8 @@ final class CalendarDateService
      * First cycle whose `cycle` string equals `$cycleName`.
      *
      * @param  list<EndOfLifeCycleData>  $cycles
+     *
+     * @internal
      */
     public function matchingCycle(string $cycleName, array $cycles): ?EndOfLifeCycleData
     {

@@ -14,11 +14,15 @@ use Qiick\Excubia\Enums\SeverityEnum;
  * Human table. Colour is the caller's choice: pass false when stdout is not
  * a TTY or NO_COLOR is set. Fail and warn rows are grouped by severity.
  * The upgrade plan is last.
+ *
+ * @internal
  */
 final class TableReportRenderer implements ReportRendererContract
 {
+    /** @internal */
     public function __construct(private readonly bool $isColorEnabled = false) {}
 
+    /** @internal */
     public function render(HealthReportData $healthReport): string
     {
         $lines = [$healthReport->summaryLine(), ''];
@@ -61,6 +65,8 @@ final class TableReportRenderer implements ReportRendererContract
 
     /**
      * @return list<FindingData>
+     *
+     * @internal
      */
     private function findingsFor(HealthReportData $healthReport, SeverityEnum $severity): array
     {
@@ -81,6 +87,7 @@ final class TableReportRenderer implements ReportRendererContract
         return $findings;
     }
 
+    /** @internal */
     private function paint(SeverityEnum $severity, string $label): string
     {
         if (! $this->isColorEnabled) {

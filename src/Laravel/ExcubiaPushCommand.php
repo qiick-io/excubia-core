@@ -18,6 +18,8 @@ use Qiick\Excubia\Exceptions\InvalidConfigurationException;
  * ponytail: the URL and token come from the process environment or
  * `excubia.json`, not from Laravel config, so `config:cache` does not
  * carry them; add a published config file if that becomes a need.
+ *
+ * @internal
  */
 final class ExcubiaPushCommand extends Command
 {
@@ -28,6 +30,7 @@ final class ExcubiaPushCommand extends Command
 
     protected $description = 'Run the checks and send the report to your excubia-app.';
 
+    /** @internal */
     public function handle(): int
     {
         $config = $this->option('config');

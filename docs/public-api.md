@@ -36,6 +36,6 @@ See the [host sampling signatures and return values](./CONTRACTS.md#laravel-host
 
 ## Existing integration and fixture contracts
 
-- Read the scheduler heartbeat from `excubia:scheduler-heartbeat` in the Laravel app's default cache store. Its Unix timestamp and missing-value handling are defined in the [heartbeat contract](./CONTRACTS.md#scheduled-entries-and-heartbeat-keys).
+- Read the scheduler heartbeat using `Qiick\Excubia\Laravel\ExcubiaHeartbeatCommand::CACHE_KEY` (`excubia:scheduler-heartbeat`) in the Laravel app's default cache store. Its Unix timestamp and missing-value handling are defined in the [heartbeat contract](./CONTRACTS.md#scheduled-entries-and-heartbeat-keys).
 - Run the existing configuration check in isolation with `vendor/bin/excubia check --only=env-example-sync --offline --format=json --no-banner`. Inspect the findings in the report payload.
 - Build finding lifecycle fixtures from the [report schema](./report-schema.json), including a known fingerprint. Exercise ingestion with the published runtime and exception payloads. For collector integration, dispatch Laravel events or report a controlled exception, then capture the payload from the `drain()` callbacks. Use `runtimeTypes()` to exercise product type selection.

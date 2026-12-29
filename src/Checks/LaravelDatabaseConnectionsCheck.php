@@ -21,19 +21,24 @@ use Qiick\Excubia\Services\DatabaseStatisticsService;
  * above `checks.laravel-database-connections.warnAt` (default 50), fails at
  * high above `failAt` (default 100). Other drivers are skipped. Only the
  * connection name and the count are reported.
+ *
+ * @internal
  */
 final class LaravelDatabaseConnectionsCheck implements HealthCheckContract
 {
+    /** @internal */
     public function id(): string
     {
         return 'laravel-database-connections';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Database connections';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $posture = $projectSnapshot->laravelPosture;

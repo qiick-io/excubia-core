@@ -89,16 +89,22 @@ use Throwable;
  * ponytail: Redis, Memcached and `select 1` on an already open connection
  * use the client's own timeouts; wrap them in a deadline if a hung service
  * ever blocks a run.
+ *
+ * @internal
  */
 final class LaravelPostureService
 {
     /**
      * Connect timeout, in seconds, for a database connection opened by the probe.
+     *
+     * @internal
      */
     private const PROBE_TIMEOUT_SECONDS = 3;
 
     /**
      * Drivers whose PDO connector honours `PDO::ATTR_TIMEOUT` as a connect timeout.
+     *
+     * @internal
      */
     private const TIMEOUT_AWARE_DATABASE_DRIVERS = ['mysql', 'mariadb', 'pgsql'];
 
@@ -109,6 +115,8 @@ final class LaravelPostureService
      * `app.debug` when the flag is null; the others default to on.
      *
      * @var array<string, array{providers: list<string>, flag: string|null, followsDebugWhenUnset: bool}>
+     *
+     * @internal
      */
     private const DEVELOPMENT_PACKAGES = [
         'laravel/telescope' => ['providers' => ['Laravel\\Telescope\\TelescopeServiceProvider'], 'flag' => 'telescope.enabled', 'followsDebugWhenUnset' => false],
@@ -121,35 +129,47 @@ final class LaravelPostureService
     /**
      * Horizon contracts, read only when Horizon is installed (it is not a
      * dependency of this package).
+     *
+     * @internal
      */
     private const HORIZON_MASTER_SUPERVISOR_REPOSITORY = 'Laravel\\Horizon\\Contracts\\MasterSupervisorRepository';
 
+    /** @internal */
     private const HORIZON_SUPERVISOR_REPOSITORY = 'Laravel\\Horizon\\Contracts\\SupervisorRepository';
 
     /**
      * spatie/laravel-backup's destination class, used only when installed (it
      * is not a dependency of this package).
+     *
+     * @internal
      */
     private const BACKUP_DESTINATION = 'Spatie\\Backup\\BackupDestination\\BackupDestination';
 
     /**
      * Laravel Octane's first event class, used only to tell whether Octane
      * is installed (it is not a dependency of this package).
+     *
+     * @internal
      */
     private const OCTANE_WORKER_STARTING = 'Laravel\\Octane\\Events\\WorkerStarting';
 
     /**
      * Laravel Reverb's message event, used only to tell whether Reverb is
      * installed (it is not a dependency of this package).
+     *
+     * @internal
      */
     private const REVERB_MESSAGE_SENT = 'Laravel\\Reverb\\Events\\MessageSent';
 
+    /** @internal */
     private const REVERB_CONNECT_TIMEOUT_SECONDS = 2.0;
 
     /**
      * Laravel Cashier (Stripe, `laravel/cashier`) and Cashier Paddle
      * (`laravel/cashier-paddle`) (#217): the class that tells each one is
      * installed (neither is a dependency) and its webhook controller.
+     *
+     * @internal
      */
     private const CASHIER_PACKAGES = [
         'stripe' => ['Laravel\\Cashier\\Cashier', 'Laravel\\Cashier\\Http\\Controllers\\WebhookController'],
@@ -159,39 +179,54 @@ final class LaravelPostureService
     /**
      * Prefixes of Stripe's test keys (secret, restricted, publishable) and
      * of Paddle Billing's sandbox API key and test client-side token.
+     *
+     * @internal
      */
     private const STRIPE_TEST_KEY_PREFIXES = ['sk_test_', 'rk_test_', 'pk_test_'];
 
+    /** @internal */
     private const PADDLE_TEST_KEY_PREFIXES = ['pdl_sdbx_', 'test_'];
 
     /**
      * Laravel Sanctum and Laravel Passport (#219): the classes that tell each
      * one is installed (neither is a dependency), and the tables they create.
+     *
+     * @internal
      */
     private const SANCTUM = 'Laravel\\Sanctum\\Sanctum';
 
+    /** @internal */
     private const PASSPORT = 'Laravel\\Passport\\Passport';
 
+    /** @internal */
     private const SANCTUM_TOKEN_TABLE = 'personal_access_tokens';
 
+    /** @internal */
     private const PASSPORT_CLIENT_TABLE = 'oauth_clients';
 
+    /** @internal */
     private const MCP_OAUTH_READINESS = 'Qiick\\McpOAuth\\McpOAuthReadiness';
 
+    /** @internal */
     private const PASSPORT_MINIMUM_RSA_BITS = 2048;
 
     /**
      * The private key file modes league/oauth2-server (Passport's OAuth
      * server) accepts without a notice; `passport:keys` writes 0600.
+     *
+     * @internal
      */
     private const PASSPORT_KEY_MODES = [0400, 0440, 0600, 0640, 0660];
 
     /**
      * Statement timeout, in milliseconds, of the token queries (MySQL and
      * PostgreSQL).
+     *
+     * @internal
      */
     private const QUERY_TIMEOUT_MS = 3000;
 
+    /** @internal */
     public function __construct(
         private readonly DiskSpaceContract $diskSpace = new DiskSpaceService,
         private readonly DatabaseStatisticsService $databaseStatistics = new DatabaseStatisticsService,
@@ -200,6 +235,8 @@ final class LaravelPostureService
     /**
      * The `excubia.json` the run will use, for the probe lists. An invalid
      * file gives the defaults: the command reports the error itself.
+     *
+     * @internal
      */
     public static function configuration(Application $application, ?string $configPath): ExcubiaConfigurationData
     {
@@ -221,6 +258,8 @@ final class LaravelPostureService
      * Null probes everything, for a full `excubia:check`.
      *
      * @param  list<string>|null  $checkIds
+     *
+     * @internal
      */
     public function collect(Application $application, ?DateTimeImmutable $now = null, ?ExcubiaConfigurationData $configuration = null, ?array $checkIds = null): LaravelPostureData
     {
@@ -293,6 +332,8 @@ final class LaravelPostureService
      * configuration is (its service provider always merges it).
      *
      * @return array{server: string, maxRequests: int|null}|null
+     *
+     * @internal
      */
     private function octane(Repository $config): ?array
     {
@@ -321,6 +362,8 @@ final class LaravelPostureService
      * and `cashier.sandbox`. Only booleans leave this method.
      *
      * @return list<array{provider: string, isWebhookSecretConfigured: bool, isWebhookRouteRegistered: bool, hasTestKeys: bool}>|null
+     *
+     * @internal
      */
     private function cashier(Application $application, Repository $config): ?array
     {
@@ -358,6 +401,8 @@ final class LaravelPostureService
      * Whether a registered route uses this controller or a subclass of it
      * (Cashier's docs tell apps to extend its webhook controller). False
      * when the routes cannot be read.
+     *
+     * @internal
      */
     private function hasRouteTo(Application $application, string $controllerClass): bool
     {
@@ -383,6 +428,8 @@ final class LaravelPostureService
      * (both service providers always merge it).
      *
      * @return list<array<string, bool|int|string|null>>|null
+     *
+     * @internal
      */
     private function apiTokens(Application $application, Repository $config, DateTimeImmutable $now): ?array
     {
@@ -418,6 +465,8 @@ final class LaravelPostureService
      *
      * @param  array<mixed>  $sanctum
      * @return array{provider: 'sanctum', expirationMinutes: int|null, hasStatefulWildcard: bool, isStatefulEmpty: bool, tokenCount: int|null, nonExpiringTokenCount: int|null, staleTokenCount: int|null, neverUsedTokenCount: int|null}
+     *
+     * @internal
      */
     private function sanctum(Application $application, Repository $config, array $sanctum, DateTimeImmutable $now): array
     {
@@ -486,6 +535,8 @@ final class LaravelPostureService
      * (Passport 12). Never a key, a path, a client name, id or secret.
      *
      * @return array{provider: 'passport', hasKeys: bool, keySource: string|null, isPrivateKeyTooOpen: bool|null, accessTokenLifetimeMinutes: int, refreshTokenLifetimeMinutes: int, personalAccessTokenLifetimeMinutes: int, personalAccessClientCount: int|null}
+     *
+     * @internal
      */
     private function passport(Application $application, Repository $config): array
     {
@@ -538,6 +589,8 @@ final class LaravelPostureService
      *
      * @param  'private'|'public'  $type
      * @return array{publicKey: string|null, file: string|null, source: 'configuration'|'files'|null}
+     *
+     * @internal
      */
     private function passportKey(Repository $config, string $type): array
     {
@@ -579,6 +632,8 @@ final class LaravelPostureService
      * at least 2048 bits.
      *
      * @param  'private'|'public'  $type
+     *
+     * @internal
      */
     private function passportPublicKey(#[SensitiveParameter] string $key, string $type): ?string
     {
@@ -594,6 +649,8 @@ final class LaravelPostureService
      * Readiness only reports usable managed keys while OAuth is enabled. Its
      * probe can provision an empty store, so only call it for an existing
      * issuer row. Use the same primary connection as the key store.
+     *
+     * @internal
      */
     private function hasManagedPassportKeys(Application $application, Repository $config, string $name): bool
     {
@@ -624,6 +681,8 @@ final class LaravelPostureService
     /**
      * One of Passport's lifetime properties in minutes (counted from the
      * Unix epoch), or Passport's default of one year when it is unset.
+     *
+     * @internal
      */
     private function passportLifetimeMinutes(string $property): int
     {
@@ -637,6 +696,8 @@ final class LaravelPostureService
     /**
      * MySQL's optimizer hint that stops the select after QUERY_TIMEOUT_MS,
      * placed right after `select`; empty for the other drivers.
+     *
+     * @internal
      */
     private function queryTimeoutHint(ConnectionInterface $connection): string
     {
@@ -654,6 +715,8 @@ final class LaravelPostureService
      *
      * @param  Closure(): TResult  $select
      * @return TResult
+     *
+     * @internal
      */
     private function withQueryTimeout(ConnectionInterface $connection, Closure $select): mixed
     {
@@ -682,6 +745,8 @@ final class LaravelPostureService
      * longer.
      *
      * @return array{isBroadcastDriver: bool, isReachable: bool|null, latencyMs: float|null}|null
+     *
+     * @internal
      */
     private function reverb(Repository $config): ?array
     {
@@ -725,6 +790,8 @@ final class LaravelPostureService
      *
      * @param  list<string>  $extraNames
      * @return array<string, bool>
+     *
+     * @internal
      */
     private function databaseConnectionReachability(Application $application, Repository $config, array $extraNames): array
     {
@@ -744,6 +811,8 @@ final class LaravelPostureService
 
     /**
      * Runs `select 1`. An unknown name or a failing query is unreachable.
+     *
+     * @internal
      */
     private function isDatabaseReachable(Application $application, Repository $config, string $name): bool
     {
@@ -764,6 +833,8 @@ final class LaravelPostureService
      *
      * @param  Closure(ConnectionInterface): TResult  $probe
      * @return TResult|null
+     *
+     * @internal
      */
     private function probeDatabase(Application $application, Repository $config, string $name, Closure $probe): mixed
     {
@@ -806,6 +877,8 @@ final class LaravelPostureService
      * measure the file and then dropped.
      *
      * @return array{connection: string|null, driver: string|null, connectionCount: int|null, size: array{sizeMb: float, largestTables: list<array{table: string, sizeMb: float}>}|null}
+     *
+     * @internal
      */
     private function defaultDatabaseStatistics(Application $application, Repository $config): array
     {
@@ -836,6 +909,8 @@ final class LaravelPostureService
      * The file of a SQLite connection, resolved as Laravel's connector does
      * (as written, else relative to the app); null for `:memory:` or a
      * missing file.
+     *
+     * @internal
      */
     private function sqliteFile(Application $application, mixed $database): ?string
     {
@@ -854,6 +929,8 @@ final class LaravelPostureService
      * driver, which stores nothing by design.
      *
      * @return array{store: string|null, isWorking: bool|null}
+     *
+     * @internal
      */
     private function cacheProbe(Application $application, Repository $config): array
     {
@@ -886,6 +963,8 @@ final class LaravelPostureService
      * Relative names of the framework directories that are not writable.
      *
      * @return list<string>
+     *
+     * @internal
      */
     private function unwritableDirectoryNames(Application $application): array
     {
@@ -914,6 +993,8 @@ final class LaravelPostureService
      *
      * @param  list<string>  $extraQueueNames
      * @return list<array{queue: string, pendingCount: int, oldestAgeMinutes: int|null}>|null
+     *
+     * @internal
      */
     private function queueBacklogs(Application $application, Repository $config, array $extraQueueNames, DateTimeImmutable $now): ?array
     {
@@ -937,6 +1018,8 @@ final class LaravelPostureService
     /**
      * @param  array<mixed>  $settings
      * @return list<array{queue: string, pendingCount: int, oldestAgeMinutes: int|null}>
+     *
+     * @internal
      */
     private function databaseQueueBacklogs(Application $application, array $settings, DateTimeImmutable $now): array
     {
@@ -968,6 +1051,8 @@ final class LaravelPostureService
      * @param  array<mixed>  $settings
      * @param  list<string>  $extraQueueNames
      * @return list<array{queue: string, pendingCount: int, oldestAgeMinutes: int|null}>
+     *
+     * @internal
      */
     private function redisQueueBacklogs(Application $application, array $settings, array $extraQueueNames, DateTimeImmutable $now): array
     {
@@ -999,6 +1084,8 @@ final class LaravelPostureService
      *
      * @param  list<array{queue: string, pendingCount: int, oldestAgeMinutes: int|null}>|null  $queueBacklogs
      * @return list<array{connection: string, queue: string, lastSeenAt: DateTimeImmutable|null}>|null
+     *
+     * @internal
      */
     private function queueWorkerHeartbeats(Application $application, Repository $config, ?array $queueBacklogs): ?array
     {
@@ -1031,6 +1118,8 @@ final class LaravelPostureService
      * Horizon is optional: it counts as installed when its master supervisor
      * repository contract exists and is bound, and is only read through its
      * contracts.
+     *
+     * @internal
      */
     private function isHorizonInstalled(Application $application): bool
     {
@@ -1045,6 +1134,8 @@ final class LaravelPostureService
      * worker process count is kept. Null when Horizon's store throws.
      *
      * @return array{status: string, processes: int, supervisors: list<string>}|null
+     *
+     * @internal
      */
     private function horizonStatus(Application $application): ?array
     {
@@ -1093,6 +1184,8 @@ final class LaravelPostureService
      * configuration is not a list.
      *
      * @return list<array{disk: string, isReachable: bool, count: int, newestAt: DateTimeImmutable|null, newestSizeBytes: int|null, previousSizeBytes: int|null}>|null
+     *
+     * @internal
      */
     private function backupDestinations(Repository $config): ?array
     {
@@ -1134,6 +1227,8 @@ final class LaravelPostureService
      * carry a bucket, a host or a path.
      *
      * @return array{disk: string, isReachable: bool, count: int, newestAt: DateTimeImmutable|null, newestSizeBytes: int|null, previousSizeBytes: int|null}
+     *
+     * @internal
      */
     private function backupDestination(string $disk, string $backupName): array
     {
@@ -1176,6 +1271,8 @@ final class LaravelPostureService
      *
      * @param  list<string>  $configuredNames
      * @return list<array{connection: string, isCacheConnection: bool, usedBytes: int|null, maxBytes: int|null, policy: string|null}>
+     *
+     * @internal
      */
     private function redisMemory(Application $application, Repository $config, array $configuredNames): array
     {
@@ -1207,6 +1304,8 @@ final class LaravelPostureService
     /**
      * The Redis connection name of a cache store or queue connection whose
      * driver is `redis` (`default` when it names none); null otherwise.
+     *
+     * @internal
      */
     private function redisConnectionName(mixed $settings): ?string
     {
@@ -1227,6 +1326,8 @@ final class LaravelPostureService
      * `allkeys-lru`-style word is too.
      *
      * @return array{used_memory?: int, maxmemory?: int, maxmemory_policy?: string}
+     *
+     * @internal
      */
     private function redisMemoryInfo(Application $application, string $name): array
     {
@@ -1279,6 +1380,8 @@ final class LaravelPostureService
      * the CLI has its own ini settings, so they say nothing about the web.
      *
      * @return array{sapi: string, ageMinutes: int, isOpcacheEnabled: bool, hitRate: float|null, memoryUsedPercent: float|null, cachedScripts: int|null, isValidateTimestampsEnabled: bool, isDisplayErrorsEnabled: bool, isExposePhpEnabled: bool, isLogErrorsEnabled: bool}|null
+     *
+     * @internal
      */
     private function phpRuntime(Application $application, DateTimeImmutable $now): ?array
     {
@@ -1294,6 +1397,7 @@ final class LaravelPostureService
         return ['sapi' => 'web', 'ageMinutes' => intdiv(max(0, $now->getTimestamp() - $collectedAt), 60), ...$snapshot];
     }
 
+    /** @internal */
     private function ageMinutes(?int $timestamp, DateTimeImmutable $now): ?int
     {
         return $timestamp === null ? null : intdiv(max(0, $now->getTimestamp() - $timestamp), 60);
@@ -1305,6 +1409,8 @@ final class LaravelPostureService
      * settings.
      *
      * @return array<string, string>
+     *
+     * @internal
      */
     private function driverNames(Repository $config): array
     {
@@ -1322,6 +1428,8 @@ final class LaravelPostureService
      * True when the default log channel, or one of the channels it stacks,
      * logs at `debug`. A channel without a level logs at `debug` (Monolog's
      * default).
+     *
+     * @internal
      */
     private function isDefaultLogLevelDebug(Repository $config): bool
     {
@@ -1345,6 +1453,8 @@ final class LaravelPostureService
      * and whose enable flag is on.
      *
      * @return list<string>
+     *
+     * @internal
      */
     private function enabledDevelopmentPackageNames(Application $application, Repository $config): array
     {
@@ -1381,6 +1491,8 @@ final class LaravelPostureService
      * the migrations table does not exist yet, every migration is pending.
      *
      * @return list<string>|null
+     *
+     * @internal
      */
     private function pendingMigrations(Application $application): ?array
     {
@@ -1406,6 +1518,8 @@ final class LaravelPostureService
      * keeps thousands there.
      *
      * @return array{count: int|null, oldestFailedAt: DateTimeImmutable|null}
+     *
+     * @internal
      */
     private function failedJobs(Application $application): array
     {
@@ -1449,6 +1563,7 @@ final class LaravelPostureService
         }
     }
 
+    /** @internal */
     private function failedAt(mixed $value, DateTimeZone $timezone): ?DateTimeImmutable
     {
         if (is_int($value)) {
@@ -1478,6 +1593,8 @@ final class LaravelPostureService
      * Null when the schedule could not be read.
      *
      * @return list<array{taskId: string, task: string, expression: string, timezone: string, withoutOverlapping: bool, onOneServer: bool, runsInMaintenanceMode: bool, environments: list<string>, lateAfterMinutes: int}>|null
+     *
+     * @internal
      */
     private function scheduledTasks(Application $application, int $lateAfterMinutes): ?array
     {
@@ -1518,6 +1635,8 @@ final class LaravelPostureService
      * `daily()` and `twiceDaily()` count and `weekly()` or `weekdays()` do not.
      * Null when no excubia-app URL is configured (pushing is opt-in) or the
      * schedule could not be read.
+     *
+     * @internal
      */
     private function isExcubiaPushScheduledDaily(Application $application, ExcubiaConfigurationData $configuration): ?bool
     {
@@ -1549,6 +1668,8 @@ final class LaravelPostureService
      * Last run of `excubia:heartbeat`, from the default cache store.
      *
      * @return array{isReadable: bool, at: DateTimeImmutable|null}
+     *
+     * @internal
      */
     private function schedulerHeartbeat(Application $application): array
     {

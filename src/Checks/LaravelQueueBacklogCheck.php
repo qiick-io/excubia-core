@@ -19,21 +19,27 @@ use Qiick\Excubia\Enums\SeverityEnum;
  * `checks.laravel-queue-backlog.maxOldestAgeMinutes` (default 15) or that
  * holds more than `maxPendingJobs` (default 1000). Only the `database` and
  * `redis` drivers are read; others are skipped. Counts and ages only.
+ *
+ * @internal
  */
 final class LaravelQueueBacklogCheck implements HealthCheckContract
 {
+    /** @internal */
     private const SUPPORTED_DRIVERS = ['database', 'redis'];
 
+    /** @internal */
     public function id(): string
     {
         return 'laravel-queue-backlog';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Queue backlog';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $posture = $projectSnapshot->laravelPosture;

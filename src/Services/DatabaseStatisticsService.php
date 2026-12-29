@@ -27,36 +27,50 @@ use Throwable;
  * ponytail: PostgreSQL relies on the probe's connect timeout only; the
  * catalog queries are cheap. Wrap them in `set local statement_timeout`
  * inside a transaction if a slow catalog ever blocks a run.
+ *
+ * @internal
  */
 final class DatabaseStatisticsService
 {
     /**
      * Drivers whose open connections can be counted.
+     *
+     * @internal
      */
     public const CONNECTION_COUNT_DRIVERS = ['mysql', 'mariadb', 'pgsql'];
 
     /**
      * Drivers whose size can be measured.
+     *
+     * @internal
      */
     public const SIZE_DRIVERS = ['mysql', 'mariadb', 'pgsql', 'sqlite'];
 
     /**
      * How many of the largest tables the size check reports.
+     *
+     * @internal
      */
     public const LARGEST_TABLE_COUNT = 5;
 
     /**
      * Longest table name kept; a longer one is cut.
+     *
+     * @internal
      */
     public const TABLE_NAME_MAX_LENGTH = 64;
 
+    /** @internal */
     private const MYSQL_TIME_LIMIT_HINT = '/*+ MAX_EXECUTION_TIME(3000) */';
 
+    /** @internal */
     private const BYTES_PER_MEGABYTE = 1048576;
 
     /**
      * Open connections on the server (MySQL, MariaDB) or to the current
      * database (PostgreSQL); null for other drivers or when the query fails.
+     *
+     * @internal
      */
     public function connectionCount(string $driver, DatabaseQueryContract $database): ?int
     {
@@ -88,6 +102,8 @@ final class DatabaseStatisticsService
      * be read; a table list that cannot be read is empty.
      *
      * @return array{sizeMb: float, largestTables: list<array{table: string, sizeMb: float}>}|null
+     *
+     * @internal
      */
     public function size(string $driver, DatabaseQueryContract $database, ?string $sqliteFile = null): ?array
     {
@@ -100,6 +116,7 @@ final class DatabaseStatisticsService
         return ['sizeMb' => $this->megabytes($bytes), 'largestTables' => $this->largestTables($driver, $database)];
     }
 
+    /** @internal */
     private function totalBytes(string $driver, DatabaseQueryContract $database, ?string $sqliteFile): ?float
     {
         if ($driver === 'sqlite') {
@@ -129,6 +146,8 @@ final class DatabaseStatisticsService
 
     /**
      * @return list<array{table: string, sizeMb: float}>
+     *
+     * @internal
      */
     private function largestTables(string $driver, DatabaseQueryContract $database): array
     {
@@ -166,6 +185,8 @@ final class DatabaseStatisticsService
      * `VALUE` or `TABLE_NAME`).
      *
      * @param  array<string, mixed>  $row
+     *
+     * @internal
      */
     private function column(array $row, string $name): mixed
     {
@@ -178,6 +199,7 @@ final class DatabaseStatisticsService
         return null;
     }
 
+    /** @internal */
     private function megabytes(float $bytes): float
     {
         return round($bytes / self::BYTES_PER_MEGABYTE, 2);

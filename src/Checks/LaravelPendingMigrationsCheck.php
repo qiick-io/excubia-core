@@ -16,21 +16,27 @@ use Qiick\Excubia\Enums\SeverityEnum;
 /**
  * Fails at medium when migrations exist that the database has not run.
  * The message names up to three migrations (names only, never paths).
+ *
+ * @internal
  */
 final class LaravelPendingMigrationsCheck implements HealthCheckContract
 {
+    /** @internal */
     private const NAMED_MIGRATIONS = 3;
 
+    /** @internal */
     public function id(): string
     {
         return 'laravel-pending-migrations';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Pending migrations';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $posture = $projectSnapshot->laravelPosture;
