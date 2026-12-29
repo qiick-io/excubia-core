@@ -228,7 +228,7 @@ Data-source responses are cached on disk so repeated runs and `--offline` work w
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `cache` | object | | Cache settings. |
-| `cache.directory` | string or null | `null` | Cache directory. `null` uses `qiick-excubia-<uid>` in the system temporary directory, so nothing is written to the project; it is skipped when it is a symlink, owned by another user or writable by others. A path in `excubia.json` is resolved against the project root and must stay inside it, including through every existing parent directory. A cache file listed in the scanned repository's git index is ignored; an untracked restore is still read. |
+| `cache.directory` | string or null | `null` | Cache directory. `null` uses `qiick-excubia-<uid>` in the system temporary directory, so nothing is written to the project; it is skipped when it is a symlink, owned by another user or writable by others. A path in `excubia.json` is resolved against the project root and must stay inside it, including through every existing parent directory. A cache file that is a symlink or listed in the scanned repository's git index is neither read nor written; an untracked restore is still read. |
 | `cache.ttlHours` | integer ≥ 0 | `24` | Age after which a cached response is fetched again. `--offline` uses only responses younger than this; older ones count as missing. |
 
 `--no-cache` bypasses the cache for one run. `vendor/bin/excubia cache:clear` deletes the cache entries (only files named like cache entries).

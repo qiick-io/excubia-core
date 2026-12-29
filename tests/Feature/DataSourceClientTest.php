@@ -230,6 +230,66 @@ it('drops Authorization when a GET redirect leaves the original host', function 
         ->and($authorizationByUrl['https://example.test/data'] ?? 'missing')->not->toContain('secret-token');
 });
 
+it('resolves relative GET redirects as RFC 3986 does', function (string $location, string $expectedUrl) {
+    $requestedUrls = [];
+    $client = new SymfonyHttpClientService(new MockHttpClient(function (string $method, string $url) use (&$requestedUrls, $location): MockResponse {
+        $requestedUrls[] = $url;
+
+        return count($requestedUrls) === 1
+            ? new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location' => $location]])
+            : new MockResponse('{"ok":true}', ['http_code' => 200]);
+    }));
+
+    $client->getJson('https://registry.example.test/api/v1/packages?page=1');
+
+    expect($requestedUrls[1] ?? null)->toBe($expectedUrl);
+})->with([
+    'query only keeps the whole path' => ['?page=2', 'https://registry.example.test/api/v1/packages?page=2'],
+    'relative path replaces the last segment' => ['versions', 'https://registry.example.test/api/v1/versions'],
+    'dot segments' => ['../v2/./packages', 'https://registry.example.test/api/v2/packages'],
+    'absolute path' => ['/other', 'https://registry.example.test/other'],
+    'network path' => ['//mirror.example.test/data', 'https://mirror.example.test/data'],
+    'fragment only keeps the query' => ['#top', 'https://registry.example.test/api/v1/packages?page=1'],
+]);
+
+it('drops credential headers in any spelling when a redirect changes scheme, host or port', function (string $location) {
+    $headersByUrl = [];
+    $client = new SymfonyHttpClientService(new MockHttpClient(function (string $method, string $url, array $options) use (&$headersByUrl, $location): MockResponse {
+        $headersByUrl[$url] = implode("\n", $options['headers'] ?? []);
+
+        return count($headersByUrl) === 1
+            ? new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location' => $location]])
+            : new MockResponse('{"ok":true}', ['http_code' => 200]);
+    }));
+
+    $client->getJson('https://api.example.test/data', [], ['AUTHORIZATION' => 'Bearer secret-token', 'cookie' => 'session=secret-cookie', 'Proxy-authorization' => 'Basic secret-proxy', 'Accept' => 'application/json']);
+    $redirectedHeaders = array_values($headersByUrl)[1] ?? '';
+
+    expect(array_values($headersByUrl)[0])->toContain('secret-token')
+        ->and($redirectedHeaders)->not->toContain('secret-token')
+        ->and($redirectedHeaders)->not->toContain('secret-cookie')
+        ->and($redirectedHeaders)->not->toContain('secret-proxy')
+        ->and($redirectedHeaders)->toContain('application/json');
+})->with([
+    'other port' => ['https://api.example.test:8443/data'],
+    'other host' => ['https://cdn.example.test/data'],
+]);
+
+it('keeps credentials on a redirect to the same origin, the default port written out', function () {
+    $headersByUrl = [];
+    $client = new SymfonyHttpClientService(new MockHttpClient(function (string $method, string $url, array $options) use (&$headersByUrl): MockResponse {
+        $headersByUrl[$url] = implode("\n", $options['headers'] ?? []);
+
+        return count($headersByUrl) === 1
+            ? new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location' => 'https://API.example.test:443/moved']])
+            : new MockResponse('{"ok":true}', ['http_code' => 200]);
+    }));
+
+    $client->getJson('https://api.example.test/data', [], ['Authorization' => 'Bearer secret-token']);
+
+    expect(array_values($headersByUrl)[1] ?? '')->toContain('secret-token');
+});
+
 it('refuses a GET redirect to plain HTTP', function () {
     $client = new SymfonyHttpClientService(new MockHttpClient([
         new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location' => 'http://elsewhere.example.test/data']]),
@@ -417,14 +477,56 @@ it('ignores a cache entry that the scanned repository tracks', function () {
     mkdir($cache);
     $cacheKey = 'https://endoflife.date/api/php.json';
     $cacheFile = $cache.'/'.hash('sha256', $cacheKey).'.json';
+    $planted = json_encode(['storedAt' => gmdate(DATE_ATOM), 'body' => [['cycle' => 'planted']]], JSON_THROW_ON_ERROR);
+    file_put_contents($cacheFile, $planted);
+    writeGitIndex($project, ['cache/'.basename($cacheFile), 'composer.json']);
+
+    $client = new FakeHttpClient([$cacheKey => recorded('endoflife-php.json')]);
+    $cycles = (new EndOfLifeApiService($client, cacheIn($cache)))->cycles('php');
+
+    expect($client->calls)->toBe(1)
+        ->and($cycles[0]->cycle)->toBe('8.3')
+        ->and(file_get_contents($cacheFile))->toBe($planted);
+});
+
+it('treats an index it cannot fully read as tracking the cache entry', function (bool $isSha256, array $extensions) {
+    $project = temporaryProject(['composer.json' => '{}']);
+    $cache = $project.'/cache';
+    mkdir($cache);
+    $cacheKey = 'https://endoflife.date/api/php.json';
+    $cacheFile = $cache.'/'.hash('sha256', $cacheKey).'.json';
     file_put_contents($cacheFile, json_encode(['storedAt' => gmdate(DATE_ATOM), 'body' => [['cycle' => 'planted']]], JSON_THROW_ON_ERROR));
-    initialiseGitIndex($project, shouldTrackCache: true);
+    writeGitIndex($project, $isSha256 ? ['cache/'.basename($cacheFile)] : ['composer.json'], $isSha256, $extensions);
 
     $client = new FakeHttpClient([$cacheKey => recorded('endoflife-php.json')]);
     $cycles = (new EndOfLifeApiService($client, cacheIn($cache)))->cycles('php');
 
     expect($client->calls)->toBe(1)
         ->and($cycles[0]->cycle)->toBe('8.3');
+})->with([
+    'SHA-256 object ids' => [true, []],
+    'split index' => [false, ['link' => str_repeat("\x22", 20)]],
+    'sparse index' => [false, ['sdir' => '']],
+]);
+
+it('neither reads nor writes through a symlink at the cache entry path', function () {
+    $project = temporaryProject(['composer.json' => '{}']);
+    $cache = $project.'/cache';
+    mkdir($cache, 0700);
+    $cacheKey = 'https://endoflife.date/api/php.json';
+    $cacheFile = $cache.'/'.hash('sha256', $cacheKey).'.json';
+    $target = $project.'/elsewhere.json';
+    $planted = json_encode(['storedAt' => gmdate(DATE_ATOM), 'body' => [['cycle' => 'planted']]], JSON_THROW_ON_ERROR);
+    file_put_contents($target, $planted);
+    symlink($target, $cacheFile);
+
+    $client = new FakeHttpClient([$cacheKey => recorded('endoflife-php.json')]);
+    $cycles = (new EndOfLifeApiService($client, cacheIn($cache)))->cycles('php');
+
+    expect($client->calls)->toBe(1)
+        ->and($cycles[0]->cycle)->toBe('8.3')
+        ->and(is_link($cacheFile))->toBeTrue()
+        ->and(file_get_contents($target))->toBe($planted);
 });
 
 it('still reads an untracked cache restore inside a git checkout', function () {
@@ -433,7 +535,7 @@ it('still reads an untracked cache restore inside a git checkout', function () {
     mkdir($cache);
     $cacheKey = 'https://endoflife.date/api/php.json';
     $cacheFile = $cache.'/'.hash('sha256', $cacheKey).'.json';
-    initialiseGitIndex($project, shouldTrackCache: false);
+    writeGitIndex($project, ['composer.json']);
     file_put_contents($cacheFile, json_encode(['storedAt' => gmdate(DATE_ATOM), 'body' => recorded('endoflife-php.json')], JSON_THROW_ON_ERROR));
 
     $client = new FakeHttpClient([]);
@@ -510,28 +612,36 @@ return true;
     }
 });
 
-function initialiseGitIndex(string $project, bool $shouldTrackCache): void
-{
-    runGit($project, ['git', 'init', '-b', 'main']);
-
-    if ($shouldTrackCache) {
-        runGit($project, ['git', 'add', 'cache']);
-    } else {
-        runGit($project, ['git', 'add', 'composer.json']);
-    }
-}
-
 /**
- * @param  list<string>  $command
+ * Write `.git/index` in PHP, so the tests need no git process. Stat data is
+ * zero and object ids are filler: the reader only looks at entry names.
+ *
+ * @param  list<string>  $trackedPaths
+ * @param  array<string, string>  $extensions  signature => data, written after the entries
  */
-function runGit(string $project, array $command): void
+function writeGitIndex(string $project, array $trackedPaths, bool $isSha256 = false, array $extensions = []): void
 {
-    $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $project);
-    expect($process)->not->toBeFalse();
-    $output = stream_get_contents($pipes[1]).stream_get_contents($pipes[2]);
-    fclose($pipes[1]);
-    fclose($pipes[2]);
-    expect(proc_close($process))->toBe(0, $output);
+    $hashLength = $isSha256 ? 32 : 20;
+    $gitDirectory = $project.'/.git';
+
+    if (! is_dir($gitDirectory)) {
+        mkdir($gitDirectory);
+    }
+
+    file_put_contents($gitDirectory.'/config', $isSha256 ? "[core]\n\trepositoryformatversion = 1\n[extensions]\n\tobjectFormat = sha256\n" : "[core]\n\trepositoryformatversion = 0\n");
+    sort($trackedPaths);
+    $index = 'DIRC'.pack('N', 2).pack('N', count($trackedPaths));
+
+    foreach ($trackedPaths as $trackedPath) {
+        $entry = str_repeat("\0", 40).str_repeat("\x11", $hashLength).pack('n', min(strlen($trackedPath), 0x0FFF)).$trackedPath;
+        $index .= $entry.str_repeat("\0", 8 - (strlen($entry) % 8));
+    }
+
+    foreach ($extensions as $signature => $data) {
+        $index .= $signature.pack('N', strlen($data)).$data;
+    }
+
+    file_put_contents($gitDirectory.'/index', $index.substr(hash($isSha256 ? 'sha256' : 'sha1', $index, true), 0, $hashLength));
 }
 
 function firstNonLoopbackIpv4(): string

@@ -225,7 +225,8 @@ final class YamlSubsetParser
             $rest .= ' '.$deeperLine['text'];
         }
 
-        return $this->inlineValue($rest, $lineNumber, $depth);
+        // An inline value sits one level below its key, like a block value; only collections count against the cap.
+        return $this->inlineValue($rest, $lineNumber, $depth + 1);
     }
 
     /**
@@ -292,8 +293,6 @@ final class YamlSubsetParser
      */
     private function flowValue(string $text, int &$offset, int $lineNumber, string $terminators, int $depth): mixed
     {
-        $this->guardDepth($depth, $lineNumber);
-
         while ($offset < strlen($text) && $text[$offset] === ' ') {
             $offset++;
         }

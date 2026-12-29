@@ -59,14 +59,17 @@ final class ExceptionPayloadService
         '/\b(resolve host\s*:?\s*|host(?:name)?\s*[:=]\s*|getaddrinfo for\s+|translate host name\s+|server at\s+)(["\']?)[a-z0-9][\w-]*(?:\.[\w-]+)*/i' => '$1$2[host]',
         // Quoted database user names (`password authentication failed for user "alice"`).
         '/\b((?:database )?user(?: name)?\s+)(["\'])[^"\']+\2/i' => '$1$2[masked]$2',
-        // Bare `host:port` forms that are not part of a URL, including single-label service hosts.
+        // Bare dotted `host:port` forms that are not part of a URL.
         '/(?<![:\w.\/])(?:[a-z0-9](?:[\w-]*[a-z0-9])?\.)+[a-z]{2,}:\d{2,5}\b/i' => '[host]',
-        '/(?<![:\w.\/-])[a-z][a-z0-9_-]*:\d{2,5}\b/i' => '[host]',
+        // Single-label `host:port` only after a connection word (`dial tcp redis:6379`, `connect to db:5432`), so `command:42` and `offset:42` stay readable.
+        '/\b((?:tcp|udp|connect(?:ion|ing|ed)?(?:\s+(?:to|refused))?|server(?:\s+at)?|host|address|endpoint)\s+)(["\']?)[a-z][a-z0-9_-]*:\d{2,5}\b/i' => '$1$2[host]',
         // `key=value`, `key: value` and `'key' => 'value'`; a quoted value is masked whole, spaces included.
         '/\b([\w-]*(?:pass|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|auth|signature|credentials?|cookie|session|dsn)[\w-]*)(["\']?\s*(?:=>|[=:])\s*)(?:(["\'])(?![\[?])[^"\'\n]*\3?|(?!(?:Bearer|Basic)\b|\[|\?|>)[^\s"\',;&)]+)/i' => '$1$2$3[masked]$3',
-        // Strong key words followed by whitespace and a value that looks like a secret (has a digit).
+        // Compound credential names followed by whitespace: any value, letters only too (`client_secret hunter`), unless it is a diagnostic word.
+        '/\b((?:client|app|consumer|secret|api|access|private|auth|refresh|bearer)[_-]?(?:secret|key|token)\s+)(?!(?:is|was|are|not|missing|invalid|expired|required|must|cannot|has|have|for|and|or|the|of|in|on|to|from|with|without)\b)(?![\[=:])[^\s,;]+/i' => '$1[masked]',
+        // Plain key words followed by whitespace and a value that looks like a secret (has a digit).
         // Letter-only diagnostics such as `unexpected token SELECT` and `password authentication failed` stay.
-        '/\b((?:client[_-]?secret|api[_-]?key|access[_-]?key|private[_-]?key|password|passwd|secret|token)\s+)(?![\[=:])(?=[^\s,;]*\d)[^\s,;]+/i' => '$1[masked]',
+        '/\b((?:password|passwd|secret|token)\s+)(?![\[=:])(?=[^\s,;]*\d)[^\s,;]+/i' => '$1[masked]',
         '/[\w.%+\-\p{L}]+@[\w\-]+(?:\.[\w\-]+)+/u' => '[email]',
         '/(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])/' => '[ip]',
         '/(?<![\w:])(?:(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}:){0,6}[0-9a-f]{0,4}::(?:[0-9a-f]{1,4}:){0,6}[0-9a-f]{0,4})(?![\w:(])/i' => '[ip]',
@@ -292,7 +295,9 @@ final class ExceptionPayloadService
         $position = strpos($message, ' (Connection: ');
         $driverMessage = $position === false ? '' : substr($message, 0, $position);
 
-        return $driverMessage.' (Connection: '.$throwable->getConnectionName().', SQL: '.RuntimeCollectorService::maskSql($throwable->getSql()).')';
+        $driver = config('database.connections.'.$throwable->getConnectionName().'.driver');
+
+        return $driverMessage.' (Connection: '.$throwable->getConnectionName().', SQL: '.RuntimeCollectorService::maskSql($throwable->getSql(), is_string($driver) ? $driver : null).')';
     }
 
     /**

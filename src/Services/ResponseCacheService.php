@@ -18,9 +18,10 @@ use Qiick\Excubia\Exceptions\InvalidConfigurationException;
  * location is trusted only when it is a real directory owned by the current
  * user and not writable by others; otherwise the cache is skipped, so another
  * local user cannot plant responses (hiding advisories) or point it at their
- * choice of directory with a symlink. A cache file listed in the scanned
- * repository's git index is ignored; the index is read directly, without
- * running git. The cache key is a hash of the request identity. Headers,
+ * choice of directory with a symlink. A cache file that is a symlink or is
+ * listed in the scanned repository's git index is neither read nor written;
+ * the index is read directly, without running git, and a layout this reader
+ * does not follow (split or sparse) counts as listing the file. The cache key is a hash of the request identity. Headers,
  * including a GitHub token, are not part of the key and are not written.
  * Only files named like a cache key are ever deleted.
  *
@@ -129,7 +130,7 @@ final class ResponseCacheService
     {
         $path = $this->path($cacheKey);
 
-        if (! is_file($path) || $this->isRepositoryProvided($path)) {
+        if (! $this->isSafeEntry($path) || ! is_file($path)) {
             return null;
         }
 
@@ -179,14 +180,50 @@ final class ResponseCacheService
             return;
         }
 
+        $path = $this->path($cacheKey);
+
+        if (! $this->isSafeEntry($path)) {
+            return;
+        }
+
         $payload = json_encode([
             'storedAt' => $response->fetchedAt->format(DateTimeImmutable::ATOM),
             'body' => $response->body,
         ], JSON_THROW_ON_ERROR);
 
-        if (file_put_contents($this->path($cacheKey), $payload) === false) {
+        // Written beside the entry and renamed over it: a symlink planted at the path is replaced, never followed.
+        $temporaryPath = $path.'.'.bin2hex(random_bytes(6)).'.tmp';
+
+        if (file_put_contents($temporaryPath, $payload) === false || ! rename($temporaryPath, $path)) {
+            if (is_file($temporaryPath)) {
+                unlink($temporaryPath);
+            }
+
             throw new InvalidConfigurationException('The response cache could not be written.');
         }
+    }
+
+    /**
+     * An entry path may be read or written only when it is absent or a
+     * regular file that the scanned repository does not track: a symlink
+     * there could point at a planted response or at a file to overwrite,
+     * and a tracked file is part of the checkout, not of the cache.
+     *
+     * @internal
+     */
+    private function isSafeEntry(string $path): bool
+    {
+        clearstatcache(true, $path);
+
+        if (is_link($path)) {
+            return false;
+        }
+
+        if (file_exists($path) && ! is_file($path)) {
+            return false;
+        }
+
+        return ! $this->isRepositoryProvided($path);
     }
 
     /** @internal */
@@ -254,11 +291,12 @@ final class ResponseCacheService
      */
     private function isRepositoryProvided(string $path): bool
     {
-        $resolved = realpath($path);
-        $resolved = $resolved === false ? $path : $resolved;
+        // Only the directory is resolved: the index lists the entry path itself, and a symlinked entry is already refused.
+        $resolvedDirectory = realpath(dirname($path));
+        $resolved = ($resolvedDirectory === false ? dirname($path) : $resolvedDirectory).DIRECTORY_SEPARATOR.basename($path);
         $cursor = dirname($resolved);
 
-        while ($cursor !== '/' && $cursor !== '.' && $cursor !== '') {
+        while ($cursor !== '/' && $cursor !== '.') {
             $gitDirectory = $this->gitDirectory($cursor);
 
             if ($gitDirectory !== null) {
@@ -347,15 +385,18 @@ final class ResponseCacheService
         $length = strlen($contents);
         $relativePath = str_replace('\\', '/', $relativePath);
         $previousName = '';
+        // Each entry is 40 bytes of stat data, the object id, then 2 bytes of flags.
+        $hashLength = $this->objectIdLength($gitDirectory);
+        $flagsOffset = 40 + $hashLength;
 
         for ($entry = 0; $entry < $count; $entry++) {
             $entryStart = $offset;
 
-            if ($offset + 62 > $length) {
+            if ($offset + $flagsOffset + 2 > $length) {
                 return true;
             }
 
-            $unpackedFlags = unpack('n', substr($contents, $offset + 60, 2));
+            $unpackedFlags = unpack('n', substr($contents, $offset + $flagsOffset, 2));
             $flagsValue = is_array($unpackedFlags) ? $unpackedFlags[1] : 0;
             $flags = is_int($flagsValue) ? $flagsValue : 0;
             $nameLength = $flags & 0x0FFF;
@@ -405,7 +446,61 @@ final class ResponseCacheService
             $previousName = $name;
         }
 
-        return false;
+        return $this->hasUnsupportedIndexExtension($contents, $offset, $hashLength);
+    }
+
+    /**
+     * True when the index keeps entries outside this file, which this reader
+     * does not follow: a split index (`link`, the rest is in a shared index)
+     * or a sparse index (`sdir`, one entry stands for a whole directory). A
+     * malformed extension list counts as unsupported too.
+     *
+     * @internal
+     */
+    private function hasUnsupportedIndexExtension(string $contents, int $offset, int $hashLength): bool
+    {
+        $extensionsEnd = strlen($contents) - $hashLength;
+
+        while ($offset < $extensionsEnd) {
+            if ($offset + 8 > $extensionsEnd) {
+                return true;
+            }
+
+            $signature = substr($contents, $offset, 4);
+            $unpackedSize = unpack('N', substr($contents, $offset + 4, 4));
+            $sizeValue = is_array($unpackedSize) ? $unpackedSize[1] : null;
+
+            if ($signature === 'link' || $signature === 'sdir' || ! is_int($sizeValue)) {
+                return true;
+            }
+
+            $offset += 8 + $sizeValue;
+        }
+
+        return $offset !== $extensionsEnd;
+    }
+
+    /**
+     * 32 bytes in a SHA-256 repository (`extensions.objectFormat`), else 20.
+     * A linked worktree reads the configuration of its common directory.
+     *
+     * @internal
+     */
+    private function objectIdLength(string $gitDirectory): int
+    {
+        $commonDirectoryFile = $gitDirectory.DIRECTORY_SEPARATOR.'commondir';
+        $configDirectory = $gitDirectory;
+
+        if (is_file($commonDirectoryFile)) {
+            $commonDirectory = trim((string) file_get_contents($commonDirectoryFile));
+            $isAbsolute = str_starts_with($commonDirectory, '/') || preg_match('#^[A-Za-z]:[\\\\/]#', $commonDirectory) === 1;
+            $configDirectory = $isAbsolute ? $commonDirectory : $gitDirectory.DIRECTORY_SEPARATOR.$commonDirectory;
+        }
+
+        $configPath = $configDirectory.DIRECTORY_SEPARATOR.'config';
+        $config = is_file($configPath) ? (string) file_get_contents($configPath) : '';
+
+        return preg_match('/^\s*objectformat\s*=\s*sha256\s*$/mi', $config) === 1 ? 32 : 20;
     }
 
     /**

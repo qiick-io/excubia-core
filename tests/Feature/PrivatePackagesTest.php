@@ -272,6 +272,21 @@ it('matches privacy.skipPackages globs on the whole name, case-insensitively', f
     'star crosses the slash' => ['*billing*', 'acme/billing-core', true],
 ]);
 
+it('skips the package when a privacy.skipPackages glob cannot be evaluated', function () {
+    // Without JIT, the backtrack limit applies; the pattern is new, so no JIT-compiled copy is cached.
+    $previousJit = ini_set('pcre.jit', '0');
+    $previousLimit = ini_set('pcre.backtrack_limit', '1');
+
+    try {
+        // A nonmatching wildcard needs backtracking, so the regex engine fails instead of answering.
+        expect(ExcubiaConfigurationData::matchesGlob('unevaluable*b*c', 'unevaluable'.str_repeat('ab', 50).'cx'))->toBeTrue()
+            ->and(preg_last_error())->toBe(PREG_BACKTRACK_LIMIT_ERROR);
+    } finally {
+        ini_set('pcre.backtrack_limit', (string) $previousLimit);
+        ini_set('pcre.jit', (string) $previousJit);
+    }
+});
+
 it('loads privacy.skipPackages and defaults it to an empty list', function () {
     $loader = new ExcubiaConfigurationLoader;
 

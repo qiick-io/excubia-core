@@ -105,6 +105,11 @@ it('masks a corpus of real-looking messages so no secret survives', function (st
     'diagnostic words after token and password' => ['Parse failed: unexpected token SELECT; password authentication failed', [], ['unexpected token SELECT', 'password authentication failed']],
     'single-label host and port' => ['dial tcp redis:6379 failed', ['redis:6379'], ['[host]']],
     'driver apostrophe stays readable' => ["SQLSTATE[42S02]: Base table or view not found: 1146 Can't find table 'shop.users'", ['shop.users'], ["Can't find table"]],
+    'letter-only values after compound credential names' => ['oauth failed: client_secret hunter, api_key letmein and access-token opensesame', ['hunter', 'letmein', 'opensesame'], ['client_secret [masked]', 'api_key [masked]', 'access-token [masked]']],
+    'diagnostic words after compound credential names stay' => ['config error: api_key is missing and client_secret not set', [], ['api_key is missing', 'client_secret not set']],
+    'single-label host after a connection word' => ['php_network_getaddresses failed; connection refused redis:6379; connect to db:5432', ['redis:6379', 'db:5432'], ['connection refused [host]', 'connect to [host]']],
+    'command names and offsets stay readable' => ['Failed in command:42 at offset:17', [], ['command:42', 'offset:17']],
+    'SQL national and escape strings' => ["SQLSTATE[HY000]: name = N'alice-secret' or note = E'bob\\'s-secret'", ['alice-secret', 'bob'], ['name = ? or note = ?']],
     'MySQL escaped quote then email' => ["SQLSTATE[HY000]: name = 'it\\'s-secret' and email = 'alice@x.com'", ["it\\'s-secret", 'alice@x.com'], ['name = ? and email = ?']],
 ]);
 

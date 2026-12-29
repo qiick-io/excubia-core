@@ -312,7 +312,7 @@ it('ignores queries below the threshold', function () {
 });
 
 it('masks quoted literals and truncates long SQL', function () {
-    expect(RuntimeCollectorService::maskSql("update users set name = 'O''Brien', note = 'ab' where id = ?"))
+    expect(RuntimeCollectorService::maskSql("update users set name = 'O''Brien', note = 'a\\'b' where id = ?"))
         ->toBe('update users set name = ?, note = ? where id = ?')
         ->and(mb_strlen(RuntimeCollectorService::maskSql(str_repeat('x', 5000))))->toBe(RuntimeCollectorService::MAX_SQL_LENGTH);
 });
@@ -329,6 +329,23 @@ it('masks SQL comments, exponent numbers and quotes that used to pair wrongly', 
     'exponent' => ['select 1e10, 1.5e-2 from dual', 'select ?, ? from dual'],
     'leading and trailing decimal exponents' => ['select .5e2, 1.e2 from dual', 'select ?, ? from dual'],
     'hex inside an identifier' => ['select metric_0x10 from samples', 'select metric_0x10 from samples'],
+    'MySQL national string' => ["select * from users where name = N'alice-secret'", 'select * from users where name = ?'],
+    'PostgreSQL escape string' => ["select * from users where name = E'alice\\'s-secret' and id = 1", 'select * from users where name = ? and id = ?'],
+    'charset introducer' => ["select _utf8mb4'alice-secret' from dual", 'select ? from dual'],
+    'MySQL escaped quote then a space' => ["select * from notes where body = 'it\\' s-secret' and email = 'alice@x.com'", 'select * from notes where body = ? and email = ?'],
+    'PostgreSQL path then concatenation' => ["select 'C:\\'||'alice-secret' from files", 'select ?||? from files'],
+]);
+
+it('masks SQL with the escaping rules of the connection driver', function (string $driver, string $sql, string $expected) {
+    expect(RuntimeCollectorService::maskSql($sql, $driver))->toBe($expected);
+})->with([
+    'MySQL escaped quote then a space' => ['mysql', "select 'it\\' s-secret', 'alice@x.com'", 'select ?, ?'],
+    'MySQL escaped backslash' => ['mysql', "select 'C:\\\\' and email = 'alice@x.com'", 'select ? and email = ?'],
+    'MySQL double-quoted string' => ['mariadb', 'select * from users where email = "alice@x.com"', 'select * from users where email = ?'],
+    'PostgreSQL path then concatenation' => ['pgsql', "select 'C:\\'||' s-secret' from files", 'select ?||? from files'],
+    'PostgreSQL escape string' => ['pgsql', "select E'it\\' s-secret', 'alice@x.com'", 'select ?, ?'],
+    'PostgreSQL identifier stays' => ['pgsql', 'select "it\'s" from users', 'select "it\'s" from users'],
+    'SQLite backslash is plain' => ['sqlite', "select 'a\\', 'alice@x.com'", 'select ?, ?'],
 ]);
 
 it('masks inline numeric, hex and dollar-quoted literals', function (string $sql, string $expected) {

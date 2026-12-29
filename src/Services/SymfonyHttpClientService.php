@@ -296,7 +296,7 @@ final class SymfonyHttpClientService implements HttpClientContract
                     }
 
                     if (self::redirectChangesOrigin($currentUrl, $nextUrl)) {
-                        unset($headers['Authorization'], $headers['authorization'], $headers['Proxy-Authorization'], $headers['proxy-authorization']);
+                        $headers = self::withoutCredentialHeaders($headers);
                     }
 
                     $currentUrl = $nextUrl;
@@ -354,44 +354,138 @@ final class SymfonyHttpClientService implements HttpClientContract
     }
 
     /**
-     * Resolve a Location header against the URL that returned it.
+     * Resolve a Location header against the URL that returned it, as
+     * RFC 3986 section 5.2.2 does: a query-only reference keeps the whole
+     * base path, a relative path replaces only the last segment, and dot
+     * segments are removed. The fragment is dropped; it is never sent.
      *
      * @internal
      */
     private static function resolveRedirectUrl(string $currentUrl, string $location): string
     {
-        if (preg_match('#^[a-z][a-z0-9+.-]*://#i', $location) === 1) {
-            return $location;
+        $base = self::urlComponents($currentUrl);
+        $reference = self::urlComponents($location);
+
+        if ($reference['scheme'] !== null) {
+            return $reference['scheme'].'://'.$reference['authority'].self::withoutDotSegments($reference['path']).self::queryPart($reference['query']);
         }
 
-        $parts = parse_url($currentUrl);
-        $scheme = is_string($parts['scheme'] ?? null) ? $parts['scheme'] : 'https';
-        $host = is_string($parts['host'] ?? null) ? $parts['host'] : '';
-        $port = isset($parts['port']) ? ':'.$parts['port'] : '';
-        $origin = $scheme.'://'.$host.$port;
+        $origin = $base['scheme'].'://';
 
-        if (str_starts_with($location, '//')) {
-            return $scheme.':'.$location;
+        if ($reference['authority'] !== null) {
+            return $origin.$reference['authority'].self::withoutDotSegments($reference['path']).self::queryPart($reference['query']);
         }
 
-        if (str_starts_with($location, '/')) {
-            return $origin.$location;
+        $origin .= $base['authority'];
+
+        if ($reference['path'] === '') {
+            return $origin.$base['path'].self::queryPart($reference['query'] ?? $base['query']);
         }
 
-        $path = is_string($parts['path'] ?? null) ? $parts['path'] : '/';
-        $directory = str_contains($path, '/') ? substr($path, 0, (int) strrpos($path, '/') + 1) : '/';
+        if (str_starts_with($reference['path'], '/')) {
+            return $origin.self::withoutDotSegments($reference['path']).self::queryPart($reference['query']);
+        }
 
-        return $origin.$directory.$location;
+        $baseDirectory = $base['authority'] !== '' && $base['path'] === '' ? '/' : substr($base['path'], 0, (int) strrpos($base['path'], '/') + 1);
+
+        return $origin.self::withoutDotSegments($baseDirectory.$reference['path']).self::queryPart($reference['query']);
     }
 
     /**
-     * True when a redirect leaves the scheme or host that received the token.
+     * The components of a URI reference (RFC 3986 appendix B). Scheme,
+     * authority and query are null when absent, so an empty query (`?`)
+     * stays distinct from none.
+     *
+     * @return array{scheme: string|null, authority: string|null, path: string, query: string|null}
+     *
+     * @internal
+     */
+    private static function urlComponents(string $url): array
+    {
+        preg_match('#^(?:([^:/?\#]+):)?(?://([^/?\#]*))?([^?\#]*)(?:\?([^\#]*))?#', $url, $matches, PREG_UNMATCHED_AS_NULL);
+
+        return [
+            'scheme' => isset($matches[1]) ? strtolower($matches[1]) : null,
+            'authority' => $matches[2] ?? null,
+            'path' => $matches[3] ?? '',
+            'query' => $matches[4] ?? null,
+        ];
+    }
+
+    /** @internal */
+    private static function queryPart(?string $query): string
+    {
+        return $query === null ? '' : '?'.$query;
+    }
+
+    /**
+     * RFC 3986 section 5.2.4: `.` and `..` segments removed from a path.
+     *
+     * @internal
+     */
+    private static function withoutDotSegments(string $path): string
+    {
+        $output = [];
+        $segments = explode('/', $path);
+        $lastIndex = count($segments) - 1;
+
+        foreach ($segments as $position => $segment) {
+            if ($segment === '.' || $segment === '..') {
+                if ($segment === '..' && count($output) > 1) {
+                    array_pop($output);
+                }
+
+                // A trailing `.` or `..` still ends the path with a slash.
+                if ($position === $lastIndex) {
+                    $output[] = '';
+                }
+
+                continue;
+            }
+
+            $output[] = $segment;
+        }
+
+        return implode('/', $output);
+    }
+
+    /**
+     * True when a redirect changes the scheme, host or effective port
+     * (443 for HTTPS, 80 for HTTP when none is written), so credentials
+     * meant for one origin are not sent to another.
      *
      * @internal
      */
     private static function redirectChangesOrigin(string $currentUrl, string $nextUrl): bool
     {
-        return strtolower((string) parse_url($currentUrl, PHP_URL_SCHEME)) !== strtolower((string) parse_url($nextUrl, PHP_URL_SCHEME))
-            || strtolower((string) parse_url($currentUrl, PHP_URL_HOST)) !== strtolower((string) parse_url($nextUrl, PHP_URL_HOST));
+        return self::origin($currentUrl) !== self::origin($nextUrl);
+    }
+
+    /** @internal */
+    private static function origin(string $url): string
+    {
+        $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+        $port = parse_url($url, PHP_URL_PORT);
+        $effectivePort = is_int($port) ? $port : ($scheme === 'http' ? 80 : 443);
+
+        return $scheme.'://'.strtolower((string) parse_url($url, PHP_URL_HOST)).':'.$effectivePort;
+    }
+
+    /**
+     * The headers without credentials, whatever their spelling:
+     * `Authorization`, `Proxy-Authorization` and `Cookie`.
+     *
+     * @param  array<string, string>  $headers
+     * @return array<string, string>
+     *
+     * @internal
+     */
+    private static function withoutCredentialHeaders(array $headers): array
+    {
+        return array_filter(
+            $headers,
+            static fn (string $name): bool => ! in_array(strtolower($name), ['authorization', 'proxy-authorization', 'cookie'], true),
+            ARRAY_FILTER_USE_KEY,
+        );
     }
 }

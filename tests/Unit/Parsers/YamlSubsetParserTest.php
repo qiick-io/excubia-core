@@ -136,3 +136,15 @@ it('counts block and flow nesting together against the depth cap', function () {
     expect(fn () => (new YamlSubsetParser)->parse(implode("\n", $yamlLines)."\n", 'test.yaml'))
         ->toThrow(InvalidConfigurationException::class, 'nests deeper than '.YamlSubsetParser::MAX_NESTING_DEPTH.' levels');
 });
+
+it('counts only collections against the depth cap, whether the innermost one is empty or holds a scalar', function (string $innermost) {
+    $atCap = 'a: '.str_repeat('[', YamlSubsetParser::MAX_NESTING_DEPTH - 1).$innermost.str_repeat(']', YamlSubsetParser::MAX_NESTING_DEPTH - 1);
+    $pastCap = 'a: '.str_repeat('[', YamlSubsetParser::MAX_NESTING_DEPTH).$innermost.str_repeat(']', YamlSubsetParser::MAX_NESTING_DEPTH);
+
+    expect((new YamlSubsetParser)->parse($atCap."\n", 'test.yaml'))->toHaveKey('a')
+        ->and(fn () => (new YamlSubsetParser)->parse($pastCap."\n", 'test.yaml'))
+        ->toThrow(InvalidConfigurationException::class, 'nests deeper than '.YamlSubsetParser::MAX_NESTING_DEPTH.' levels');
+})->with([
+    'empty innermost sequence' => [''],
+    'scalar in the innermost sequence' => ['1'],
+]);

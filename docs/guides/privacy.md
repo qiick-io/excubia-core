@@ -124,9 +124,9 @@ Masking, applied before anything is written to the local buffer, in this order:
 | JWTs | `[jwt]` |
 | `Bearer` / `Basic` credentials | `[token]` |
 | Any other `Authorization` / `Proxy-Authorization` value (`Token`, `Digest`, `AWS4-HMAC-SHA256`…) | `[masked]` |
-| Host names after `host:`, `hostname=`, `resolve host`, `getaddrinfo for`, `translate host name` or `server at`, and bare `host:port` forms | `[host]` |
+| Host names after `host:`, `hostname=`, `resolve host`, `getaddrinfo for`, `translate host name` or `server at`, dotted `host:port` forms, and single-label `host:port` forms after a connection word (`tcp`, `connect to`) | `[host]` |
 | Quoted database user names | `[masked]` |
-| `password=`, `secret:`, `token=`, `api_key=` and similar values, and a strong key word followed by whitespace when the value contains a digit | `[masked]` |
+| `password=`, `secret:`, `token=`, `api_key=` and similar values, the value after a compound credential name and whitespace (`client_secret hunter`), and the value after `password`, `secret` or `token` and whitespace when it contains a digit | `[masked]` |
 | Emails, including non-ASCII local parts | `[email]` |
 | IPv4 and IPv6 addresses | `[ip]` |
 | UUIDs | `[uuid]` |

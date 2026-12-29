@@ -811,7 +811,7 @@ final class RuntimeCollectorService
     {
         $this->guard(function () use ($event): void {
             if ($this->isCountingQueryShapes) {
-                $this->countQueryShape($event->sql, (string) $event->connectionName);
+                $this->countQueryShape($event->sql, (string) $event->connectionName, $event->connection->getDriverName());
             }
 
             if ($event->time < $this->configuration->slowQueryThresholdMs || ! $this->shouldRecord(RuntimeTypeEnum::SlowQuery)) {
@@ -819,7 +819,7 @@ final class RuntimeCollectorService
             }
 
             $this->add(RuntimeTypeEnum::SlowQuery, [
-                'sql' => self::maskSql($event->sql),
+                'sql' => self::maskSql($event->sql, $event->connection->getDriverName()),
                 'connection' => (string) $event->connectionName,
             ], (float) $event->time, false);
         });
@@ -871,19 +871,21 @@ final class RuntimeCollectorService
      *
      * @internal
      */
-    private function countQueryShape(string $sql, string $connection): void
+    private function countQueryShape(string $sql, string $connection, string $driver): void
     {
-        $normalised = $this->normalisedSql[$sql] ?? null;
+        // The driver is part of the key: the same text masks differently on MySQL and PostgreSQL.
+        $memoKey = $driver."\0".$sql;
+        $normalised = $this->normalisedSql[$memoKey] ?? null;
 
         if ($normalised === null) {
-            $normalised = self::normaliseSql($sql);
+            $normalised = self::normaliseSql($sql, $driver);
 
             if (strlen($sql) <= self::MAX_MEMOISED_SQL_LENGTH) {
                 if (count($this->normalisedSql) >= self::MAX_QUERY_SHAPES) {
                     $this->normalisedSql = [];
                 }
 
-                $this->normalisedSql[$sql] = $normalised;
+                $this->normalisedSql[$memoKey] = $normalised;
             }
         }
 
@@ -2846,20 +2848,22 @@ final class RuntimeCollectorService
      * because they can hold the same kind of data as bindings and each
      * distinct value would be a new aggregate: comments, dollar-quoted
      * bodies (`$$…$$`, `$tag$…$tag$`), hex literals (`X'…'`, `0x…`),
-     * single-quoted strings and standalone numbers (including exponents)
-     * all become `?`, and comments become a masked comment marker.
-     * Placeholders (`?`, `$1`) and identifiers with digits (`t1`, `col_2`)
-     * stay. Double-quoted and backtick-quoted
-     * text is left alone, numbers included: it is an identifier on
-     * PostgreSQL, SQLite and MySQL. A backslash escapes a quote only when
-     * that quote would otherwise continue a MySQL string; a PostgreSQL
-     * path such as `'C:\'` still ends at that quote.
+     * single-quoted strings (also `N'…'`, `E'…'`, `B'…'` and `_utf8mb4'…'`)
+     * and standalone numbers (including exponents) all become `?`, and
+     * comments become a masked comment marker. Placeholders (`?`, `$1`)
+     * and identifiers with digits (`t1`, `col_2`) stay. Backtick-quoted
+     * text is left alone, and so is double-quoted text except on MySQL,
+     * where it is a string. The connection `$driver` decides backslashes:
+     * they escape on MySQL and MariaDB and in PostgreSQL `E'…'` strings,
+     * and are plain characters on PostgreSQL, SQLite and SQL Server. With
+     * no known driver, `\'` ends the string only when the quotes after it
+     * still pair up, so both `'it\'s'` and `'C:\'` mask whole.
      *
      * @internal
      */
-    public static function maskSql(string $sql): string
+    public static function maskSql(string $sql, ?string $driver = null): string
     {
-        return mb_strimwidth(self::maskLiterals($sql), 0, self::MAX_SQL_LENGTH, '…');
+        return mb_strimwidth(self::maskLiterals($sql, $driver), 0, self::MAX_SQL_LENGTH, '…');
     }
 
     /**
@@ -2883,9 +2887,9 @@ final class RuntimeCollectorService
      *
      * @internal
      */
-    public static function normaliseSql(string $sql): string
+    public static function normaliseSql(string $sql, ?string $driver = null): string
     {
-        $collapsed = preg_replace('/\s+/', ' ', trim(self::maskLiterals($sql))) ?? '?';
+        $collapsed = preg_replace('/\s+/', ' ', trim(self::maskLiterals($sql, $driver))) ?? '?';
         $normalised = preg_replace('/\b(in) ?\( ?(?:\?|\$\d+)(?: ?, ?(?:\?|\$\d+))* ?\)/i', '$1 (…)', $collapsed) ?? $collapsed;
 
         return mb_strimwidth($normalised, 0, self::MAX_SQL_LENGTH, '…');
@@ -2896,9 +2900,9 @@ final class RuntimeCollectorService
      *
      * @internal
      */
-    private static function maskLiterals(string $sql): string
+    private static function maskLiterals(string $sql, ?string $driver): string
     {
-        return self::scanSql($sql, shouldMaskNumbers: true);
+        return self::scanSql($sql, shouldMaskNumbers: true, driver: $driver);
     }
 
     /**
@@ -2907,11 +2911,16 @@ final class RuntimeCollectorService
      *
      * @internal
      */
-    private static function scanSql(string $sql, bool $shouldMaskNumbers): string
+    private static function scanSql(string $sql, bool $shouldMaskNumbers, ?string $driver = null): string
     {
         $length = strlen($sql);
         $masked = '';
         $index = 0;
+        $isMysqlDialect = $driver === 'mysql' || $driver === 'mariadb';
+        $isStandardDialect = $driver === 'pgsql' || $driver === 'sqlite' || $driver === 'sqlsrv';
+        $totalQuotes = substr_count($sql, "'");
+        $quotesCounted = 0;
+        $countedUpTo = 0;
 
         while ($index < $length) {
             $character = $sql[$index];
@@ -2991,7 +3000,7 @@ final class RuntimeCollectorService
                 continue;
             }
 
-            if ($character === '"' || $character === '`') {
+            if (($character === '"' && ! $isMysqlDialect) || $character === '`') {
                 $masked .= $character;
                 $index++;
 
@@ -3017,27 +3026,36 @@ final class RuntimeCollectorService
                 continue;
             }
 
-            if ($character === "'" && ($index === 0 || ! self::isSqlIdentifierCharacter($sql[$index - 1]))) {
-                $masked .= '?';
+            $literalPrefix = $character === "'" ? self::stringLiteralPrefix($sql, $index) : null;
+
+            if ($literalPrefix !== null || ($character === '"' && $isMysqlDialect)) {
+                // MySQL escapes with a backslash; standard SQL does not, except in PostgreSQL `E'…'` strings.
+                $escapesWithBackslash = $isMysqlDialect || strtolower($literalPrefix ?? '') === 'e' ? true : ($isStandardDialect ? false : null);
+                $masked = substr($masked, 0, strlen($masked) - strlen($literalPrefix ?? '')).'?';
                 $index++;
 
                 while ($index < $length) {
-                    if ($sql[$index] === '\\' && ($sql[$index + 1] ?? '') === "'") {
-                        $afterEscapedQuote = $sql[$index + 2] ?? '';
+                    if ($sql[$index] === '\\' && $escapesWithBackslash !== false) {
+                        if ($escapesWithBackslash === true || ($sql[$index + 1] ?? '') !== $character) {
+                            $index += $escapesWithBackslash === true ? 2 : 1;
 
-                        if ($afterEscapedQuote === '' || ctype_space($afterEscapedQuote) || str_contains(',);', $afterEscapedQuote)) {
-                            $index += 2;
-
-                            break;
+                            continue;
                         }
 
+                        // Unknown dialect: `\'` closes the string when the quotes after it still pair up.
+                        $quotesCounted += substr_count($sql, $character, $countedUpTo, $index + 2 - $countedUpTo);
+                        $countedUpTo = $index + 2;
                         $index += 2;
+
+                        if (($totalQuotes - $quotesCounted) % 2 === 0) {
+                            break;
+                        }
 
                         continue;
                     }
 
-                    if ($sql[$index] === "'") {
-                        if (($sql[$index + 1] ?? '') === "'") {
+                    if ($sql[$index] === $character) {
+                        if (($sql[$index + 1] ?? '') === $character) {
                             $index += 2;
 
                             continue;
@@ -3140,6 +3158,27 @@ final class RuntimeCollectorService
         }
 
         return $cursor - $index;
+    }
+
+    /**
+     * The prefix of a string literal whose opening quote is at `$index`:
+     * `''` for a plain string, `N`, `E`, `B` or a MySQL charset introducer
+     * (`_utf8mb4`) for a prefixed one, or null when the quote follows any
+     * other word (`Can't`, `metric_x'`) and so does not open a literal.
+     *
+     * @internal
+     */
+    private static function stringLiteralPrefix(string $sql, int $index): ?string
+    {
+        $wordStart = $index;
+
+        while ($wordStart > 0 && self::isSqlIdentifierCharacter($sql[$wordStart - 1])) {
+            $wordStart--;
+        }
+
+        $word = substr($sql, $wordStart, $index - $wordStart);
+
+        return $word === '' || preg_match('/^(?:[neb]|_[a-z0-9]+)$/i', $word) === 1 ? $word : null;
     }
 
     /** @internal */
