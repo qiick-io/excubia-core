@@ -428,6 +428,7 @@ it('puts back the exit code file a scheduler inherited after its own task, for a
             ->and(glob($this->app->storagePath('excubia/tasks/*')))->toBe([$inherited]);
     } finally {
         unset($_SERVER['LARAVEL_CLOUD']);
+        unset($_ENV[RuntimeCollectorService::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE]);
         putenv(RuntimeCollectorService::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE);
     }
 });

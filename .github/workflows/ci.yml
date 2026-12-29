@@ -262,6 +262,10 @@ jobs:
         if: env.HAS_MUTATION_WORK == 'true'
         run: composer install --no-interaction --prefer-dist
 
+      - name: Check mutation score ratchet
+        if: env.HAS_MUTATION_WORK == 'true' && matrix.shard == 1
+        run: bash scripts/test-mutation-scores.sh
+
       - name: Pest mutate per class
         if: env.HAS_MUTATION_WORK == 'true'
         env:

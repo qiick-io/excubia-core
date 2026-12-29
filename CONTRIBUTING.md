@@ -10,3 +10,11 @@ Thanks for helping. The Composer package is `qiick/excubia-core`. Install it wit
 6. Code style: strict types, explicit role suffixes, readonly `*Data` classes, English docblocks that explain *why*, no abbreviations.
 7. Scope is defined by `docs/SPEC.md`. New features start as an issue labelled `needs-decision`. Feature freeze until 1.0.0 (#233): from 1.0.0-beta.4 on, only fixes land; no new check ids, runtime types, config keys or schema fields, and new feature issues go to the v1.1.0 milestone ([`docs/ROADMAP.md`](docs/ROADMAP.md)).
 8. Public contracts (report JSON, check ids, exit codes, CLI and Artisan commands and options, `excubia.json` schema and environment variables, push payloads, health endpoint, SARIF rule ids, GitHub Action inputs) are listed in [`docs/VERSIONING.md`](docs/VERSIONING.md). If your PR changes one, tick "Changes a public contract" in the PR template, say what changes in the summary, and update the schema and README and add a `changelog.d/` fragment in the same PR. Removals go through deprecation first.
+
+## Mutation testing in CI
+
+The mutation check requires at least 95% of mutants to be killed by tests for each PHP source file in `src/` that produces mutants. Pushes to `develop` and `main` run every class. Pull requests also run all classes when a test, dependency, or mutation input changes. For source-only changes, the shards run the changed classes. Example projects in `tests/Fixtures/Projects` remain inputs the tests can read.
+
+Each shard uploads `scores.tsv` with the source path, killed mutants and total mutants, plus its Pest logs. The score uses the exact killed-to-total ratio. Survivors, uncovered mutants and subprocess timeouts count toward the total. A failed unmodified suite or incomplete mutant execution fails the shard.
+
+[`scripts/mutation-baseline.tsv`](scripts/mutation-baseline.tsv) records temporary per-class exceptions measured when the gate was introduced. A class must stay at or above its recorded score. Remove its entry when it reaches 95%, stops producing mutants, or is removed. CI rejects new entries and lowered scores once the baseline is on the target branch.
