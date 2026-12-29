@@ -272,6 +272,8 @@ Unknown keys are a configuration error (exit `2`). Every key, type and default, 
 
 ## Guides
 
+The [documentation index](./docs/README.md) groups tutorials, guides, reference and explanations.
+
 - [Configuration reference](./docs/guides/configuration.md): every `excubia.json` key and environment variable.
 - [CI](./docs/guides/ci.md): the GitHub Action with code scanning, and any other CI.
 - [Push to excubia-app](./docs/guides/excubia-app.md): from the scheduler and after a deploy.
