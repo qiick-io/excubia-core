@@ -21,14 +21,15 @@ namespace Pest\Mutate\Repositories {
 
         public function getInitialTestSuiteDuration(): float
         {
-            return $this->initialTestSuiteDuration * 5 + \MAXIMUM_TEST_SECONDS;
+            return min($this->initialTestSuiteDuration * 5, 30) + \MAXIMUM_TEST_SECONDS;
         }
     }
 }
 
 namespace {
     const MAXIMUM_FILTER_BYTES = 30_000;
-    const MAXIMUM_TEST_SECONDS = 60;
+    // The full unmodified suite takes about 17 seconds and validates this per-test limit.
+    const MAXIMUM_TEST_SECONDS = 15;
 
     $temporaryRoot = getenv('MUTATION_TEMP_DIRECTORY');
 
