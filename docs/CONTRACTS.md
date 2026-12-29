@@ -17,6 +17,7 @@ The Laravel PHP API introduced in `1.0.0-rc.5` is an additive exception to the p
 | Artisan commands and options | `src/Laravel/ExcubiaCheckCommand.php`, `ExcubiaPushCommand.php`, `ExcubiaPushRuntimeCommand.php`, `ExcubiaHeartbeatCommand.php` | — | stable | `PublicContractsTest` (`artisan`), `tests/Laravel/ArtisanCommandsTest.php` |
 | Scheduled entries and the heartbeat cache keys | `src/Laravel/ExcubiaServiceProvider.php`, `src/Laravel/ExcubiaHeartbeatCommand.php`, `src/Laravel/QueueWorkerHeartbeatService.php` | — | stable | `tests/Laravel/ScheduleAndRouteContractTest.php` (`laravel`), `PublicContractsTest` (`artisan.heartbeatCacheKey`, `artisan.workerHeartbeatCacheKeyPrefix`) |
 | [Laravel PHP integration](./public-api.md) | `src/Laravel/LaravelReportService.php`, `src/Laravel/LocalTelemetryService.php`, `src/Data/LocalTelemetryOptionsData.php` | package version | introduced in `1.0.0-rc.5` | `tests/Laravel/LaravelIntegrationApiTest.php` (`phpApi`) |
+| [Laravel host sampling](#laravel-host-sampling) | `src/Contracts/DiskSpaceContract.php`, `src/Contracts/ServerResourcesContract.php` | package version | public PHP interfaces | `tests/Laravel/LaravelIntegrationApiTest.php` (`phpApi` and container bindings) |
 | `excubia.json` keys | [`excubia.schema.json`](../excubia.schema.json), `src/Configuration/ExcubiaConfigurationLoader.php` | `x-excubia-version` `1` | stable | `PublicContractsTest` (schema hash), `tests/Feature/ExcubiaConfigurationLoaderTest.php`, `DocumentationCoverageTest` |
 | Environment variables | `src/Console/PushCommand.php`, `src/Laravel/HealthEndpointService.php`, `src/Laravel/ExcubiaPushRuntimeCommand.php`, `src/Services/GitHubRepositoryApiService.php`, `src/Services/ReleaseService.php` | — | stable | `PublicContractsTest` (`environmentVariables`), `DocumentationCoverageTest` |
 | Push envelope and endpoints | [`docs/push-schema.json`](./push-schema.json), `src/Services/ReportPushService.php` | `protocolVersion` (`1`), schema `x-excubia-version` `1` | stable | `PublicContractsTest` (schema hash, `push`), `ReportSchemaTest`, `PushCommandTest` |
@@ -199,6 +200,20 @@ Inputs (default): `path` (`.`), `fail-on` (`critical`), `only` (empty), `skip` (
 ### Upgrade step `kind`
 
 `composer-advisory`, `npm-advisory`, `php-eol`, `next-major-blocked`, `laravel-eol`, `composer-abandoned`, `composer-stale`, `composer-patch`, `npm-patch`, `license-review`. Optional, additive fields from #276 (versions stay `1`, pre-release `v1.0.0-rc.2` per #88): each `upgradePlan` step adds `kind`, `targetMajor` and `packages` (`{name, ecosystem, installed, target}`) next to `stepNumber` and `message`, whose text is unchanged. Meanings are in `docs/SPEC.md` section 4 and the schema `description`. New kinds are appended; a consumer must accept a value it does not know, and treat a step without `kind` (a report from an older core) as message only.
+
+## Laravel host sampling
+
+Laravel apps can bind implementations of these interfaces in the application container to provide deterministic runtime samples. Disk readings concern the filesystem holding the directory passed by the sampler, which is the application's storage directory for server samples.
+
+| Interface | Method | Return value |
+| --- | --- | --- |
+| `Qiick\Excubia\Contracts\DiskSpaceContract` | `usedPercent(string $directory): ?int` | Whole percent used, rounded down, or `null` if unavailable. |
+| | `usage(string $directory): ?array` | `array{usedBytes: float, totalBytes: float}` in bytes, or `null` if unavailable. |
+| `Qiick\Excubia\Contracts\ServerResourcesContract` | `loadAverages(): ?array` | `array{0: float, 1: float, 2: float}` for the 1-, 5-, and 15-minute averages, or `null` if unavailable. |
+| | `cpuCoreCount(): ?int` | Logical CPU cores, or `null` if unavailable. |
+| | `memory(): ?array` | `array{usedBytes: int, totalBytes: int}` in bytes, or `null` if unavailable. Use container memory when a container memory limit applies. |
+| | `cpuLimit(): ?float` | Effective CPU cores from the container quota, possibly fractional, or `null` if there is no quota. |
+| | `isContainer(): bool` | Whether a cgroup memory or CPU limit applies. |
 
 ## Internal
 
