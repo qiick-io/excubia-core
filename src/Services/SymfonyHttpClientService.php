@@ -359,12 +359,18 @@ final class SymfonyHttpClientService implements HttpClientContract
      * base path, a relative path replaces only the last segment, and dot
      * segments are removed. The fragment is dropped; it is never sent.
      *
+     * @throws DataSourceUnavailableException when an absolute or network-path reference has no host (`https:catalog.example.test`, `https://`), which RFC 9110 section 4.2 does not allow for HTTP(S)
+     *
      * @internal
      */
     private static function resolveRedirectUrl(string $currentUrl, string $location): string
     {
         $base = self::urlComponents($currentUrl);
         $reference = self::urlComponents($location);
+
+        if (($reference['scheme'] !== null || $reference['authority'] !== null) && ($reference['authority'] ?? '') === '') {
+            throw new DataSourceUnavailableException('http', 'The data source redirected to a URL without a host.');
+        }
 
         if ($reference['scheme'] !== null) {
             return $reference['scheme'].'://'.$reference['authority'].self::withoutDotSegments($reference['path']).self::queryPart($reference['query']);

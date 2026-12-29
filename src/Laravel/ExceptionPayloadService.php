@@ -295,9 +295,12 @@ final class ExceptionPayloadService
         $position = strpos($message, ' (Connection: ');
         $driverMessage = $position === false ? '' : substr($message, 0, $position);
 
-        $driver = config('database.connections.'.$throwable->getConnectionName().'.driver');
+        $connectionConfiguration = config('database.connections.'.$throwable->getConnectionName());
+        $connectionConfiguration = is_array($connectionConfiguration) ? $connectionConfiguration : [];
+        $driver = $connectionConfiguration['driver'] ?? null;
+        $sql = RuntimeCollectorService::maskSql($throwable->getSql(), is_string($driver) ? $driver : null, RuntimeCollectorService::sqlModes($connectionConfiguration));
 
-        return $driverMessage.' (Connection: '.$throwable->getConnectionName().', SQL: '.RuntimeCollectorService::maskSql($throwable->getSql(), is_string($driver) ? $driver : null).')';
+        return $driverMessage.' (Connection: '.$throwable->getConnectionName().', SQL: '.$sql.')';
     }
 
     /**

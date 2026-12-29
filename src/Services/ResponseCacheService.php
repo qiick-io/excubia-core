@@ -94,7 +94,8 @@ final class ResponseCacheService
     /**
      * Delete cached response files. A missing directory is already clear.
      *
-     * Only the cache directory is touched. The scanned project is not.
+     * Only the cache directory is touched. The scanned project is not: a
+     * file the git index lists stays, even with a cache-shaped name.
      *
      * @throws InvalidConfigurationException
      *
@@ -115,7 +116,8 @@ final class ResponseCacheService
         }
 
         foreach ($files as $file) {
-            if (! is_file($file) || preg_match('/^[0-9a-f]{64}\.json$/', basename($file)) !== 1) {
+            // A tracked file with a cache-shaped name belongs to the checkout, not to the cache.
+            if (! is_file($file) || preg_match('/^[0-9a-f]{64}\.json$/', basename($file)) !== 1 || $this->isRepositoryProvided($file)) {
                 continue;
             }
 

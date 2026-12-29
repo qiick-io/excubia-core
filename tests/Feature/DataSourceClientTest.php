@@ -290,6 +290,23 @@ it('keeps credentials on a redirect to the same origin, the default port written
     expect(array_values($headersByUrl)[1] ?? '')->toContain('secret-token');
 });
 
+it('refuses a GET redirect to an absolute URL without a host, before sending it', function (string $location) {
+    $requestedUrls = [];
+    $client = new SymfonyHttpClientService(new MockHttpClient(function (string $method, string $url) use (&$requestedUrls, $location): MockResponse {
+        $requestedUrls[] = $url;
+
+        return new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location' => $location]]);
+    }));
+
+    expect(fn () => $client->getJson('https://registry.example.test/api'))
+        ->toThrow(DataSourceUnavailableException::class, 'without a host')
+        ->and($requestedUrls)->toBe(['https://registry.example.test/api']);
+})->with([
+    'scheme without authority' => ['https:catalog.example.test'],
+    'empty authority' => ['https:///data'],
+    'empty network path' => ['///data'],
+]);
+
 it('refuses a GET redirect to plain HTTP', function () {
     $client = new SymfonyHttpClientService(new MockHttpClient([
         new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location' => 'http://elsewhere.example.test/data']]),
@@ -487,6 +504,22 @@ it('ignores a cache entry that the scanned repository tracks', function () {
     expect($client->calls)->toBe(1)
         ->and($cycles[0]->cycle)->toBe('8.3')
         ->and(file_get_contents($cacheFile))->toBe($planted);
+});
+
+it('never clears a cache-shaped file that the scanned repository tracks', function () {
+    $project = temporaryProject(['composer.json' => '{}']);
+    $cache = $project.'/cache';
+    mkdir($cache);
+    $trackedFile = $cache.'/'.hash('sha256', 'tracked').'.json';
+    $untrackedFile = $cache.'/'.hash('sha256', 'untracked').'.json';
+    file_put_contents($trackedFile, '{"kept":true}');
+    file_put_contents($untrackedFile, '{}');
+    writeGitIndex($project, ['cache/'.basename($trackedFile), 'composer.json']);
+
+    cacheIn($cache)->clear();
+
+    expect(is_file($trackedFile))->toBeTrue()
+        ->and(is_file($untrackedFile))->toBeFalse();
 });
 
 it('treats an index it cannot fully read as tracking the cache entry', function (bool $isSha256, array $extensions) {

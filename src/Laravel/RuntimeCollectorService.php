@@ -811,7 +811,7 @@ final class RuntimeCollectorService
     {
         $this->guard(function () use ($event): void {
             if ($this->isCountingQueryShapes) {
-                $this->countQueryShape($event->sql, (string) $event->connectionName, $event->connection->getDriverName());
+                $this->countQueryShape($event->sql, (string) $event->connectionName, $event->connection->getDriverName(), self::sqlModes($event->connection->getConfig()));
             }
 
             if ($event->time < $this->configuration->slowQueryThresholdMs || ! $this->shouldRecord(RuntimeTypeEnum::SlowQuery)) {
@@ -819,7 +819,7 @@ final class RuntimeCollectorService
             }
 
             $this->add(RuntimeTypeEnum::SlowQuery, [
-                'sql' => self::maskSql($event->sql, $event->connection->getDriverName()),
+                'sql' => self::maskSql($event->sql, $event->connection->getDriverName(), self::sqlModes($event->connection->getConfig())),
                 'connection' => (string) $event->connectionName,
             ], (float) $event->time, false);
         });
@@ -869,16 +869,18 @@ final class RuntimeCollectorService
      * per connection. Bindings are never read. A new shape past
      * MAX_QUERY_SHAPES is ignored.
      *
+     * @param  list<string>|null  $sqlModes  see `maskSql()`
+     *
      * @internal
      */
-    private function countQueryShape(string $sql, string $connection, string $driver): void
+    private function countQueryShape(string $sql, string $connection, string $driver, ?array $sqlModes): void
     {
         // The driver is part of the key: the same text masks differently on MySQL and PostgreSQL.
-        $memoKey = $driver."\0".$sql;
+        $memoKey = $driver."\0".implode(',', $sqlModes ?? ['?'])."\0".$sql;
         $normalised = $this->normalisedSql[$memoKey] ?? null;
 
         if ($normalised === null) {
-            $normalised = self::normaliseSql($sql, $driver);
+            $normalised = self::normaliseSql($sql, $driver, $sqlModes);
 
             if (strlen($sql) <= self::MAX_MEMOISED_SQL_LENGTH) {
                 if (count($this->normalisedSql) >= self::MAX_QUERY_SHAPES) {
@@ -2852,18 +2854,45 @@ final class RuntimeCollectorService
      * and standalone numbers (including exponents) all become `?`, and
      * comments become a masked comment marker. Placeholders (`?`, `$1`)
      * and identifiers with digits (`t1`, `col_2`) stay. Backtick-quoted
-     * text is left alone, and so is double-quoted text except on MySQL,
-     * where it is a string. The connection `$driver` decides backslashes:
-     * they escape on MySQL and MariaDB and in PostgreSQL `E'…'` strings,
-     * and are plain characters on PostgreSQL, SQLite and SQL Server. With
-     * no known driver, `\'` ends the string only when the quotes after it
-     * still pair up, so both `'it\'s'` and `'C:\'` mask whole.
+     * text is left alone, and so is double-quoted text except on MySQL
+     * without `ANSI_QUOTES`, where it is a string. The connection `$driver`
+     * and its `$sqlModes` (`sqlModes()`) decide backslashes: they escape on
+     * MySQL and MariaDB unless `NO_BACKSLASH_ESCAPES` is set and in
+     * PostgreSQL `E'…'` strings, and are plain characters on PostgreSQL,
+     * SQLite and SQL Server. With no known driver, or MySQL modes that are
+     * not known, `\'` ends the string only when the quotes after it still
+     * pair up, so both `'it\'s'` and `'C:\'` mask whole.
+     *
+     * @param  list<string>|null  $sqlModes  null when the session modes are not known
      *
      * @internal
      */
-    public static function maskSql(string $sql, ?string $driver = null): string
+    public static function maskSql(string $sql, ?string $driver = null, ?array $sqlModes = null): string
     {
-        return mb_strimwidth(self::maskLiterals($sql, $driver), 0, self::MAX_SQL_LENGTH, '…');
+        return mb_strimwidth(self::maskLiterals($sql, $driver, $sqlModes), 0, self::MAX_SQL_LENGTH, '…');
+    }
+
+    /**
+     * The MySQL session modes Laravel sets for a connection: its `modes`
+     * list, or the fixed set behind `strict` (which has neither
+     * `ANSI_QUOTES` nor `NO_BACKSLASH_ESCAPES`). Null when the
+     * configuration sets neither, so the server default applies and is not
+     * known here.
+     *
+     * @param  array<array-key, mixed>  $connectionConfiguration
+     * @return list<string>|null
+     *
+     * @internal
+     */
+    public static function sqlModes(array $connectionConfiguration): ?array
+    {
+        $modes = $connectionConfiguration['modes'] ?? null;
+
+        if (is_array($modes)) {
+            return array_values(array_map(static fn (mixed $mode): string => strtoupper(is_string($mode) ? trim($mode) : ''), $modes));
+        }
+
+        return isset($connectionConfiguration['strict']) ? [] : null;
     }
 
     /**
@@ -2887,9 +2916,14 @@ final class RuntimeCollectorService
      *
      * @internal
      */
-    public static function normaliseSql(string $sql, ?string $driver = null): string
+    /**
+     * @param  list<string>|null  $sqlModes  see `maskSql()`
+     *
+     * @internal
+     */
+    public static function normaliseSql(string $sql, ?string $driver = null, ?array $sqlModes = null): string
     {
-        $collapsed = preg_replace('/\s+/', ' ', trim(self::maskLiterals($sql, $driver))) ?? '?';
+        $collapsed = preg_replace('/\s+/', ' ', trim(self::maskLiterals($sql, $driver, $sqlModes))) ?? '?';
         $normalised = preg_replace('/\b(in) ?\( ?(?:\?|\$\d+)(?: ?, ?(?:\?|\$\d+))* ?\)/i', '$1 (…)', $collapsed) ?? $collapsed;
 
         return mb_strimwidth($normalised, 0, self::MAX_SQL_LENGTH, '…');
@@ -2898,29 +2932,38 @@ final class RuntimeCollectorService
     /**
      * The literals of `maskSql()` replaced by `?`, without the cut.
      *
+     * @param  list<string>|null  $sqlModes  see `maskSql()`
+     *
      * @internal
      */
-    private static function maskLiterals(string $sql, ?string $driver): string
+    private static function maskLiterals(string $sql, ?string $driver, ?array $sqlModes): string
     {
-        return self::scanSql($sql, shouldMaskNumbers: true, driver: $driver);
+        return self::scanSql($sql, shouldMaskNumbers: true, driver: $driver, sqlModes: $sqlModes);
     }
 
     /**
      * One left-to-right pass: comments, dollar quotes, hex literals, quoted
      * identifiers, single-quoted strings, then optional numbers.
      *
+     * @param  list<string>|null  $sqlModes  see `maskSql()`
+     *
      * @internal
      */
-    private static function scanSql(string $sql, bool $shouldMaskNumbers, ?string $driver = null): string
+    private static function scanSql(string $sql, bool $shouldMaskNumbers, ?string $driver = null, ?array $sqlModes = null): string
     {
         $length = strlen($sql);
         $masked = '';
         $index = 0;
         $isMysqlDialect = $driver === 'mysql' || $driver === 'mariadb';
         $isStandardDialect = $driver === 'pgsql' || $driver === 'sqlite' || $driver === 'sqlsrv';
-        $totalQuotes = substr_count($sql, "'");
-        $quotesCounted = 0;
-        $countedUpTo = 0;
+        $isKnownMysqlMode = $isMysqlDialect && $sqlModes !== null;
+        $hasAnsiQuotes = $isKnownMysqlMode && (in_array('ANSI_QUOTES', $sqlModes, true) || in_array('ANSI', $sqlModes, true));
+        // MySQL double quotes delimit strings unless ANSI_QUOTES is known to be on; masking an identifier is the safe mistake.
+        $isDoubleQuoteString = $isMysqlDialect && ! $hasAnsiQuotes;
+        $mysqlEscapesWithBackslash = $isKnownMysqlMode ? ! in_array('NO_BACKSLASH_ESCAPES', $sqlModes, true) : null;
+        $totalQuotes = ["'" => substr_count($sql, "'"), '"' => substr_count($sql, '"')];
+        $quotesCounted = ["'" => 0, '"' => 0];
+        $countedUpTo = ["'" => 0, '"' => 0];
 
         while ($index < $length) {
             $character = $sql[$index];
@@ -3000,7 +3043,7 @@ final class RuntimeCollectorService
                 continue;
             }
 
-            if (($character === '"' && ! $isMysqlDialect) || $character === '`') {
+            if (($character === '"' && ! $isDoubleQuoteString) || $character === '`') {
                 $masked .= $character;
                 $index++;
 
@@ -3028,9 +3071,14 @@ final class RuntimeCollectorService
 
             $literalPrefix = $character === "'" ? self::stringLiteralPrefix($sql, $index) : null;
 
-            if ($literalPrefix !== null || ($character === '"' && $isMysqlDialect)) {
+            if ($literalPrefix !== null || ($character === '"' && $isDoubleQuoteString)) {
                 // MySQL escapes with a backslash; standard SQL does not, except in PostgreSQL `E'…'` strings.
-                $escapesWithBackslash = $isMysqlDialect || strtolower($literalPrefix ?? '') === 'e' ? true : ($isStandardDialect ? false : null);
+                $escapesWithBackslash = match (true) {
+                    strtolower($literalPrefix ?? '') === 'e' => true,
+                    $isMysqlDialect => $mysqlEscapesWithBackslash,
+                    $isStandardDialect => false,
+                    default => null,
+                };
                 $masked = substr($masked, 0, strlen($masked) - strlen($literalPrefix ?? '')).'?';
                 $index++;
 
@@ -3043,11 +3091,11 @@ final class RuntimeCollectorService
                         }
 
                         // Unknown dialect: `\'` closes the string when the quotes after it still pair up.
-                        $quotesCounted += substr_count($sql, $character, $countedUpTo, $index + 2 - $countedUpTo);
-                        $countedUpTo = $index + 2;
+                        $quotesCounted[$character] += substr_count($sql, $character, $countedUpTo[$character], $index + 2 - $countedUpTo[$character]);
+                        $countedUpTo[$character] = $index + 2;
                         $index += 2;
 
-                        if (($totalQuotes - $quotesCounted) % 2 === 0) {
+                        if (($totalQuotes[$character] - $quotesCounted[$character]) % 2 === 0) {
                             break;
                         }
 

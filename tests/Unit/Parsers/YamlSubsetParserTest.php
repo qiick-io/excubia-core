@@ -148,3 +148,22 @@ it('counts only collections against the depth cap, whether the innermost one is 
     'empty innermost sequence' => [''],
     'scalar in the innermost sequence' => ['1'],
 ]);
+
+it('counts an indentless sequence under a key against the depth cap', function () {
+    $yamlAt = function (int $mappingCount): string {
+        $yamlLines = [];
+
+        for ($level = 0; $level < $mappingCount; $level++) {
+            $yamlLines[] = str_repeat('  ', $level).'a:';
+        }
+
+        // The sequence sits at its key's own indentation, one container below the last mapping.
+        $yamlLines[] = str_repeat('  ', $mappingCount - 1).'- item';
+
+        return implode("\n", $yamlLines)."\n";
+    };
+
+    expect((new YamlSubsetParser)->parse($yamlAt(YamlSubsetParser::MAX_NESTING_DEPTH - 1), 'test.yaml'))->toHaveKey('a')
+        ->and(fn () => (new YamlSubsetParser)->parse($yamlAt(YamlSubsetParser::MAX_NESTING_DEPTH), 'test.yaml'))
+        ->toThrow(InvalidConfigurationException::class, 'nests deeper than '.YamlSubsetParser::MAX_NESTING_DEPTH.' levels');
+});

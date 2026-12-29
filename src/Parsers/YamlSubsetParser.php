@@ -117,7 +117,6 @@ final class YamlSubsetParser
      */
     private function block(int $indent, int $depth): array
     {
-        $this->guardDepth($depth, $this->lines[$this->position]['number']);
         $line = $this->lines[$this->position];
 
         if ($line['text'] === '-' || str_starts_with($line['text'], '- ')) {
@@ -134,6 +133,8 @@ final class YamlSubsetParser
      */
     private function mapping(int $indent, int $depth): array
     {
+        // Guarded here and in sequence(), not in block(): an indentless sequence under a key skips block().
+        $this->guardDepth($depth, $this->lines[$this->position]['number']);
         $mapping = [];
 
         while ($this->position < count($this->lines) && $this->lines[$this->position]['indent'] === $indent) {
@@ -161,6 +162,7 @@ final class YamlSubsetParser
      */
     private function sequence(int $indent, bool $isUnderKey, int $depth): array
     {
+        $this->guardDepth($depth, $this->lines[$this->position]['number']);
         $items = [];
 
         while ($this->position < count($this->lines) && $this->lines[$this->position]['indent'] === $indent) {

@@ -337,7 +337,7 @@ it('masks SQL comments, exponent numbers and quotes that used to pair wrongly', 
 ]);
 
 it('masks SQL with the escaping rules of the connection driver', function (string $driver, string $sql, string $expected) {
-    expect(RuntimeCollectorService::maskSql($sql, $driver))->toBe($expected);
+    expect(RuntimeCollectorService::maskSql($sql, $driver, []))->toBe($expected);
 })->with([
     'MySQL escaped quote then a space' => ['mysql', "select 'it\\' s-secret', 'alice@x.com'", 'select ?, ?'],
     'MySQL escaped backslash' => ['mysql', "select 'C:\\\\' and email = 'alice@x.com'", 'select ? and email = ?'],
@@ -346,6 +346,27 @@ it('masks SQL with the escaping rules of the connection driver', function (strin
     'PostgreSQL escape string' => ['pgsql', "select E'it\\' s-secret', 'alice@x.com'", 'select ?, ?'],
     'PostgreSQL identifier stays' => ['pgsql', 'select "it\'s" from users', 'select "it\'s" from users'],
     'SQLite backslash is plain' => ['sqlite', "select 'a\\', 'alice@x.com'", 'select ?, ?'],
+]);
+
+it('masks MySQL SQL with the session modes of the connection', function (array $connectionConfiguration, string $sql, string $expected) {
+    expect(RuntimeCollectorService::maskSql($sql, 'mysql', RuntimeCollectorService::sqlModes($connectionConfiguration)))->toBe($expected);
+})->with([
+    'ANSI_QUOTES keeps double-quoted identifiers' => [['modes' => ['ANSI_QUOTES', 'STRICT_TRANS_TABLES']], 'select "users"."email" from "users" where name = \'alice-secret\'', 'select "users"."email" from "users" where name = ?'],
+    'ANSI keeps double-quoted identifiers' => [['modes' => ['ansi']], 'select "email" from users', 'select "email" from users'],
+    'NO_BACKSLASH_ESCAPES ends a path at its quote' => [['modes' => ['NO_BACKSLASH_ESCAPES']], "select 'C:\\' , ' alice-secret' from files", 'select ? , ? from files'],
+    'NO_BACKSLASH_ESCAPES path inside double quotes' => [['modes' => ['NO_BACKSLASH_ESCAPES']], 'select "C:\\" , " alice-secret" from files', 'select ? , ? from files'],
+    'strict mode escapes with backslashes' => [['strict' => true], "select 'it\\' s-secret', 'alice@x.com'", 'select ?, ?'],
+    'strict mode masks double-quoted strings' => [['strict' => true], 'select * from users where email = "alice@x.com"', 'select * from users where email = ?'],
+    'unknown modes pair the quotes' => [[], "select 'C:\\' , ' alice-secret' from files", 'select ? , ? from files'],
+    'unknown modes mask double quotes' => [[], 'select "alice@x.com"', 'select ?'],
+]);
+
+it('reads the session modes from the connection configuration', function (array $connectionConfiguration, ?array $expected) {
+    expect(RuntimeCollectorService::sqlModes($connectionConfiguration))->toBe($expected);
+})->with([
+    'modes list' => [['modes' => ['ansi_quotes', ' NO_BACKSLASH_ESCAPES ']], ['ANSI_QUOTES', 'NO_BACKSLASH_ESCAPES']],
+    'strict only' => [['strict' => false], []],
+    'neither' => [['driver' => 'mysql'], null],
 ]);
 
 it('masks inline numeric, hex and dollar-quoted literals', function (string $sql, string $expected) {
