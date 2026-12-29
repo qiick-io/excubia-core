@@ -321,10 +321,14 @@ it('masks SQL comments, exponent numbers and quotes that used to pair wrongly', 
     expect(RuntimeCollectorService::maskSql($sql))->toBe($expected);
 })->with([
     'apostrophe inside a double-quoted identifier' => ['select "it\'s" as x from users where email = \'alice@x.com\'', 'select "it\'s" as x from users where email = ?'],
-    'backslash is not an escape' => ["select * from files where path = 'C:\\' and email = 'alice@x.com'", 'select * from files where path = ? and email = ?'],
+    'PostgreSQL backslash path then email' => ["select * from files where path = 'C:\\' and email = 'alice@x.com'", 'select * from files where path = ? and email = ?'],
+    'MySQL backslash-escaped quote' => ["select * from users where name = 'it\\'s-secret' and email = 'alice@x.com'", 'select * from users where name = ? and email = ?'],
     'line comment' => ["select 1 -- alice@x.com\nfrom users", "select ? /*…*/\nfrom users"],
     'block comment' => ['select 1 /* user=alice */ from users', 'select ? /*…*/ from users'],
+    'nested block comment' => ['select 1 /* outer /* inner */ leak-secret */ from users', 'select ? /*…*/ from users'],
     'exponent' => ['select 1e10, 1.5e-2 from dual', 'select ?, ? from dual'],
+    'leading and trailing decimal exponents' => ['select .5e2, 1.e2 from dual', 'select ?, ? from dual'],
+    'hex inside an identifier' => ['select metric_0x10 from samples', 'select metric_0x10 from samples'],
 ]);
 
 it('masks inline numeric, hex and dollar-quoted literals', function (string $sql, string $expected) {

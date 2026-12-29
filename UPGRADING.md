@@ -4,7 +4,7 @@ See the [general 1.0 upgrade guide](docs/guides/upgrading.md) when moving from 0
 
 ## Masking and parsing hardening after 1.0.0-rc.6
 
-`cache.directory` in `excubia.json` must resolve inside the scanned project. A relative path is taken from the project root. Point CI caches at a directory inside the checkout. Cache entries whose `storedAt` is in the future are ignored and fetched again. Project files larger than 50 MiB, YAML nested deeper than 64 levels, and HTTP bodies larger than 8 MiB are refused. Runtime cache aggregates keep only the first segment of a key, split on `:`, `.`, `_`, `-` and `/` (`laravel_sessions` is now `laravel`). SQL masking no longer treats a backslash as an escape inside quotes.
+`cache.directory` in `excubia.json` must resolve inside the scanned project, including through existing parent directories. A relative path is taken from the project root. Point CI caches at a directory inside the checkout and leave those files untracked: a cache file listed in the git index is ignored. Cache entries whose `storedAt` is in the future are ignored and fetched again. Project files larger than 50 MiB, YAML nested deeper than 64 levels, and HTTP bodies larger than 8 MiB after decoding are refused. Runtime cache aggregates keep only the first segment of a key, split on `:`, `.`, `_`, `-` and `/` (`laravel_sessions` is now `laravel`). SQL masking treats a backslash as a MySQL escape only when the following quote would otherwise continue the string; a PostgreSQL path such as `'C:\'` still ends at that quote.
 
 ## PHP integration after 1.0.0-rc.6
 

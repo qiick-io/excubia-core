@@ -267,6 +267,8 @@ it('matches privacy.skipPackages globs on the whole name, case-insensitively', f
     'single character is exactly one' => ['acme/v?', 'acme/v10', false],
     'exact name' => ['acme/billing', 'ACME/Billing', true],
     'dot is literal' => ['acme.ui', 'acmexui', false],
+    'long matching glob' => [str_repeat('a', 4000).'*', str_repeat('a', 4000).'pkg', true],
+    'long non-matching glob stays public unless it matches' => [str_repeat('b', 4000).'*', str_repeat('a', 4000).'pkg', false],
     'star crosses the slash' => ['*billing*', 'acme/billing-core', true],
 ]);
 

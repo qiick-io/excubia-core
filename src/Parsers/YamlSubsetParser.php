@@ -225,7 +225,7 @@ final class YamlSubsetParser
             $rest .= ' '.$deeperLine['text'];
         }
 
-        return $this->inlineValue($rest, $lineNumber);
+        return $this->inlineValue($rest, $lineNumber, $depth);
     }
 
     /**
@@ -271,10 +271,10 @@ final class YamlSubsetParser
     }
 
     /** @internal */
-    private function inlineValue(string $text, int $lineNumber): mixed
+    private function inlineValue(string $text, int $lineNumber, int $depth): mixed
     {
         $offset = 0;
-        $value = $this->flowValue($text, $offset, $lineNumber, '', 1);
+        $value = $this->flowValue($text, $offset, $lineNumber, '', $depth);
         $remainder = trim(substr($text, $offset));
 
         if ($remainder !== '' && ! str_starts_with($remainder, '#')) {

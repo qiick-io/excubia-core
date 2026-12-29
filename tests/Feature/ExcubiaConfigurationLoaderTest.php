@@ -266,6 +266,15 @@ it('resolves a relative cache directory against the project and refuses one that
         ->toThrow(InvalidConfigurationException::class, 'cache.directory must stay inside the project.');
 });
 
+it('refuses a cache directory whose existing parent is a symlink out of the project', function () {
+    $outside = temporaryProject([]);
+    $root = temporaryProject(['excubia.json' => '{"cache": {"directory": "link/cache"}}']);
+    symlink($outside, $root.'/link');
+
+    expect(fn () => (new ExcubiaConfigurationLoader)->load(null, $root))
+        ->toThrow(InvalidConfigurationException::class, 'cache.directory must stay inside the project.');
+});
+
 it('rejects an empty probe name in a hand-built configuration', function () {
     $defaults = ExcubiaConfigurationData::defaults();
 

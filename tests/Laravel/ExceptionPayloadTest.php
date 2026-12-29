@@ -102,6 +102,10 @@ it('masks a corpus of real-looking messages so no secret survives', function (st
     'host and port' => ['dial tcp redis.internal.corp:6379 failed', ['redis.internal.corp', '6379'], ['[host]']],
     'SQL quotes around an apostrophe' => ["SQLSTATE[HY000]: \"it's\" as x where email = 'alice@x.com'", ['alice@x.com'], ["\"it's\" as x where email = ?"]],
     'SQL backslash path then email' => ["SQLSTATE[HY000]: path = 'C:\\' and email = 'alice@x.com'", ['alice@x.com', 'C:\\'], ['path = ? and email = ?']],
+    'diagnostic words after token and password' => ['Parse failed: unexpected token SELECT; password authentication failed', [], ['unexpected token SELECT', 'password authentication failed']],
+    'single-label host and port' => ['dial tcp redis:6379 failed', ['redis:6379'], ['[host]']],
+    'driver apostrophe stays readable' => ["SQLSTATE[42S02]: Base table or view not found: 1146 Can't find table 'shop.users'", ['shop.users'], ["Can't find table"]],
+    'MySQL escaped quote then email' => ["SQLSTATE[HY000]: name = 'it\\'s-secret' and email = 'alice@x.com'", ["it\\'s-secret", 'alice@x.com'], ['name = ? and email = ?']],
 ]);
 
 it('keeps class names, method calls and short numbers readable', function () {

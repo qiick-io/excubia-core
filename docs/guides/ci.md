@@ -103,7 +103,7 @@ The second run reuses the response cache of the first one. Typical choices:
 | Report, never fail | `--fail-on=none` |
 | Fail when a data source was down, rather than pass with `skipped` checks | `--strict` (exit `3`) |
 | Production dependencies only | `--no-dev` |
-| No network in the job | Restore a cache directory inside the project set with `cache.directory`, then `--offline` |
+| No network in the job | Restore an untracked cache directory inside the project set with `cache.directory`, then `--offline`. Files listed in the git index are ignored. |
 | Scan a sub-directory | `vendor/bin/excubia check path/to/app` |
 
 GitLab CI example:

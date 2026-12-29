@@ -116,3 +116,23 @@ it('refuses YAML nested deeper than the cap', function () {
     expect(fn () => (new YamlSubsetParser)->parse(implode("\n", $yamlLines)."\n", 'test.yaml'))
         ->toThrow(InvalidConfigurationException::class, 'nests deeper than '.YamlSubsetParser::MAX_NESTING_DEPTH.' levels');
 });
+
+it('counts flow nesting against the same depth cap as block nesting', function () {
+    $flow = 'a: '.str_repeat('{b: ', YamlSubsetParser::MAX_NESTING_DEPTH).'1'.str_repeat('}', YamlSubsetParser::MAX_NESTING_DEPTH);
+
+    expect(fn () => (new YamlSubsetParser)->parse($flow."\n", 'test.yaml'))
+        ->toThrow(InvalidConfigurationException::class, 'nests deeper than '.YamlSubsetParser::MAX_NESTING_DEPTH.' levels');
+});
+
+it('counts block and flow nesting together against the depth cap', function () {
+    $yamlLines = [];
+
+    for ($level = 0; $level < YamlSubsetParser::MAX_NESTING_DEPTH - 1; $level++) {
+        $yamlLines[] = str_repeat('  ', $level).'a:';
+    }
+
+    $yamlLines[] = str_repeat('  ', YamlSubsetParser::MAX_NESTING_DEPTH - 1).'a: {b: {c: 1}}';
+
+    expect(fn () => (new YamlSubsetParser)->parse(implode("\n", $yamlLines)."\n", 'test.yaml'))
+        ->toThrow(InvalidConfigurationException::class, 'nests deeper than '.YamlSubsetParser::MAX_NESTING_DEPTH.' levels');
+});

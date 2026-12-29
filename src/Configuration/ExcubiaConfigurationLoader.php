@@ -638,8 +638,9 @@ final class ExcubiaConfigurationLoader
 
     /**
      * A relative `cache.directory` is resolved against the project root and
-     * must stay inside it, so a scanned project cannot make Excubia write
-     * cache files at an arbitrary path.
+     * must stay inside it, including through every existing parent, so a
+     * scanned project cannot make Excubia write cache files at an arbitrary
+     * path or follow a symlink out of the project.
      *
      * @internal
      */
@@ -663,23 +664,37 @@ final class ExcubiaConfigurationLoader
             throw new InvalidConfigurationException('cache.directory must stay inside the project.');
         }
 
-        if (file_exists($normalized) || is_link($normalized)) {
-            $resolved = realpath($normalized);
+        $existing = $normalized;
 
-            if ($resolved === false) {
-                throw new InvalidConfigurationException('cache.directory must stay inside the project.');
+        while ($existing !== $root && $existing !== '/' && $existing !== '' && ! file_exists($existing) && ! is_link($existing)) {
+            $parent = dirname($existing);
+
+            if ($parent === $existing) {
+                break;
             }
 
-            $resolved = rtrim(str_replace('\\', '/', $resolved), '/');
-
-            if ($resolved !== $root && ! str_starts_with($resolved, $root.'/')) {
-                throw new InvalidConfigurationException('cache.directory must stay inside the project.');
-            }
-
-            return $resolved;
+            $existing = $parent;
         }
 
-        return $normalized;
+        $resolvedExisting = realpath($existing);
+
+        if ($resolvedExisting === false) {
+            throw new InvalidConfigurationException('cache.directory must stay inside the project.');
+        }
+
+        $resolvedExisting = rtrim(str_replace('\\', '/', $resolvedExisting), '/');
+
+        if ($resolvedExisting !== $root && ! str_starts_with($resolvedExisting, $root.'/')) {
+            throw new InvalidConfigurationException('cache.directory must stay inside the project.');
+        }
+
+        if (file_exists($normalized) || is_link($normalized)) {
+            return $resolvedExisting;
+        }
+
+        $suffix = substr($normalized, strlen(rtrim(str_replace('\\', '/', $existing), '/')));
+
+        return $resolvedExisting.$suffix;
     }
 
     /** @internal */

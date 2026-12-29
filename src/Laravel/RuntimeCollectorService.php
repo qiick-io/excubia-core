@@ -126,7 +126,7 @@ use WeakReference;
  * class (`command`, #152), and for the Laravel AI SDK the operation, agent
  * and tool class names, provider and model names, token counts and
  * durations (`ai`, `aiTool`, #198). Never request or response bodies,
- * headers, cookies, users, IP addresses, query bindings, exception messages,
+ * headers, cookies, users, visitor or request IP addresses, query bindings, exception messages,
  * whole cache keys or values, recipients, log messages or context, absolute
  * paths, the line and stack of a deprecation, command arguments and
  * options, or AI prompts, attachments, messages, responses, reasoning, tool
@@ -2851,8 +2851,9 @@ final class RuntimeCollectorService
      * Placeholders (`?`, `$1`) and identifiers with digits (`t1`, `col_2`)
      * stay. Double-quoted and backtick-quoted
      * text is left alone, numbers included: it is an identifier on
-     * PostgreSQL, SQLite and MySQL. Backslash is not an escape, so a
-     * PostgreSQL path such as `'C:\'` does not swallow the next literal.
+     * PostgreSQL, SQLite and MySQL. A backslash escapes a quote only when
+     * that quote would otherwise continue a MySQL string; a PostgreSQL
+     * path such as `'C:\'` still ends at that quote.
      *
      * @internal
      */
@@ -2930,12 +2931,25 @@ final class RuntimeCollectorService
             if ($character === '/' && $next === '*') {
                 $masked .= '/*…*/';
                 $index += 2;
+                $commentDepth = 1;
 
-                while ($index < $length && ! ($sql[$index] === '*' && ($sql[$index + 1] ?? '') === '/')) {
+                while ($index < $length && $commentDepth > 0) {
+                    if ($sql[$index] === '/' && ($sql[$index + 1] ?? '') === '*') {
+                        $commentDepth++;
+                        $index += 2;
+
+                        continue;
+                    }
+
+                    if ($sql[$index] === '*' && ($sql[$index + 1] ?? '') === '/') {
+                        $commentDepth--;
+                        $index += 2;
+
+                        continue;
+                    }
+
                     $index++;
                 }
-
-                $index = min($length, $index + 2);
 
                 continue;
             }
@@ -2951,7 +2965,7 @@ final class RuntimeCollectorService
                 }
             }
 
-            if (($character === 'x' || $character === 'X') && $next === "'" && ($index === 0 || ! ctype_alnum($sql[$index - 1]))) {
+            if (($character === 'x' || $character === 'X') && $next === "'" && ($index === 0 || ! self::isSqlIdentifierCharacter($sql[$index - 1]))) {
                 $masked .= '?';
                 $index += 2;
 
@@ -2966,7 +2980,7 @@ final class RuntimeCollectorService
                 continue;
             }
 
-            if ($character === '0' && ($next === 'x' || $next === 'X') && ($index === 0 || ! ctype_alnum($sql[$index - 1]))) {
+            if ($character === '0' && ($next === 'x' || $next === 'X') && ($index === 0 || ! self::isSqlIdentifierCharacter($sql[$index - 1]))) {
                 $masked .= '?';
                 $index += 2;
 
@@ -3003,11 +3017,25 @@ final class RuntimeCollectorService
                 continue;
             }
 
-            if ($character === "'") {
+            if ($character === "'" && ($index === 0 || ! self::isSqlIdentifierCharacter($sql[$index - 1]))) {
                 $masked .= '?';
                 $index++;
 
                 while ($index < $length) {
+                    if ($sql[$index] === '\\' && ($sql[$index + 1] ?? '') === "'") {
+                        $afterEscapedQuote = $sql[$index + 2] ?? '';
+
+                        if ($afterEscapedQuote === '' || ctype_space($afterEscapedQuote) || str_contains(',);', $afterEscapedQuote)) {
+                            $index += 2;
+
+                            break;
+                        }
+
+                        $index += 2;
+
+                        continue;
+                    }
+
                     if ($sql[$index] === "'") {
                         if (($sql[$index + 1] ?? '') === "'") {
                             $index += 2;
@@ -3026,14 +3054,24 @@ final class RuntimeCollectorService
                 continue;
             }
 
-            if ($shouldMaskNumbers && ctype_digit($character) && ($index === 0 || ! preg_match('/[\w$.]/', $sql[$index - 1]))) {
-                $numberLength = self::numberLength($sql, $index);
+            if ($shouldMaskNumbers && ($index === 0 || ! preg_match('/[\w$.]/', $sql[$index - 1]))) {
+                $numberStart = $index;
 
-                if ($numberLength > 0 && ! preg_match('/[\w.]/', $sql[$index + $numberLength] ?? '')) {
-                    $masked .= '?';
-                    $index += $numberLength;
+                if ($character === '.' && ctype_digit($next)) {
+                    $numberStart = $index;
+                } elseif (! ctype_digit($character)) {
+                    $numberStart = -1;
+                }
 
-                    continue;
+                if ($numberStart >= 0) {
+                    $numberLength = self::numberLength($sql, $numberStart);
+
+                    if ($numberLength > 0 && ! preg_match('/[\w.]/', $sql[$numberStart + $numberLength] ?? '')) {
+                        $masked .= '?';
+                        $index += $numberLength;
+
+                        continue;
+                    }
                 }
             }
 
@@ -3073,11 +3111,15 @@ final class RuntimeCollectorService
         $length = strlen($sql);
         $cursor = $index;
 
+        if (($sql[$cursor] ?? '') === '.') {
+            $cursor++;
+        }
+
         while ($cursor < $length && ctype_digit($sql[$cursor])) {
             $cursor++;
         }
 
-        if (($sql[$cursor] ?? '') === '.' && ctype_digit($sql[$cursor + 1] ?? '')) {
+        if (($sql[$cursor] ?? '') === '.') {
             $cursor++;
 
             while ($cursor < $length && ctype_digit($sql[$cursor])) {
@@ -3098,6 +3140,12 @@ final class RuntimeCollectorService
         }
 
         return $cursor - $index;
+    }
+
+    /** @internal */
+    private static function isSqlIdentifierCharacter(string $character): bool
+    {
+        return $character !== '' && preg_match('/[A-Za-z0-9_]/', $character) === 1;
     }
 
     /**

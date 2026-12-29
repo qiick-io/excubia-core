@@ -268,9 +268,20 @@ final readonly class ExcubiaConfigurationData
      */
     public static function matchesGlob(string $pattern, string $value): bool
     {
-        // fnmatch has no PCRE backtrack failure: a glob that cannot be
-        // evaluated must skip the package, never send it.
-        return fnmatch($pattern, $value, FNM_CASEFOLD);
+        $regex = '';
+        $length = strlen($pattern);
+
+        for ($index = 0; $index < $length; $index++) {
+            $character = $pattern[$index];
+            $regex .= match ($character) {
+                '*' => '.*',
+                '?' => '.',
+                default => preg_quote($character, '/'),
+            };
+        }
+
+        // A glob that cannot be evaluated must skip the package, never send it.
+        return preg_match('/^'.$regex.'$/i', $value) !== 0;
     }
 
     /**

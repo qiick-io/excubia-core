@@ -244,58 +244,96 @@ final class SymfonyHttpClientService implements HttpClientContract
             throw new DataSourceUnavailableException('http', 'Requests are sent over HTTPS only (plain HTTP only to localhost).');
         }
 
-        $maxRedirects = $payload === null ? self::MAX_GET_REDIRECTS : 0;
-        $options = [
-            'headers' => $headers,
-            'max_redirects' => $maxRedirects,
-            'on_progress' => function (int $downloadedBytes, int $downloadSize, array $info) use ($maxRedirects): void {
-                $redirectUrl = $info['redirect_url'] ?? null;
+        $currentUrl = $url;
+        $redirectsFollowed = 0;
+        $status = 0;
+        $contents = '';
 
-                // POST does not follow redirects, so a 307 stays a non-2xx status.
-                if ($maxRedirects > 0 && is_string($redirectUrl) && $redirectUrl !== '' && ! self::isSecureUrl($redirectUrl)) {
+        while (true) {
+            $options = [
+                'headers' => $headers,
+                'max_redirects' => 0,
+                'on_progress' => function (int $downloadedBytes, int $downloadSize): void {
+                    if ($downloadedBytes > self::MAX_RESPONSE_BYTES || $downloadSize > self::MAX_RESPONSE_BYTES) {
+                        throw new DataSourceUnavailableException('http', 'The data source response is too large.');
+                    }
+                },
+            ];
+
+            if ($payload !== null) {
+                $options['json'] = $payload;
+            }
+
+            // Only RetryableHttpClient knows `max_retries`; a plain client rejects the option and does not retry anyway.
+            if (! $shouldRetry && $this->httpClient instanceof RetryableHttpClient) {
+                $options['max_retries'] = 0;
+            }
+
+            try {
+                $response = $this->httpClient->request($method, $currentUrl, $options);
+                $status = $response->getStatusCode();
+                $finalUrl = $response->getInfo('url');
+
+                if (is_string($finalUrl) && $finalUrl !== '' && ! self::isSecureUrl($finalUrl)) {
                     throw new DataSourceUnavailableException('http', 'Requests are sent over HTTPS only (plain HTTP only to localhost).');
                 }
 
-                if ($downloadedBytes > self::MAX_RESPONSE_BYTES || $downloadSize > self::MAX_RESPONSE_BYTES) {
-                    throw new DataSourceUnavailableException('http', 'The data source response is too large.');
+                if ($payload === null && $status >= 300 && $status < 400) {
+                    $location = $response->getHeaders(false)['location'][0] ?? '';
+
+                    if ($location === '') {
+                        throw new DataSourceUnavailableException('http', 'The data source returned HTTP '.$status.'.', httpStatus: $status);
+                    }
+
+                    if ($redirectsFollowed >= self::MAX_GET_REDIRECTS) {
+                        throw new DataSourceUnavailableException('http', 'The data source returned HTTP '.$status.'.', httpStatus: $status);
+                    }
+
+                    $nextUrl = self::resolveRedirectUrl($currentUrl, $location);
+
+                    if (! self::isSecureUrl($nextUrl)) {
+                        throw new DataSourceUnavailableException('http', 'Requests are sent over HTTPS only (plain HTTP only to localhost).');
+                    }
+
+                    if (self::redirectChangesOrigin($currentUrl, $nextUrl)) {
+                        unset($headers['Authorization'], $headers['authorization'], $headers['Proxy-Authorization'], $headers['proxy-authorization']);
+                    }
+
+                    $currentUrl = $nextUrl;
+                    $redirectsFollowed++;
+
+                    continue;
                 }
-            },
-        ];
 
-        if ($payload !== null) {
-            $options['json'] = $payload;
-        }
+                $contents = '';
 
-        // Only RetryableHttpClient knows `max_retries`; a plain client rejects the option and does not retry anyway.
-        if (! $shouldRetry && $this->httpClient instanceof RetryableHttpClient) {
-            $options['max_retries'] = 0;
-        }
+                foreach ($this->httpClient->stream($response) as $chunk) {
+                    if ($chunk->isTimeout()) {
+                        continue;
+                    }
 
-        try {
-            $response = $this->httpClient->request($method, $url, $options);
-            $status = $response->getStatusCode();
-            $finalUrl = $response->getInfo('url');
+                    $contents .= $chunk->getContent();
 
-            if (is_string($finalUrl) && $finalUrl !== '' && ! self::isSecureUrl($finalUrl)) {
-                throw new DataSourceUnavailableException('http', 'Requests are sent over HTTPS only (plain HTTP only to localhost).');
+                    if (strlen($contents) > self::MAX_RESPONSE_BYTES) {
+                        $response->cancel();
+
+                        throw new DataSourceUnavailableException('http', 'The data source response is too large.');
+                    }
+                }
+            } catch (DataSourceUnavailableException $exception) {
+                throw $exception;
+            } catch (TransportExceptionInterface $exception) {
+                $previous = $exception->getPrevious();
+
+                // Symfony wraps a throw from on_progress in a transport exception.
+                if ($previous instanceof DataSourceUnavailableException) {
+                    throw $previous;
+                }
+
+                throw new DataSourceUnavailableException('http', 'The data source did not respond.', $exception);
             }
 
-            $contents = $response->getContent(false);
-        } catch (DataSourceUnavailableException $exception) {
-            throw $exception;
-        } catch (TransportExceptionInterface $exception) {
-            $previous = $exception->getPrevious();
-
-            // Symfony wraps a throw from on_progress in a transport exception.
-            if ($previous instanceof DataSourceUnavailableException) {
-                throw $previous;
-            }
-
-            throw new DataSourceUnavailableException('http', 'The data source did not respond.', $exception);
-        }
-
-        if (strlen($contents) > self::MAX_RESPONSE_BYTES) {
-            throw new DataSourceUnavailableException('http', 'The data source response is too large.');
+            break;
         }
 
         if ($status < 200 || $status >= 300) {
@@ -313,5 +351,47 @@ final class SymfonyHttpClientService implements HttpClientContract
         }
 
         return $decoded;
+    }
+
+    /**
+     * Resolve a Location header against the URL that returned it.
+     *
+     * @internal
+     */
+    private static function resolveRedirectUrl(string $currentUrl, string $location): string
+    {
+        if (preg_match('#^[a-z][a-z0-9+.-]*://#i', $location) === 1) {
+            return $location;
+        }
+
+        $parts = parse_url($currentUrl);
+        $scheme = is_string($parts['scheme'] ?? null) ? $parts['scheme'] : 'https';
+        $host = is_string($parts['host'] ?? null) ? $parts['host'] : '';
+        $port = isset($parts['port']) ? ':'.$parts['port'] : '';
+        $origin = $scheme.'://'.$host.$port;
+
+        if (str_starts_with($location, '//')) {
+            return $scheme.':'.$location;
+        }
+
+        if (str_starts_with($location, '/')) {
+            return $origin.$location;
+        }
+
+        $path = is_string($parts['path'] ?? null) ? $parts['path'] : '/';
+        $directory = str_contains($path, '/') ? substr($path, 0, (int) strrpos($path, '/') + 1) : '/';
+
+        return $origin.$directory.$location;
+    }
+
+    /**
+     * True when a redirect leaves the scheme or host that received the token.
+     *
+     * @internal
+     */
+    private static function redirectChangesOrigin(string $currentUrl, string $nextUrl): bool
+    {
+        return strtolower((string) parse_url($currentUrl, PHP_URL_SCHEME)) !== strtolower((string) parse_url($nextUrl, PHP_URL_SCHEME))
+            || strtolower((string) parse_url($currentUrl, PHP_URL_HOST)) !== strtolower((string) parse_url($nextUrl, PHP_URL_HOST));
     }
 }

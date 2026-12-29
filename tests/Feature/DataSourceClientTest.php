@@ -211,7 +211,23 @@ it('does not follow redirects when posting, so a 307 cannot resend the payload e
     $client->getJson('https://endoflife.date/api/php.json');
 
     expect($maxRedirects['POST'])->toBe(0)
-        ->and($maxRedirects['GET'])->toBe(SymfonyHttpClientService::MAX_GET_REDIRECTS);
+        ->and($maxRedirects['GET'])->toBe(0);
+});
+
+it('drops Authorization when a GET redirect leaves the original host', function () {
+    $authorizationByUrl = [];
+    $client = new SymfonyHttpClientService(new MockHttpClient(function (string $method, string $url, array $options) use (&$authorizationByUrl): MockResponse {
+        $authorizationByUrl[$url] = $options['headers']['Authorization'] ?? $options['normalized_headers']['authorization'][0] ?? null;
+
+        return str_contains($url, 'api.github.com')
+            ? new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location' => 'https://example.test/data']])
+            : new MockResponse('{"ok":true}', ['http_code' => 200]);
+    }));
+
+    expect($client->getJson('https://api.github.com/repos/example/example', [], ['Authorization' => 'Bearer secret-token']))
+        ->toBe(['ok' => true])
+        ->and($authorizationByUrl['https://api.github.com/repos/example/example'] ?? null)->toContain('secret-token')
+        ->and($authorizationByUrl['https://example.test/data'] ?? 'missing')->not->toContain('secret-token');
 });
 
 it('refuses a GET redirect to plain HTTP', function () {
@@ -394,3 +410,191 @@ it('clears only files named like cache entries', function () {
 
     expect(array_map('basename', (array) glob($directory.'/*.json')))->toBe(['composer.json']);
 });
+
+it('ignores a cache entry that the scanned repository tracks', function () {
+    $project = temporaryProject(['composer.json' => '{}']);
+    $cache = $project.'/cache';
+    mkdir($cache);
+    $cacheKey = 'https://endoflife.date/api/php.json';
+    $cacheFile = $cache.'/'.hash('sha256', $cacheKey).'.json';
+    file_put_contents($cacheFile, json_encode(['storedAt' => gmdate(DATE_ATOM), 'body' => [['cycle' => 'planted']]], JSON_THROW_ON_ERROR));
+    initialiseGitIndex($project, shouldTrackCache: true);
+
+    $client = new FakeHttpClient([$cacheKey => recorded('endoflife-php.json')]);
+    $cycles = (new EndOfLifeApiService($client, cacheIn($cache)))->cycles('php');
+
+    expect($client->calls)->toBe(1)
+        ->and($cycles[0]->cycle)->toBe('8.3');
+});
+
+it('still reads an untracked cache restore inside a git checkout', function () {
+    $project = temporaryProject(['composer.json' => '{}']);
+    $cache = $project.'/cache';
+    mkdir($cache);
+    $cacheKey = 'https://endoflife.date/api/php.json';
+    $cacheFile = $cache.'/'.hash('sha256', $cacheKey).'.json';
+    initialiseGitIndex($project, shouldTrackCache: false);
+    file_put_contents($cacheFile, json_encode(['storedAt' => gmdate(DATE_ATOM), 'body' => recorded('endoflife-php.json')], JSON_THROW_ON_ERROR));
+
+    $client = new FakeHttpClient([]);
+    $cycles = (new EndOfLifeApiService($client, cacheIn($cache)))->cycles('php');
+
+    expect($client->calls)->toBe(0)
+        ->and($cycles[0]->cycle)->toBe('8.3');
+});
+
+it('refuses a live redirect to a non-loopback HTTP URL before that host is contacted', function () {
+    $disallowedHost = firstNonLoopbackIpv4();
+    $disallowedHits = sys_get_temp_dir().'/excubia-hits-'.bin2hex(random_bytes(4));
+    $disallowedRouter = sys_get_temp_dir().'/excubia-disallowed-'.bin2hex(random_bytes(4)).'.php';
+    file_put_contents($disallowedRouter, '<?php
+file_put_contents('.var_export($disallowedHits, true).', "hit\n", FILE_APPEND);
+header("Content-Type: application/json");
+echo \'{"ok":true}\';
+return true;
+');
+    $disallowed = startPhpServer('0.0.0.0', $disallowedRouter);
+    $originRouter = sys_get_temp_dir().'/excubia-origin-'.bin2hex(random_bytes(4)).'.php';
+    file_put_contents($originRouter, '<?php
+if (parse_url($_SERVER["REQUEST_URI"], PHP_URL_PATH) === "/redirect") {
+    header("Location: http://'.$disallowedHost.':'.$disallowed['port'].'/secret");
+    http_response_code(302);
+    return true;
+}
+header("Content-Type: application/json");
+echo \'{"ok":true}\';
+return true;
+');
+    $origin = startPhpServer('127.0.0.1', $originRouter);
+
+    try {
+        $client = new SymfonyHttpClientService;
+
+        expect(fn () => $client->getJson('http://127.0.0.1:'.$origin['port'].'/redirect'))
+            ->toThrow(DataSourceUnavailableException::class, 'HTTPS only')
+            ->and(is_file($disallowedHits))->toBeFalse();
+    } finally {
+        stopPhpServer($origin);
+        stopPhpServer($disallowed);
+        @unlink($originRouter);
+        @unlink($disallowedRouter);
+
+        if (is_file($disallowedHits)) {
+            unlink($disallowedHits);
+        }
+    }
+});
+
+it('counts decoded response bytes from a live gzip body', function () {
+    $plain = str_repeat('a', SymfonyHttpClientService::MAX_RESPONSE_BYTES + 1);
+    $gzip = gzencode($plain, 9);
+    expect($gzip)->not->toBeFalse();
+    $gzipPath = sys_get_temp_dir().'/excubia-gzip-'.bin2hex(random_bytes(4));
+    file_put_contents($gzipPath, $gzip);
+    $router = sys_get_temp_dir().'/excubia-gzip-router-'.bin2hex(random_bytes(4)).'.php';
+    file_put_contents($router, '<?php
+header("Content-Type: application/json");
+header("Content-Encoding: gzip");
+readfile('.var_export($gzipPath, true).');
+return true;
+');
+    $server = startPhpServer('127.0.0.1', $router);
+
+    try {
+        expect(fn () => (new SymfonyHttpClientService)->getJson('http://127.0.0.1:'.$server['port'].'/body'))
+            ->toThrow(DataSourceUnavailableException::class, 'too large');
+    } finally {
+        stopPhpServer($server);
+        @unlink($router);
+        @unlink($gzipPath);
+    }
+});
+
+function initialiseGitIndex(string $project, bool $shouldTrackCache): void
+{
+    runGit($project, ['git', 'init', '-b', 'main']);
+
+    if ($shouldTrackCache) {
+        runGit($project, ['git', 'add', 'cache']);
+    } else {
+        runGit($project, ['git', 'add', 'composer.json']);
+    }
+}
+
+/**
+ * @param  list<string>  $command
+ */
+function runGit(string $project, array $command): void
+{
+    $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $project);
+    expect($process)->not->toBeFalse();
+    $output = stream_get_contents($pipes[1]).stream_get_contents($pipes[2]);
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    expect(proc_close($process))->toBe(0, $output);
+}
+
+function firstNonLoopbackIpv4(): string
+{
+    foreach (net_get_interfaces() ?: [] as $interface) {
+        foreach ($interface['unicast'] ?? [] as $address) {
+            $ip = $address['address'] ?? '';
+
+            if (is_string($ip) && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false && ! str_starts_with($ip, '127.')) {
+                return $ip;
+            }
+        }
+    }
+
+    throw new RuntimeException('No non-loopback IPv4 address is available for the redirect test.');
+}
+
+/**
+ * @return array{process: resource, pipes: array<int, resource>, port: int, host: string}
+ */
+function startPhpServer(string $host, string $router): array
+{
+    $socket = stream_socket_server('tcp://'.$host.':0', $errorNumber, $errorMessage);
+    expect($socket)->not->toBeFalse();
+    $name = (string) stream_socket_get_name($socket, false);
+    $port = (int) substr($name, (int) strrpos($name, ':') + 1);
+    fclose($socket);
+
+    $process = proc_open([PHP_BINARY, '-S', $host.':'.$port, $router], [
+        0 => ['pipe', 'r'],
+        1 => ['file', '/dev/null', 'w'],
+        2 => ['pipe', 'w'],
+    ], $pipes);
+    expect($process)->not->toBeFalse();
+    stream_set_blocking($pipes[2], false);
+
+    $isReady = false;
+    $startupLog = '';
+
+    for ($attempt = 0; $attempt < 50; $attempt++) {
+        $startupLog .= (string) stream_get_contents($pipes[2]);
+
+        if (str_contains($startupLog, 'started')) {
+            $isReady = true;
+
+            break;
+        }
+
+        usleep(20000);
+    }
+
+    expect($isReady)->toBeTrue();
+
+    return ['process' => $process, 'pipes' => $pipes, 'port' => $port, 'host' => $host];
+}
+
+/**
+ * @param  array{process: resource, pipes: array<int, resource>}  $server
+ */
+function stopPhpServer(array $server): void
+{
+    proc_terminate($server['process']);
+    fclose($server['pipes'][0]);
+    fclose($server['pipes'][2]);
+    proc_close($server['process']);
+}

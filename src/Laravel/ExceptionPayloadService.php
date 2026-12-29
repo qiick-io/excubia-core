@@ -59,12 +59,14 @@ final class ExceptionPayloadService
         '/\b(resolve host\s*:?\s*|host(?:name)?\s*[:=]\s*|getaddrinfo for\s+|translate host name\s+|server at\s+)(["\']?)[a-z0-9][\w-]*(?:\.[\w-]+)*/i' => '$1$2[host]',
         // Quoted database user names (`password authentication failed for user "alice"`).
         '/\b((?:database )?user(?: name)?\s+)(["\'])[^"\']+\2/i' => '$1$2[masked]$2',
-        // Bare `host:port` forms that are not part of a URL.
+        // Bare `host:port` forms that are not part of a URL, including single-label service hosts.
         '/(?<![:\w.\/])(?:[a-z0-9](?:[\w-]*[a-z0-9])?\.)+[a-z]{2,}:\d{2,5}\b/i' => '[host]',
+        '/(?<![:\w.\/-])[a-z][a-z0-9_-]*:\d{2,5}\b/i' => '[host]',
         // `key=value`, `key: value` and `'key' => 'value'`; a quoted value is masked whole, spaces included.
         '/\b([\w-]*(?:pass|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|auth|signature|credentials?|cookie|session|dsn)[\w-]*)(["\']?\s*(?:=>|[=:])\s*)(?:(["\'])(?![\[?])[^"\'\n]*\3?|(?!(?:Bearer|Basic)\b|\[|\?|>)[^\s"\',;&)]+)/i' => '$1$2$3[masked]$3',
-        // Strong key words followed by whitespace (`client_secret hunter2`, `token hunter2isasecret`).
-        '/\b((?:client[_-]?secret|api[_-]?key|access[_-]?key|private[_-]?key|password|passwd|secret|token)\s+)(?![\[=:])[^\s,;]+/i' => '$1[masked]',
+        // Strong key words followed by whitespace and a value that looks like a secret (has a digit).
+        // Letter-only diagnostics such as `unexpected token SELECT` and `password authentication failed` stay.
+        '/\b((?:client[_-]?secret|api[_-]?key|access[_-]?key|private[_-]?key|password|passwd|secret|token)\s+)(?![\[=:])(?=[^\s,;]*\d)[^\s,;]+/i' => '$1[masked]',
         '/[\w.%+\-\p{L}]+@[\w\-]+(?:\.[\w\-]+)+/u' => '[email]',
         '/(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])/' => '[ip]',
         '/(?<![\w:])(?:(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}:){0,6}[0-9a-f]{0,4}::(?:[0-9a-f]{1,4}:){0,6}[0-9a-f]{0,4})(?![\w:(])/i' => '[ip]',
