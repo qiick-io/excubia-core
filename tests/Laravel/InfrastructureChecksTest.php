@@ -449,7 +449,7 @@ it('maps an infrastructure check into the health endpoint', function () {
     $secret = str_repeat('h', HealthEndpointService::MIN_SECRET_LENGTH);
     putenv(HealthEndpointService::SECRET_VARIABLE.'='.$secret);
     $project = infrastructureApp([
-        'excubia.json' => json_encode(['healthEndpoint' => ['enabled' => true], 'cache' => ['directory' => temporaryProject([])]], JSON_THROW_ON_ERROR),
+        'excubia.json' => json_encode(['healthEndpoint' => ['enabled' => true], 'cache' => ['directory' => 'cache']], JSON_THROW_ON_ERROR),
     ]);
     config(['database.connections.testing.database' => $project.'/missing-dir/db.sqlite']);
     DB::purge('testing');
