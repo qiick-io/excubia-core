@@ -64,7 +64,7 @@ work=$(awk -v shard="$shard" -v shards="$shards" 'NF && (NR - 1) % shards == sha
 if [[ -n $work ]]; then
   unchanged="$PWD/${work%%$'\n'*}"
   if ! IS_MUTATION_BASELINE=1 PEST_MUTATION_TESTING="$unchanged" PEST_MUTATION_FILE="$unchanged" \
-    "$pest" --compact --order-by=reverse --fail-on-empty-test-suite | tee "$results/unchanged.log"; then
+    "$pest" --processes=2 --compact --order-by=reverse --fail-on-empty-test-suite | tee "$results/unchanged.log"; then
     echo '::error::The unmodified suite failed in a mutant process. The mutation scores would be invalid.'
     exit 1
   fi
@@ -105,7 +105,7 @@ while IFS= read -r file; do
 
   if (( status != 0 )) || [[ $(list_shared_app_files) != "$shared_app_files" ]]; then
     echo "::error file=$file::Pest failed or a mutant left files in the shared Testbench app."
-  elif [[ -z $counts ]] && grep -q 'No mutations created\.' <<< "$plain"; then
+  elif [[ $counts == '0 0 0 0' ]] && grep -q 'No mutations created\.' <<< "$plain"; then
     printf '%s\t0\t0\n' "$file" >> "$scores"
     continue
   elif [[ -n $counts && $counts != *$'\n'* ]]; then

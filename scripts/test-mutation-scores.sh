@@ -30,7 +30,7 @@ cp "$baseline" "$previous"
 assert_result 0 'An improvement below 95% meets the established floor'
 
 printf 'src/First.php\t6\t8\n' > "$scores"
-assert_result 1 'An established score can regress only by failing the gate'
+assert_result 1 'A regression below the established floor fails'
 
 printf '# Temporary baseline\nsrc/First.php\t6\t8\n' > "$baseline"
 assert_result 1 'Lowering the floor fails the ratchet'

@@ -30,7 +30,16 @@ namespace {
     const MAXIMUM_FILTER_BYTES = 30_000;
     const MAXIMUM_TEST_SECONDS = 60;
 
+    $isMutantProcess = getenv('PEST_MUTATION_TESTING') !== false;
+
     foreach ($_SERVER['argv'] as $position => $argument) {
+        // Pest forwards the worker count to a serial mutant, where PHPUnit rejects it.
+        if ($isMutantProcess && str_starts_with($argument, '--processes=')) {
+            unset($_SERVER['argv'][$position]);
+
+            continue;
+        }
+
         if (str_starts_with($argument, '--filter=') && strlen($argument) > MAXIMUM_FILTER_BYTES) {
             // PCRE can't compile a pattern this large. Select the covering test classes instead.
             preg_match_all('/(?<=["|])\w+(?=::)/', $argument, $testClasses);
@@ -38,7 +47,8 @@ namespace {
         }
     }
 
-    if (getenv('PEST_MUTATION_TESTING') !== false) {
+    if ($isMutantProcess) {
+        $_SERVER['argv'] = array_values($_SERVER['argv']);
         array_push($_SERVER['argv'], '--enforce-time-limit', '--default-time-limit='.MAXIMUM_TEST_SECONDS, '--fail-on-risky', '--stop-on-risky');
 
         if (! getenv('IS_MUTATION_BASELINE')) {
