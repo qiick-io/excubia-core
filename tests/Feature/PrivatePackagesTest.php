@@ -329,6 +329,7 @@ it('keeps privacy.skipPackages when --fail-on or --no-dev override the file', fu
         '--no-banner' => true,
         '--fail-on' => 'none',
         '--no-dev' => true,
+        '--no-cache' => true,
         '--only' => 'composer-abandoned',
     ]);
 
