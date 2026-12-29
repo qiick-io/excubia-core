@@ -76,7 +76,7 @@ function contractEmptyProjectSarif(): array
     $project = temporaryProject([
         'composer.json' => '{}',
         'composer.lock' => '{"packages": [], "packages-dev": []}',
-        'excubia.json' => json_encode(['cache' => ['directory' => temporaryProject([])]], JSON_THROW_ON_ERROR),
+        'excubia.json' => json_encode(['cache' => ['directory' => 'cache']], JSON_THROW_ON_ERROR),
     ]);
     $tester = new CommandTester(new CheckCommand(new FakeHttpClient([]), new DateTimeImmutable('2026-11-03', new DateTimeZone('UTC'))));
     $tester->execute(['path' => $project, '--format' => 'sarif', '--offline' => true, '--no-banner' => true, '--fail-on' => 'none']);

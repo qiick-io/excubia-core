@@ -362,8 +362,9 @@ function credentialProjects(): array
 }
 
 it('reads only the registry keys of the registry files and leaks no credential', function (array $projectFiles) {
-    $cacheDirectory = temporaryProject(['.keep' => '']);
-    $project = temporaryProject([...$projectFiles, 'excubia.json' => json_encode(['cache' => ['directory' => $cacheDirectory]], JSON_THROW_ON_ERROR)]);
+    $project = temporaryProject([...$projectFiles, 'excubia.json' => json_encode(['cache' => ['directory' => 'cache']], JSON_THROW_ON_ERROR)]);
+    $cacheDirectory = $project.'/cache';
+    mkdir($cacheDirectory);
     $client = new FakeHttpClient([
         'https://api.osv.dev/v1/querybatch' => ['results' => [['vulns' => [['id' => 'GHSA-29mw-wpgm-hmr9']]]]],
         'https://excubia.example.test/api/v1/reports' => ['stored' => true],

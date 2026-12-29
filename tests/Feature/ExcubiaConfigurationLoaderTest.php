@@ -256,6 +256,25 @@ it('rejects invalid infrastructure check settings', function (string $document, 
     'not an object' => ['{"checks": {"laravel-disk-space": 80}}', 'checks.laravel-disk-space must be an object.'],
 ]);
 
+it('resolves a relative cache directory against the project and refuses one that leaves it', function () {
+    $root = temporaryProject(['excubia.json' => '{"cache": {"directory": "var/cache"}}']);
+    $resolved = (new ExcubiaConfigurationLoader)->load(null, $root)->cacheDirectory;
+    $rootPath = realpath($root);
+
+    expect($resolved)->toBe(($rootPath === false ? $root : $rootPath).'/var/cache')
+        ->and(fn () => (new ExcubiaConfigurationLoader)->load(null, temporaryProject(['excubia.json' => '{"cache": {"directory": "../outside"}}'])))
+        ->toThrow(InvalidConfigurationException::class, 'cache.directory must stay inside the project.');
+});
+
+it('refuses a cache directory whose existing parent is a symlink out of the project', function () {
+    $outside = temporaryProject([]);
+    $root = temporaryProject(['excubia.json' => '{"cache": {"directory": "link/cache"}}']);
+    symlink($outside, $root.'/link');
+
+    expect(fn () => (new ExcubiaConfigurationLoader)->load(null, $root))
+        ->toThrow(InvalidConfigurationException::class, 'cache.directory must stay inside the project.');
+});
+
 it('rejects an empty probe name in a hand-built configuration', function () {
     $defaults = ExcubiaConfigurationData::defaults();
 

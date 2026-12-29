@@ -105,3 +105,65 @@ it('names the file and line of syntax it does not read', function (string $yaml,
     'bad indentation' => ["  a: 1\nb: 2\n", '2 has an unexpected indentation.'],
     'top-level sequence' => ["- a\n", '1 must be a mapping.'],
 ]);
+
+it('refuses YAML nested deeper than the cap', function () {
+    $yamlLines = [];
+
+    for ($level = 0; $level <= YamlSubsetParser::MAX_NESTING_DEPTH; $level++) {
+        $yamlLines[] = str_repeat('  ', $level).'a:';
+    }
+
+    expect(fn () => (new YamlSubsetParser)->parse(implode("\n", $yamlLines)."\n", 'test.yaml'))
+        ->toThrow(InvalidConfigurationException::class, 'nests deeper than '.YamlSubsetParser::MAX_NESTING_DEPTH.' levels');
+});
+
+it('counts flow nesting against the same depth cap as block nesting', function () {
+    $flow = 'a: '.str_repeat('{b: ', YamlSubsetParser::MAX_NESTING_DEPTH).'1'.str_repeat('}', YamlSubsetParser::MAX_NESTING_DEPTH);
+
+    expect(fn () => (new YamlSubsetParser)->parse($flow."\n", 'test.yaml'))
+        ->toThrow(InvalidConfigurationException::class, 'nests deeper than '.YamlSubsetParser::MAX_NESTING_DEPTH.' levels');
+});
+
+it('counts block and flow nesting together against the depth cap', function () {
+    $yamlLines = [];
+
+    for ($level = 0; $level < YamlSubsetParser::MAX_NESTING_DEPTH - 1; $level++) {
+        $yamlLines[] = str_repeat('  ', $level).'a:';
+    }
+
+    $yamlLines[] = str_repeat('  ', YamlSubsetParser::MAX_NESTING_DEPTH - 1).'a: {b: {c: 1}}';
+
+    expect(fn () => (new YamlSubsetParser)->parse(implode("\n", $yamlLines)."\n", 'test.yaml'))
+        ->toThrow(InvalidConfigurationException::class, 'nests deeper than '.YamlSubsetParser::MAX_NESTING_DEPTH.' levels');
+});
+
+it('counts only collections against the depth cap, whether the innermost one is empty or holds a scalar', function (string $innermost) {
+    $atCap = 'a: '.str_repeat('[', YamlSubsetParser::MAX_NESTING_DEPTH - 1).$innermost.str_repeat(']', YamlSubsetParser::MAX_NESTING_DEPTH - 1);
+    $pastCap = 'a: '.str_repeat('[', YamlSubsetParser::MAX_NESTING_DEPTH).$innermost.str_repeat(']', YamlSubsetParser::MAX_NESTING_DEPTH);
+
+    expect((new YamlSubsetParser)->parse($atCap."\n", 'test.yaml'))->toHaveKey('a')
+        ->and(fn () => (new YamlSubsetParser)->parse($pastCap."\n", 'test.yaml'))
+        ->toThrow(InvalidConfigurationException::class, 'nests deeper than '.YamlSubsetParser::MAX_NESTING_DEPTH.' levels');
+})->with([
+    'empty innermost sequence' => [''],
+    'scalar in the innermost sequence' => ['1'],
+]);
+
+it('counts an indentless sequence under a key against the depth cap', function () {
+    $yamlAt = function (int $mappingCount): string {
+        $yamlLines = [];
+
+        for ($level = 0; $level < $mappingCount; $level++) {
+            $yamlLines[] = str_repeat('  ', $level).'a:';
+        }
+
+        // The sequence sits at its key's own indentation, one container below the last mapping.
+        $yamlLines[] = str_repeat('  ', $mappingCount - 1).'- item';
+
+        return implode("\n", $yamlLines)."\n";
+    };
+
+    expect((new YamlSubsetParser)->parse($yamlAt(YamlSubsetParser::MAX_NESTING_DEPTH - 1), 'test.yaml'))->toHaveKey('a')
+        ->and(fn () => (new YamlSubsetParser)->parse($yamlAt(YamlSubsetParser::MAX_NESTING_DEPTH), 'test.yaml'))
+        ->toThrow(InvalidConfigurationException::class, 'nests deeper than '.YamlSubsetParser::MAX_NESTING_DEPTH.' levels');
+});

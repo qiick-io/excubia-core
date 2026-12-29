@@ -87,6 +87,18 @@ it('leaves the laravel version empty for a non-laravel project', function () {
         ->and($snapshot->composerPackages[0]->name)->toBe('symfony/console');
 });
 
+it('refuses a project file larger than the size cap', function () {
+    $root = temporaryProject(['composer.lock' => '{}']);
+    $handle = fopen($root.'/composer.lock', 'c');
+
+    expect($handle)->not->toBeFalse();
+    ftruncate($handle, ProjectSnapshotService::MAX_PROJECT_FILE_BYTES + 1);
+    fclose($handle);
+
+    expect(fn () => (new ProjectSnapshotService)->snapshot($root, ExcubiaConfigurationData::defaults()))
+        ->toThrow(InvalidConfigurationException::class, 'larger than');
+});
+
 it('rejects a broken lockfile with exit code 2', function () {
     $caught = null;
 

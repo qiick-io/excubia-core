@@ -17,7 +17,7 @@ use Symfony\Component\Console\Tester\CommandTester;
 function strictProject(array $configuration = [], string $fixture = 'outdated-laravel-10'): string
 {
     $source = dirname(__DIR__).'/Fixtures/Projects/'.$fixture;
-    $configuration['cache'] = ['directory' => temporaryProject([])];
+    $configuration['cache'] = ['directory' => 'cache'];
 
     return temporaryProject([
         'composer.json' => (string) file_get_contents($source.'/composer.json'),

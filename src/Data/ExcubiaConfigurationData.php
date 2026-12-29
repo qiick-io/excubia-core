@@ -268,9 +268,20 @@ final readonly class ExcubiaConfigurationData
      */
     public static function matchesGlob(string $pattern, string $value): bool
     {
-        $expression = '#^'.strtr(preg_quote($pattern, '#'), ['\*' => '.*', '\?' => '.']).'$#i';
+        $regex = '';
+        $length = strlen($pattern);
 
-        return preg_match($expression, $value) === 1;
+        for ($index = 0; $index < $length; $index++) {
+            $character = $pattern[$index];
+            $regex .= match ($character) {
+                '*' => '.*',
+                '?' => '.',
+                default => preg_quote($character, '/'),
+            };
+        }
+
+        // A glob that cannot be evaluated must skip the package, never send it.
+        return preg_match('/^'.$regex.'$/i', $value) !== 0;
     }
 
     /**
