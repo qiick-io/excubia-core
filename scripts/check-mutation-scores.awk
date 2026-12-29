@@ -2,6 +2,7 @@
 BEGIN {
   FS = "\t"
   minimum = 95
+  source_path_pattern = "^src/[A-Za-z0-9_/]+\\.php$"
   print "| Source file | Score | Killed | Total |"
   print "| --- | ---: | ---: | ---: |"
 }
@@ -19,7 +20,7 @@ FILENAME == ARGV[2] {
   if ($0 ~ /^#/) {
     next
   }
-  if (NF != 3 || $1 !~ /^src\/[A-Za-z0-9_\/]+\.php$/ || $2 !~ /^[0-9]+$/ || $3 !~ /^[1-9][0-9]*$/ || 100 * $2 >= minimum * $3 || ($1 in baseline_total)) {
+  if (NF != 3 || $1 !~ source_path_pattern || $2 !~ /^[0-9]+$/ || $3 !~ /^[1-9][0-9]*$/ || 100 * $2 >= minimum * $3 || ($1 in baseline_total)) {
     print "::error::Invalid or duplicate mutation baseline row: " $0 > "/dev/stderr"
     failed = 1
     next
@@ -35,7 +36,12 @@ FILENAME == ARGV[2] {
 
 FILENAME == ARGV[3] {
   if ($0 !~ /^#/ && NF) {
-    declaration_only[$1] = 1
+    if (NF != 1 || $1 !~ source_path_pattern || ($1 in declaration_only)) {
+      print "::error::Invalid or duplicate declaration-only path: " $0 > "/dev/stderr"
+      failed = 1
+    } else {
+      declaration_only[$1] = 1
+    }
   }
   next
 }

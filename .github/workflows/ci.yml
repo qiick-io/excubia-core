@@ -256,6 +256,8 @@ jobs:
           php-version: '8.4'
           coverage: pcov
           extensions: pcntl, pdo_sqlite
+          # A runaway mutant must fail inside PHP rather than exhaust its runner.
+          ini-values: memory_limit=512M
           tools: composer:v2
 
       - name: Install dependencies

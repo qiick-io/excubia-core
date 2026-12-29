@@ -28,6 +28,10 @@ assert_result 0 'Initial evidence matches the exception and the other classes pa
 : > "$declaration_only_files"
 assert_result 1 'A source file outside the declaration list must produce mutations'
 
+printf 'malformed path\nsrc/Third.php\n' > "$declaration_only_files"
+assert_result 1 'Malformed declaration paths fail even if measured sources are listed'
+: > "$declaration_only_files"
+
 printf 'src/First.php\t8\t9\n' > "$scores"
 assert_result 1 'An initial floor must match the measurement'
 

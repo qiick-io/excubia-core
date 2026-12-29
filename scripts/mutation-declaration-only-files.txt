@@ -1,2 +1,24 @@
 # These interfaces, enums and data declarations currently produce no Pest mutants.
-zsh:1: unmatched '
+src/Contracts/DatabaseQueryContract.php
+src/Contracts/DiskSpaceContract.php
+src/Contracts/HealthCheckContract.php
+src/Contracts/HttpClientContract.php
+src/Contracts/PhpRuntimeContract.php
+src/Contracts/ReportRendererContract.php
+src/Contracts/RuntimeSamplerContract.php
+src/Contracts/ServerResourcesContract.php
+src/Data/CachedResponseData.php
+src/Data/EnvironmentKeysData.php
+src/Data/GitHubRepositoryData.php
+src/Data/LaravelReportData.php
+src/Data/LocalTelemetryDrainData.php
+src/Data/LocalTelemetryOptionsData.php
+src/Data/NpmPackageMetadataData.php
+src/Data/OsvVulnerabilityData.php
+src/Data/PackagistVersionData.php
+src/Data/PlatformRequirementData.php
+src/Data/RuntimeTypeData.php
+src/Data/UpgradeStepData.php
+src/Data/UpgradeStepPackageData.php
+src/Enums/SkipReasonEnum.php
+src/Enums/UpgradeStepKindEnum.php
