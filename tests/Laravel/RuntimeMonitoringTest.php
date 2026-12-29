@@ -312,7 +312,7 @@ it('ignores queries below the threshold', function () {
 });
 
 it('masks quoted literals and truncates long SQL', function () {
-    expect(RuntimeCollectorService::maskSql("update users set name = 'O''Brien', note = 'a\\'b' where id = ?"))
+    expect(RuntimeCollectorService::maskSql("update users set name = 'O''Brien', note = 'a\\'b' where id = ?", 'mysql', []))
         ->toBe('update users set name = ?, note = ? where id = ?')
         ->and(mb_strlen(RuntimeCollectorService::maskSql(str_repeat('x', 5000))))->toBe(RuntimeCollectorService::MAX_SQL_LENGTH);
 });
@@ -321,8 +321,8 @@ it('masks SQL comments, exponent numbers and quotes that used to pair wrongly', 
     expect(RuntimeCollectorService::maskSql($sql))->toBe($expected);
 })->with([
     'apostrophe inside a double-quoted identifier' => ['select "it\'s" as x from users where email = \'alice@x.com\'', 'select "it\'s" as x from users where email = ?'],
-    'PostgreSQL backslash path then email' => ["select * from files where path = 'C:\\' and email = 'alice@x.com'", 'select * from files where path = ? and email = ?'],
-    'MySQL backslash-escaped quote' => ["select * from users where name = 'it\\'s-secret' and email = 'alice@x.com'", 'select * from users where name = ? and email = ?'],
+    'PostgreSQL backslash path then email' => ["select * from files where path = 'C:\\' and email = 'alice@x.com'", 'select * from files where path = ?'],
+    'MySQL backslash-escaped quote' => ["select * from users where name = 'it\\'s-secret' and email = 'alice@x.com'", 'select * from users where name = ?'],
     'line comment' => ["select 1 -- alice@x.com\nfrom users", "select ? /*…*/\nfrom users"],
     'block comment' => ['select 1 /* user=alice */ from users', 'select ? /*…*/ from users'],
     'nested block comment' => ['select 1 /* outer /* inner */ leak-secret */ from users', 'select ? /*…*/ from users'],
@@ -332,8 +332,9 @@ it('masks SQL comments, exponent numbers and quotes that used to pair wrongly', 
     'MySQL national string' => ["select * from users where name = N'alice-secret'", 'select * from users where name = ?'],
     'PostgreSQL escape string' => ["select * from users where name = E'alice\\'s-secret' and id = 1", 'select * from users where name = ? and id = ?'],
     'charset introducer' => ["select _utf8mb4'alice-secret' from dual", 'select ? from dual'],
-    'MySQL escaped quote then a space' => ["select * from notes where body = 'it\\' s-secret' and email = 'alice@x.com'", 'select * from notes where body = ? and email = ?'],
-    'PostgreSQL path then concatenation' => ["select 'C:\\'||'alice-secret' from files", 'select ?||? from files'],
+    'MySQL escaped quote then a space' => ["select * from notes where body = 'it\\' s-secret' and email = 'alice@x.com'", 'select * from notes where body = ?'],
+    'PostgreSQL path then concatenation' => ["select 'C:\\'||'alice-secret' from files", 'select ?'],
+    'escaped quote then a comment with an apostrophe' => ["select 'it\\'s alice-secret' as a -- don't\nfrom t where b = 'bob-secret'", 'select ?'],
 ]);
 
 it('masks SQL with the escaping rules of the connection driver', function (string $driver, string $sql, string $expected) {
@@ -357,7 +358,10 @@ it('masks MySQL SQL with the session modes of the connection', function (array $
     'NO_BACKSLASH_ESCAPES path inside double quotes' => [['modes' => ['NO_BACKSLASH_ESCAPES']], 'select "C:\\" , " alice-secret" from files', 'select ? , ? from files'],
     'strict mode escapes with backslashes' => [['strict' => true], "select 'it\\' s-secret', 'alice@x.com'", 'select ?, ?'],
     'strict mode masks double-quoted strings' => [['strict' => true], 'select * from users where email = "alice@x.com"', 'select * from users where email = ?'],
-    'unknown modes pair the quotes' => [[], "select 'C:\\' , ' alice-secret' from files", 'select ? , ? from files'],
+    'unknown modes mask the rest after an ambiguous quote' => [[], "select 'C:\\' , ' alice-secret' from files", 'select ?'],
+    'known default modes keep the comment boundary' => [['strict' => true], "select 'it\\'s alice-secret' as a -- don't\nfrom t", "select ? as a /*…*/\nfrom t"],
+    'comma-joined ANSI_QUOTES entry keeps identifiers' => [['modes' => ['STRICT_TRANS_TABLES,ANSI_QUOTES']], 'select "users"."email" from "users"', 'select "users"."email" from "users"'],
+    'comma-joined NO_BACKSLASH_ESCAPES entry' => [['modes' => ['STRICT_TRANS_TABLES, NO_BACKSLASH_ESCAPES']], "select 'C:\\' , ' alice-secret' from files", 'select ? , ? from files'],
     'unknown modes mask double quotes' => [[], 'select "alice@x.com"', 'select ?'],
 ]);
 
@@ -365,6 +369,7 @@ it('reads the session modes from the connection configuration', function (array 
     expect(RuntimeCollectorService::sqlModes($connectionConfiguration))->toBe($expected);
 })->with([
     'modes list' => [['modes' => ['ansi_quotes', ' NO_BACKSLASH_ESCAPES ']], ['ANSI_QUOTES', 'NO_BACKSLASH_ESCAPES']],
+    'comma-joined entry' => [['modes' => ['STRICT_TRANS_TABLES,ansi_quotes', '']], ['STRICT_TRANS_TABLES', 'ANSI_QUOTES']],
     'strict only' => [['strict' => false], []],
     'neither' => [['driver' => 'mysql'], null],
 ]);

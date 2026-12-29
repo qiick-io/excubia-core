@@ -2860,8 +2860,8 @@ final class RuntimeCollectorService
      * MySQL and MariaDB unless `NO_BACKSLASH_ESCAPES` is set and in
      * PostgreSQL `E'…'` strings, and are plain characters on PostgreSQL,
      * SQLite and SQL Server. With no known driver, or MySQL modes that are
-     * not known, `\'` ends the string only when the quotes after it still
-     * pair up, so both `'it\'s'` and `'C:\'` mask whole.
+     * not known, a `\'` could end the string or continue it, so that string
+     * and everything after it become one `?`.
      *
      * @param  list<string>|null  $sqlModes  null when the session modes are not known
      *
@@ -2889,7 +2889,10 @@ final class RuntimeCollectorService
         $modes = $connectionConfiguration['modes'] ?? null;
 
         if (is_array($modes)) {
-            return array_values(array_map(static fn (mixed $mode): string => strtoupper(is_string($mode) ? trim($mode) : ''), $modes));
+            // Laravel joins the entries with commas, so one entry may hold several flags (`'ANSI_QUOTES,STRICT_ALL_TABLES'`).
+            $joined = implode(',', array_map(static fn (mixed $mode): string => is_string($mode) ? $mode : '', $modes));
+
+            return array_values(array_filter(array_map(static fn (string $mode): string => strtoupper(trim($mode)), explode(',', $joined)), static fn (string $mode): bool => $mode !== ''));
         }
 
         return isset($connectionConfiguration['strict']) ? [] : null;
@@ -2961,9 +2964,6 @@ final class RuntimeCollectorService
         // MySQL double quotes delimit strings unless ANSI_QUOTES is known to be on; masking an identifier is the safe mistake.
         $isDoubleQuoteString = $isMysqlDialect && ! $hasAnsiQuotes;
         $mysqlEscapesWithBackslash = $isKnownMysqlMode ? ! in_array('NO_BACKSLASH_ESCAPES', $sqlModes, true) : null;
-        $totalQuotes = ["'" => substr_count($sql, "'"), '"' => substr_count($sql, '"')];
-        $quotesCounted = ["'" => 0, '"' => 0];
-        $countedUpTo = ["'" => 0, '"' => 0];
 
         while ($index < $length) {
             $character = $sql[$index];
@@ -3090,16 +3090,11 @@ final class RuntimeCollectorService
                             continue;
                         }
 
-                        // Unknown dialect: `\'` closes the string when the quotes after it still pair up.
-                        $quotesCounted[$character] += substr_count($sql, $character, $countedUpTo[$character], $index + 2 - $countedUpTo[$character]);
-                        $countedUpTo[$character] = $index + 2;
-                        $index += 2;
+                        // Unknown backslash rules: `\'` may end the string or escape the quote, and either guess can
+                        // expose the next literal, so the rest of the statement is masked with this string.
+                        $index = $length;
 
-                        if (($totalQuotes[$character] - $quotesCounted[$character]) % 2 === 0) {
-                            break;
-                        }
-
-                        continue;
+                        break;
                     }
 
                     if ($sql[$index] === $character) {
