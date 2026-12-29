@@ -1,5 +1,6 @@
 # Temporary exceptions to 95% per class. Columns are source file, killed mutants, total mutants.
 # Initial measurements: https://github.com/qiick-io/excubia-core/actions/runs/52610528804
+# ReleaseService remeasurement after correcting early class loading: https://github.com/qiick-io/excubia-core/actions/runs/52614267781/job/162812409975
 # CI enforces these minimum ratios and requires removal once a class reaches 95%.
 src/Checks/ComposerAbandonedCheck.php	31	38
 src/Checks/ComposerAdvisoriesCheck.php	35	39
@@ -97,6 +98,7 @@ src/Services/OsvApiService.php	41	61
 src/Services/PackagistApiService.php	85	107
 src/Services/PhpRuntimeService.php	59	88
 src/Services/ProjectSnapshotService.php	227	306
+src/Services/ReleaseService.php	160	182
 src/Services/ReportPushService.php	116	144
 src/Services/ResponseCacheService.php	104	142
 src/Services/RuntimeBufferService.php	368	585
