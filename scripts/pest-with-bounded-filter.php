@@ -30,6 +30,21 @@ namespace {
     const MAXIMUM_FILTER_BYTES = 30_000;
     const MAXIMUM_TEST_SECONDS = 60;
 
+    $temporaryRoot = getenv('MUTATION_TEMP_DIRECTORY');
+
+    if ($temporaryRoot !== false) {
+        // The default response cache is per user under sys_get_temp_dir(). A mutant can
+        // write to it even when the ordinary test passes --no-cache to the command.
+        $processTemporaryDirectory = $temporaryRoot.DIRECTORY_SEPARATOR.bin2hex(random_bytes(8));
+
+        if (! mkdir($processTemporaryDirectory, 0700)) {
+            throw new RuntimeException('Could not isolate the mutation process temporary directory.');
+        }
+
+        putenv('TMPDIR='.$processTemporaryDirectory);
+        $_ENV['TMPDIR'] = $_SERVER['TMPDIR'] = $processTemporaryDirectory;
+    }
+
     $isMutantProcess = getenv('PEST_MUTATION_TESTING') !== false;
 
     foreach ($_SERVER['argv'] as $position => $argument) {

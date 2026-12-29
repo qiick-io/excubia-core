@@ -48,7 +48,7 @@ FILENAME == ARGV[2] {
   } else if (!($1 in baseline_total) || $2 * baseline_total[$1] < baseline_killed[$1] * $3) {
     printf "::error file=%s::Mutation score %.2f%% is below its required score.\n", $1, 100 * $2 / $3 > "/dev/stderr"
     failed = 1
-  } else if (!has_previous && $2 * baseline_total[$1] != baseline_killed[$1] * $3) {
+  } else if (verify_seed == "true" && !has_previous && $2 * baseline_total[$1] != baseline_killed[$1] * $3) {
     print "::error file=" $1 "::An initial baseline entry must match its measured score." > "/dev/stderr"
     failed = 1
   }

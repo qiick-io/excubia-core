@@ -27,7 +27,9 @@ previous=$temporary/baseline.tsv
 if [[ -n "$base" && ! "$base" =~ ^0+$ ]]; then
   git cat-file -e "$base^{commit}"
   if git cat-file -e "$base:$baseline" 2>/dev/null; then
-    git show "$base:$baseline" > "$previous"
+    # Keep a marker even if the last exception and every comment were removed.
+    printf '# Baseline exists on the target branch.\n' > "$previous"
+    git show "$base:$baseline" >> "$previous"
   fi
 fi
 
@@ -63,8 +65,8 @@ done <<< "$files" | LC_ALL=C sort -rn -k1,1 | cut -f2)
 work=$(awk -v shard="$shard" -v shards="$shards" 'NF && (NR - 1) % shards == shard - 1' <<< "$ordered")
 if [[ -n $work ]]; then
   unchanged="$PWD/${work%%$'\n'*}"
-  if ! IS_MUTATION_BASELINE=1 PEST_MUTATION_TESTING="$unchanged" PEST_MUTATION_FILE="$unchanged" \
-    "$pest" --processes=2 --compact --order-by=reverse --fail-on-empty-test-suite | tee "$results/unchanged.log"; then
+  if ! MUTATION_TEMP_DIRECTORY="$temporary" IS_MUTATION_BASELINE=1 PEST_MUTATION_TESTING="$unchanged" PEST_MUTATION_FILE="$unchanged" \
+    "$pest" --processes=2 --compact --order-by=reverse --fail-on-empty-test-suite 2>&1 | tee "$results/unchanged.log"; then
     echo '::error::The unmodified suite failed in a mutant process. The mutation scores would be invalid.'
     exit 1
   fi
@@ -85,9 +87,11 @@ while IFS= read -r file; do
   run_log=$temporary/mutant-processes.log
   : > "$run_log"
   shared_app_files=$(list_shared_app_files)
+  class_temporary=$(mktemp -d "$temporary/class.XXXXXX")
   status=0
-  MUTANT_RUN_LOG="$run_log" "$pest" --mutate --path="$file" --parallel --processes=2 --compact \
+  MUTATION_TEMP_DIRECTORY="$class_temporary" MUTANT_RUN_LOG="$run_log" "$pest" --mutate --path="$file" --parallel --processes=2 --compact \
     --fail-on-empty-test-suite 2>&1 | tee "$log" || status=$?
+  rm -rf "$class_temporary"
   echo '::endgroup::'
 
   plain=$(sed $'s/\x1b\\[[0-9;]*m//g' "$log")
@@ -121,6 +125,8 @@ while IFS= read -r file; do
   failed=1
 done <<< "$work"
 
-LC_ALL=C awk -f scripts/check-mutation-scores.awk "$previous" "$baseline" "$scores" \
+# On the first adoption PR into develop, pin each exception to its initial measurement.
+# A later promotion to main may inherit a floor that tests have already improved on.
+LC_ALL=C awk -v verify_seed="${MUTATE_VERIFY_SEED:-false}" -f scripts/check-mutation-scores.awk "$previous" "$baseline" "$scores" \
   | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}" || failed=1
 exit "$failed"
