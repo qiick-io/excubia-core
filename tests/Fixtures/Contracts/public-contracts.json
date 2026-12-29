@@ -1,5 +1,22 @@
 {
     "phpApi": {
+        "Qiick\\Excubia\\Contracts\\DiskSpaceContract": {
+            "isReadonly": false,
+            "members": [
+                "usage(string $directory): ?array",
+                "usedPercent(string $directory): ?int"
+            ]
+        },
+        "Qiick\\Excubia\\Contracts\\ServerResourcesContract": {
+            "isReadonly": false,
+            "members": [
+                "cpuCoreCount(): ?int",
+                "cpuLimit(): ?float",
+                "isContainer(): bool",
+                "loadAverages(): ?array",
+                "memory(): ?array"
+            ]
+        },
         "Qiick\\Excubia\\Data\\LaravelReportData": {
             "isReadonly": true,
             "members": [
@@ -46,7 +63,8 @@
             "members": [
                 "drain(Illuminate\\Contracts\\Foundation\\Application $application, Qiick\\Excubia\\Data\\LocalTelemetryOptionsData $options, Closure $storeRuntime, Closure $storeExceptions, bool $shouldSample = true, ?DateTimeImmutable $at = null): Qiick\\Excubia\\Data\\LocalTelemetryDrainData",
                 "register(Illuminate\\Contracts\\Foundation\\Application $application, Qiick\\Excubia\\Data\\LocalTelemetryOptionsData $options): void",
-                "runtimeTypes(): array"
+                "runtimeTypes(): array",
+                "validateOptions(Illuminate\\Contracts\\Foundation\\Application $application, Qiick\\Excubia\\Data\\LocalTelemetryOptionsData $options): void"
             ]
         }
     },

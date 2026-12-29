@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Qiick\Excubia\Contracts;
 
 /**
- * Reads the load, CPU and memory of the machine for the `server` runtime
- * type (#149). Tests fake it; `ServerResourcesService` is the real one.
- * Each reader answers null when the platform does not expose the value.
+ * Reads load, CPU and memory for the `server` runtime type. Applications can
+ * bind a deterministic implementation in Laravel tests. Nullable methods
+ * return null when a reading is unavailable.
+ *
+ * @api
  */
 interface ServerResourcesContract
 {

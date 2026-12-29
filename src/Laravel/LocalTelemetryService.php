@@ -9,6 +9,7 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Illuminate\Contracts\Foundation\Application;
 use Qiick\Excubia\Configuration\ExcubiaConfigurationLoader;
+use Qiick\Excubia\Data\ExcubiaConfigurationData;
 use Qiick\Excubia\Data\LocalTelemetryDrainData;
 use Qiick\Excubia\Data\LocalTelemetryOptionsData;
 use Qiick\Excubia\Data\RuntimeConfigurationData;
@@ -34,6 +35,17 @@ final class LocalTelemetryService
     }
 
     /**
+     * Checks the configuration file and runtime overrides before a drain. This
+     * only reads configuration and does not register collectors or access buffers.
+     *
+     * @throws InvalidConfigurationException
+     */
+    public function validateOptions(Application $application, LocalTelemetryOptionsData $options): void
+    {
+        $this->loadConfiguration($application, $options);
+    }
+
+    /**
      * Respects the file's runtime and exception opt-ins and keeps any collectors already registered
      * on this application by the provider or by a previous call.
      *
@@ -41,7 +53,7 @@ final class LocalTelemetryService
      */
     public function register(Application $application, LocalTelemetryOptionsData $options): void
     {
-        $configuration = (new ExcubiaConfigurationLoader)->load($options->configPath, $application->basePath());
+        $configuration = $this->loadConfiguration($application, $options);
         $runtime = $this->runtimeConfiguration($configuration->runtime, $options);
 
         if ($runtime->isEnabled && ! $application->bound(RuntimeCollectorService::class)) {
@@ -73,7 +85,7 @@ final class LocalTelemetryService
         ?DateTimeImmutable $at = null,
     ): LocalTelemetryDrainData {
         $startedAtMs = LaravelRuntimeSamplingService::clockMs();
-        $configuration = (new ExcubiaConfigurationLoader)->load($options->configPath, $application->basePath());
+        $configuration = $this->loadConfiguration($application, $options);
         $runtime = $this->runtimeConfiguration($configuration->runtime, $options);
         $runtimeBuffer = new RuntimeBufferService($application->storagePath('excubia/runtime'), $runtime->bufferMaxBytes);
 
@@ -94,8 +106,15 @@ final class LocalTelemetryService
         return new LocalTelemetryDrainData($runtimeCount, $exceptionCount);
     }
 
-    private function runtimeConfiguration(RuntimeConfigurationData $runtime, LocalTelemetryOptionsData $options): RuntimeConfigurationData
+    /**
+     * Reads and validates the same inputs for preflight, registration and draining.
+     *
+     * @throws InvalidConfigurationException
+     */
+    private function loadConfiguration(Application $application, LocalTelemetryOptionsData $options): ExcubiaConfigurationData
     {
+        $configuration = (new ExcubiaConfigurationLoader)->load($options->configPath, $application->basePath());
+
         foreach ($options->enabledTypes as $type) {
             if (! is_string($type) || RuntimeTypeEnum::tryFrom($type) === null) {
                 throw new InvalidConfigurationException('Enabled types must be runtime wire type names.');
@@ -108,6 +127,11 @@ final class LocalTelemetryService
             }
         }
 
+        return $configuration;
+    }
+
+    private function runtimeConfiguration(RuntimeConfigurationData $runtime, LocalTelemetryOptionsData $options): RuntimeConfigurationData
+    {
         $selection = [];
 
         foreach (RuntimeTypeEnum::cases() as $type) {

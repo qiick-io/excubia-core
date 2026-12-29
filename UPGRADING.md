@@ -2,6 +2,12 @@
 
 See the [general 1.0 upgrade guide](docs/guides/upgrading.md) when moving from 0.x. The [changelog](CHANGELOG.md) records changes in earlier pre-releases.
 
+## Unreleased
+
+Call `LocalTelemetryService::validateOptions($application, $options)` before `drain()` to handle invalid configuration separately. Limit the configuration-error catch to validation so buffer or storage failures in the drain can reach retry handling.
+
+Laravel tests can bind deterministic host readings through the now-public [`DiskSpaceContract` and `ServerResourcesContract`](docs/CONTRACTS.md#laravel-host-sampling). Existing implementations keep the same signatures.
+
 ## 1.0.0-rc.4 to 1.0.0-rc.5
 
 With the package already constrained to `^1.0@rc`, run `composer update qiick/excubia-core`. Keep it in `require` if the deployed application runs it. This upgrade requires no database migration or configuration changes for existing CLI, Artisan or HTTP push users.

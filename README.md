@@ -287,7 +287,7 @@ By default only package names and versions (and runtime versions) leave the mach
 
 ## Versioning and support
 
-Excubia follows SemVer. Breaking changes to public contracts wait for a major release. Deprecated options keep working with a warning for at least one minor. In `0.x`, minors may still break and only the latest minor gets fixes. See the [versioning policy](./docs/VERSIONING.md), [CLI and wire contracts](./docs/CONTRACTS.md) and [public Laravel API](./docs/public-api.md).
+Excubia follows SemVer. Breaking changes to public contracts wait for a major release. Deprecated options keep working with a warning for at least one minor. In `0.x`, minors may still break and only the latest minor gets fixes. See the [versioning policy](./docs/VERSIONING.md), [CLI and wire contracts](./docs/CONTRACTS.md), and [public Laravel API](./docs/public-api.md). The public PHP surface includes [`DiskSpaceContract` and `ServerResourcesContract`](./docs/CONTRACTS.md#laravel-host-sampling) for binding deterministic runtime sampling implementations.
 
 ## Contributing
 
