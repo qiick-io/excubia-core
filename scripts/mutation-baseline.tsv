@@ -1,0 +1,2 @@
+# Temporary exceptions to 95% per class. Columns are source file, killed mutants, total mutants.
+# CI compares the exact ratios and removes the exception once a class reaches 95%.

@@ -8,6 +8,8 @@ use Qiick\Excubia\Services\ReleaseService;
 use Qiick\Excubia\Services\RuntimeBufferService;
 use Qiick\Excubia\Tests\Support\LaravelTestCase;
 
+require __DIR__.'/mutant-process.php';
+
 // CI sets GITHUB_SHA (and a developer may set EXCUBIA_RELEASE or
 // EXCUBIA_SERVER_NAME): clear them so reports and runtime configuration stay
 // the same everywhere; the tests that need them set them.

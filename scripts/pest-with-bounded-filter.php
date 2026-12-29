@@ -1,0 +1,50 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+// Adapted from qiick-io/laravel-access scripts/pest-with-bounded-filter.php at 26eb653.
+
+namespace Pest\Mutate\Repositories {
+    /**
+     * Pest's default subprocess deadline assumes that the initial parallel suite and a
+     * serial mutant take nearly the same time. Leave time for the test-level limit too.
+     */
+    class TelemetryRepository
+    {
+        private float $initialTestSuiteDuration;
+
+        public function initialTestSuiteDuration(float $duration): void
+        {
+            $this->initialTestSuiteDuration = $duration;
+        }
+
+        public function getInitialTestSuiteDuration(): float
+        {
+            return $this->initialTestSuiteDuration * 5 + \MAXIMUM_TEST_SECONDS;
+        }
+    }
+}
+
+namespace {
+    const MAXIMUM_FILTER_BYTES = 30_000;
+    const MAXIMUM_TEST_SECONDS = 60;
+
+    foreach ($_SERVER['argv'] as $position => $argument) {
+        if (str_starts_with($argument, '--filter=') && strlen($argument) > MAXIMUM_FILTER_BYTES) {
+            // PCRE can't compile a pattern this large. Select the covering test classes instead.
+            preg_match_all('/(?<=["|])\w+(?=::)/', $argument, $testClasses);
+            $_SERVER['argv'][$position] = '--filter="\b('.implode('|', array_unique($testClasses[0])).')::"';
+        }
+    }
+
+    if (getenv('PEST_MUTATION_TESTING') !== false) {
+        array_push($_SERVER['argv'], '--enforce-time-limit', '--default-time-limit='.MAXIMUM_TEST_SECONDS, '--fail-on-risky', '--stop-on-risky');
+
+        if (! getenv('IS_MUTATION_BASELINE')) {
+            $_SERVER['argv'][] = '--order-by=defects';
+        }
+    }
+
+    require dirname(__DIR__).'/vendor/bin/pest';
+}
