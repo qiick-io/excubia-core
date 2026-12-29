@@ -17,4 +17,6 @@ The mutation check requires at least 95% of mutants to be killed by tests for ea
 
 Each shard uploads `scores.tsv` with the source path, killed mutants and total mutants, plus its Pest logs. The score uses the exact killed-to-total ratio. Survivors, uncovered mutants and subprocess timeouts count toward the total. A failed unmodified suite or incomplete mutant execution fails the shard.
 
-[`scripts/mutation-baseline.tsv`](scripts/mutation-baseline.tsv) records temporary per-class exceptions measured when the gate was introduced. A class must stay at or above its recorded score. Remove its entry when it reaches 95%, stops producing mutants, or is removed. CI rejects new entries and lowered scores once the baseline is on the target branch.
+[`scripts/mutation-declaration-only-files.txt`](scripts/mutation-declaration-only-files.txt) lists the declarations that may produce zero mutants. Every other source file must produce at least one mutant. Mutation ignore annotations are forbidden in `src/`.
+
+[`scripts/mutation-baseline.tsv`](scripts/mutation-baseline.tsv) records temporary per-class exceptions measured when the gate was introduced. Update an entry to the measured ratio when the score improves below 95% and remove it when the score reaches 95%, the class stops producing mutants, or the file is deleted. Once the baseline is on the target branch, CI rejects new entries and lowered scores.

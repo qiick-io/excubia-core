@@ -7,6 +7,8 @@ use Qiick\Excubia\Services\ReleaseService;
 const RELEASE_COMMIT = '0123456789abcdef0123456789abcdef01234567';
 const RELEASE_OTHER_COMMIT = 'fedcba9876543210fedcba9876543210fedcba98';
 
+it('keeps test bootstrap release variables aligned', fn () => expect(TEST_RELEASE_PLATFORM_VARIABLES)->toBe(ReleaseService::PLATFORM_VARIABLES));
+
 it('resolves the release in order: config, EXCUBIA_RELEASE, platform variables, git', function () {
     $project = temporaryProject(['.git/HEAD' => RELEASE_COMMIT."\n"]);
     $everything = [

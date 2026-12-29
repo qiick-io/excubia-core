@@ -272,14 +272,13 @@ jobs:
         env:
           MUTATE_SCOPE: ${{ needs.changes.outputs.mode == 'lite' && 'changed' || 'all' }}
           MUTATE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          MUTATE_VERIFY_SEED: ${{ github.event_name == 'pull_request' && github.base_ref == 'develop' }}
           MUTATE_SHARD: ${{ matrix.shard }}
           MUTATE_SHARDS: ${{ strategy.job-total }}
         run: bash scripts/mutate-per-class.sh
 
       - name: Upload mutation scores and logs
         if: always() && env.HAS_MUTATION_WORK == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mutation-shard-${{ matrix.shard }}
           path: build/mutation/

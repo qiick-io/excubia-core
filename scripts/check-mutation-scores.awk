@@ -33,9 +33,20 @@ FILENAME == ARGV[2] {
   next
 }
 
+FILENAME == ARGV[3] {
+  if ($0 !~ /^#/ && NF) {
+    declaration_only[$1] = 1
+  }
+  next
+}
+
 {
   if ($3 == 0) {
     printf "| `%s` | No mutations | 0 | 0 |\n", $1
+    if ($2 != 0 || !($1 in declaration_only)) {
+      print "::error file=" $1 "::Only listed declaration-only files may have no mutations." > "/dev/stderr"
+      failed = 1
+    }
   } else {
     printf "| `%s` | %.2f%% | %d | %d |\n", $1, 100 * $2 / $3, $2, $3
   }
@@ -48,8 +59,8 @@ FILENAME == ARGV[2] {
   } else if (!($1 in baseline_total) || $2 * baseline_total[$1] < baseline_killed[$1] * $3) {
     printf "::error file=%s::Mutation score %.2f%% is below its required score.\n", $1, 100 * $2 / $3 > "/dev/stderr"
     failed = 1
-  } else if (verify_seed == "true" && !has_previous && $2 * baseline_total[$1] != baseline_killed[$1] * $3) {
-    print "::error file=" $1 "::An initial baseline entry must match its measured score." > "/dev/stderr"
+  } else if ($2 * baseline_total[$1] > baseline_killed[$1] * $3) {
+    printf "::error file=%s::Raise the mutation baseline to %d/%d (%.2f%%).\n", $1, $2, $3, 100 * $2 / $3 > "/dev/stderr"
     failed = 1
   }
 }

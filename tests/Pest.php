@@ -9,7 +9,9 @@ use Qiick\Excubia\Tests\Support\LaravelTestCase;
 
 // Clear host release variables before tests set their own. Keep the fixture
 // independent of package classes because Pest installs its mutation wrapper later.
-foreach (['EXCUBIA_RELEASE', 'EXCUBIA_SERVER_NAME', 'GITHUB_SHA', 'CI_COMMIT_SHA', 'VERCEL_GIT_COMMIT_SHA', 'FORGE_DEPLOY_COMMIT', 'LARAVEL_CLOUD_COMMIT'] as $releaseVariable) {
+const TEST_RELEASE_PLATFORM_VARIABLES = ['GITHUB_SHA', 'CI_COMMIT_SHA', 'VERCEL_GIT_COMMIT_SHA', 'FORGE_DEPLOY_COMMIT', 'LARAVEL_CLOUD_COMMIT'];
+
+foreach (['EXCUBIA_RELEASE', 'EXCUBIA_SERVER_NAME', ...TEST_RELEASE_PLATFORM_VARIABLES] as $releaseVariable) {
     putenv($releaseVariable);
 }
 

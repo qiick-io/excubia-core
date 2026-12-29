@@ -9,6 +9,7 @@ shards=${MUTATE_SHARDS:-1}
 scope=${MUTATE_SCOPE:-all}
 base=${MUTATE_BASE:-}
 baseline=scripts/mutation-baseline.tsv
+declaration_only_files=scripts/mutation-declaration-only-files.txt
 results=build/mutation
 pest=scripts/pest-with-bounded-filter.php
 
@@ -16,6 +17,15 @@ if ! [[ $shard =~ ^[1-9][0-9]*$ && $shards =~ ^[1-9][0-9]*$ ]] || (( shard > sha
   echo '::error::The mutation shard must be between 1 and the shard count.'
   exit 1
 fi
+
+# Even an ignore on an executable line can hide an untested mutant.
+ignore_status=0
+git grep -nF -e '@pest-mutate-ignore' -- src/ || ignore_status=$?
+case "$ignore_status" in
+  0) echo '::error::Mutation ignore annotations are forbidden in src/.'; exit 1 ;;
+  1) ;;
+  *) exit "$ignore_status" ;;
+esac
 
 mkdir -p "$results"
 scores=$results/scores.tsv
@@ -125,8 +135,6 @@ while IFS= read -r file; do
   failed=1
 done <<< "$work"
 
-# On the first adoption PR into develop, pin each exception to its initial measurement.
-# A later promotion to main may inherit a floor that tests have already improved on.
-LC_ALL=C awk -v verify_seed="${MUTATE_VERIFY_SEED:-false}" -f scripts/check-mutation-scores.awk "$previous" "$baseline" "$scores" \
+LC_ALL=C awk -f scripts/check-mutation-scores.awk "$previous" "$baseline" "$declaration_only_files" "$scores" \
   | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}" || failed=1
 exit "$failed"

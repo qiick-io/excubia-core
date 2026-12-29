@@ -7,11 +7,12 @@ temporary=$(mktemp -d)
 trap 'rm -rf "$temporary"' EXIT
 previous=$temporary/previous.tsv
 baseline=$temporary/baseline.tsv
+declaration_only_files=$temporary/declaration-only-files.txt
 scores=$temporary/scores.tsv
 
 assert_result() {
   local expected=$1 description=$2 output status=0
-  output=$(awk -v verify_seed="${verify_seed:-true}" -f scripts/check-mutation-scores.awk "$previous" "$baseline" "$scores" 2>&1) || status=$?
+  output=$(awk -f scripts/check-mutation-scores.awk "$previous" "$baseline" "$declaration_only_files" "$scores" 2>&1) || status=$?
   if [[ $status != "$expected" ]]; then
     printf '%s: expected exit %s, got %s\n%s\n' "$description" "$expected" "$status" "$output" >&2
     exit 1
@@ -20,15 +21,20 @@ assert_result() {
 
 : > "$previous"
 printf '# Temporary baseline\nsrc/First.php\t7\t8\n' > "$baseline"
+printf 'src/Third.php\n' > "$declaration_only_files"
 printf 'src/First.php\t7\t8\nsrc/Second.php\t19\t20\nsrc/Third.php\t0\t0\n' > "$scores"
 assert_result 0 'Initial evidence matches the exception and the other classes pass'
 
+: > "$declaration_only_files"
+assert_result 1 'A source file outside the declaration list must produce mutations'
+
 printf 'src/First.php\t8\t9\n' > "$scores"
-assert_result 1 'Initial evidence must match the exception exactly'
-verify_seed=false assert_result 0 'The first promotion to main can inherit an improved score'
+assert_result 1 'An initial floor must match the measurement'
 
 cp "$baseline" "$previous"
-assert_result 0 'An improvement below 95% meets the established floor'
+assert_result 1 'An improved score must raise the established floor'
+printf '# Temporary baseline\nsrc/First.php\t8\t9\n' > "$baseline"
+assert_result 0 'Raising the established floor to the measured score succeeds'
 
 printf 'src/First.php\t6\t8\n' > "$scores"
 assert_result 1 'A regression below the established floor fails'
