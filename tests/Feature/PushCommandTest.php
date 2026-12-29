@@ -20,18 +20,23 @@ const PUSH_TOKEN = 'project-token-secret';
  */
 function pushTester(FakeHttpClient $client, array $environment, array $app = []): array
 {
-    $document = ['cache' => ['directory' => temporaryProject([])]];
+    $document = ['cache' => ['directory' => 'cache']];
 
     if ($app !== []) {
         $document['app'] = $app;
     }
 
-    $config = temporaryProject(['excubia.json' => json_encode($document, JSON_THROW_ON_ERROR)]).'/excubia.json';
+    $fixture = dirname(__DIR__).'/Fixtures/Projects/outdated-laravel-10';
+    $project = temporaryProject([
+        'composer.json' => (string) file_get_contents($fixture.'/composer.json'),
+        'composer.lock' => (string) file_get_contents($fixture.'/composer.lock'),
+        'excubia.json' => json_encode($document, JSON_THROW_ON_ERROR),
+    ]);
     $command = new PushCommand($client, new DateTimeImmutable('2026-11-02 08:00:00', new DateTimeZone('UTC')), $environment);
 
     return [
         'tester' => new CommandTester($command),
-        'input' => ['path' => dirname(__DIR__).'/Fixtures/Projects/outdated-laravel-10', '--config' => $config],
+        'input' => ['path' => $project],
     ];
 }
 
@@ -108,15 +113,19 @@ it('prints no token warning when the token comes from the environment only', fun
 });
 
 it('warns about app.token in excubia.json on check too, keeping the JSON report clean', function () {
-    $config = temporaryProject(['excubia.json' => json_encode([
-        'cache' => ['directory' => temporaryProject([])],
-        'app' => ['token' => 'file-token'],
-    ], JSON_THROW_ON_ERROR)]).'/excubia.json';
+    $fixture = dirname(__DIR__).'/Fixtures/Projects/outdated-laravel-10';
+    $project = temporaryProject([
+        'composer.json' => (string) file_get_contents($fixture.'/composer.json'),
+        'composer.lock' => (string) file_get_contents($fixture.'/composer.lock'),
+        'excubia.json' => json_encode([
+            'cache' => ['directory' => 'cache'],
+            'app' => ['token' => 'file-token'],
+        ], JSON_THROW_ON_ERROR),
+    ]);
     $tester = new CommandTester(new CheckCommand(new FakeHttpClient([])));
 
     $tester->execute([
-        'path' => dirname(__DIR__).'/Fixtures/Projects/outdated-laravel-10',
-        '--config' => $config,
+        'path' => $project,
         '--offline' => true,
         '--only' => 'php-eol',
         '--format' => 'json',

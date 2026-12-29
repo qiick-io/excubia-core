@@ -24,7 +24,7 @@ function scheduleInventoryApp(Application $app): string
 {
     $project = temporaryProject([
         'composer.lock' => '{"packages": [], "packages-dev": []}',
-        'excubia.json' => json_encode(['runtime' => ['enabled' => true], 'cache' => ['directory' => temporaryProject([])]], JSON_THROW_ON_ERROR),
+        'excubia.json' => json_encode(['runtime' => ['enabled' => true], 'cache' => ['directory' => 'cache']], JSON_THROW_ON_ERROR),
     ]);
     $app->setBasePath($project);
     $app->useStoragePath(temporaryProject([]));
@@ -84,7 +84,7 @@ it('adds the schedule inventory to the excubia:check report with the runtime nam
 
 it('puts the configured late-run grace on every schedule entry', function () {
     $project = scheduleInventoryApp($this->app);
-    file_put_contents($project.'/excubia.json', json_encode(['checks' => ['laravel-scheduler-heartbeat' => ['lateAfterMinutes' => 15]], 'cache' => ['directory' => temporaryProject([])]], JSON_THROW_ON_ERROR));
+    file_put_contents($project.'/excubia.json', json_encode(['checks' => ['laravel-scheduler-heartbeat' => ['lateAfterMinutes' => 15]], 'cache' => ['directory' => 'cache']], JSON_THROW_ON_ERROR));
 
     expect(array_unique(array_column(scheduleInventoryReport()['schedule'], 'lateAfterMinutes')))->toBe([15]);
 });

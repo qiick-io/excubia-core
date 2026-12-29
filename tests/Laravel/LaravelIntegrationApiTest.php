@@ -117,7 +117,7 @@ it('runs an in-process report with live posture, the selected config, and a fake
         'composer.lock' => '{"packages":[],"packages-dev":[]}',
         'excubia.json' => 'invalid',
         'report-config.json' => json_encode([
-            'cache' => ['directory' => temporaryProject([])],
+            'cache' => ['directory' => 'cache'],
             'checks' => ['laravel-database' => ['connections' => ['report-fixture-replica']]],
         ], JSON_THROW_ON_ERROR),
     ]);

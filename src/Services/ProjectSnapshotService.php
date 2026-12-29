@@ -50,6 +50,14 @@ final class ProjectSnapshotService
     private const LARAVEL_FRAMEWORK_PACKAGE = 'laravel/framework';
 
     /**
+     * Largest project file the snapshot will load. A bigger lockfile is a
+     * configuration error (exit 2) instead of exhausting memory.
+     *
+     * @internal
+     */
+    public const MAX_PROJECT_FILE_BYTES = 50 * 1024 * 1024;
+
+    /**
      * JavaScript lockfile per package manager, in fallback order.
      *
      * @internal
@@ -561,6 +569,16 @@ final class ProjectSnapshotService
     /** @internal */
     private function read(string $path): string
     {
+        $size = filesize($path);
+
+        if ($size === false) {
+            throw new InvalidConfigurationException($path.' could not be read.');
+        }
+
+        if ($size > self::MAX_PROJECT_FILE_BYTES) {
+            throw new InvalidConfigurationException($path.' is larger than '.self::MAX_PROJECT_FILE_BYTES.' bytes.');
+        }
+
         $contents = file_get_contents($path);
 
         if ($contents === false) {

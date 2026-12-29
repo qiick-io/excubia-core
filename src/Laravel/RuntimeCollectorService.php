@@ -126,7 +126,7 @@ use WeakReference;
  * class (`command`, #152), and for the Laravel AI SDK the operation, agent
  * and tool class names, provider and model names, token counts and
  * durations (`ai`, `aiTool`, #198). Never request or response bodies,
- * headers, cookies, users, IP addresses, query bindings, exception messages,
+ * headers, cookies, users, visitor or request IP addresses, query bindings, exception messages,
  * whole cache keys or values, recipients, log messages or context, absolute
  * paths, the line and stack of a deprecation, command arguments and
  * options, or AI prompts, attachments, messages, responses, reasoning, tool
@@ -811,7 +811,7 @@ final class RuntimeCollectorService
     {
         $this->guard(function () use ($event): void {
             if ($this->isCountingQueryShapes) {
-                $this->countQueryShape($event->sql, (string) $event->connectionName);
+                $this->countQueryShape($event->sql, (string) $event->connectionName, $event->connection->getDriverName(), self::sqlModes($event->connection->getConfig()));
             }
 
             if ($event->time < $this->configuration->slowQueryThresholdMs || ! $this->shouldRecord(RuntimeTypeEnum::SlowQuery)) {
@@ -819,7 +819,7 @@ final class RuntimeCollectorService
             }
 
             $this->add(RuntimeTypeEnum::SlowQuery, [
-                'sql' => self::maskSql($event->sql),
+                'sql' => self::maskSql($event->sql, $event->connection->getDriverName(), self::sqlModes($event->connection->getConfig())),
                 'connection' => (string) $event->connectionName,
             ], (float) $event->time, false);
         });
@@ -869,21 +869,25 @@ final class RuntimeCollectorService
      * per connection. Bindings are never read. A new shape past
      * MAX_QUERY_SHAPES is ignored.
      *
+     * @param  list<string>|null  $sqlModes  see `maskSql()`
+     *
      * @internal
      */
-    private function countQueryShape(string $sql, string $connection): void
+    private function countQueryShape(string $sql, string $connection, string $driver, ?array $sqlModes): void
     {
-        $normalised = $this->normalisedSql[$sql] ?? null;
+        // The driver is part of the key: the same text masks differently on MySQL and PostgreSQL.
+        $memoKey = $driver."\0".implode(',', $sqlModes ?? ['?'])."\0".$sql;
+        $normalised = $this->normalisedSql[$memoKey] ?? null;
 
         if ($normalised === null) {
-            $normalised = self::normaliseSql($sql);
+            $normalised = self::normaliseSql($sql, $driver, $sqlModes);
 
             if (strlen($sql) <= self::MAX_MEMOISED_SQL_LENGTH) {
                 if (count($this->normalisedSql) >= self::MAX_QUERY_SHAPES) {
                     $this->normalisedSql = [];
                 }
 
-                $this->normalisedSql[$sql] = $normalised;
+                $this->normalisedSql[$memoKey] = $normalised;
             }
         }
 
@@ -1061,18 +1065,18 @@ final class RuntimeCollectorService
     }
 
     /**
-     * The part of a cache key before its first `:` or `.`, through the
-     * exception message masks. A prefix that still looks like an id, a
-     * token or personal data (any digit, `@`, a space or other punctuation,
-     * hex-only text, more than 64 characters, nothing but a mask
-     * placeholder such as `[uuid]`) becomes `[masked]`: only letters, `_`,
-     * `-`, `/` and the masks' own `[…]` placeholders inside a word pass.
+     * The first segment of a cache key, split on `:`, `.`, `_`, `-` and `/`,
+     * through the exception message masks. A prefix that still looks like an
+     * id, a token or personal data (any digit, `@`, a space or other
+     * punctuation, hex-only text, more than 64 characters, nothing but a
+     * mask placeholder such as `[uuid]`) becomes `[masked]`: only letters
+     * and the masks' own `[…]` placeholders inside a word pass.
      *
      * @internal
      */
     public function keyPrefix(string $key): string
     {
-        $prefix = preg_split('/[:.]/', $key, 2)[0] ?? '';
+        $prefix = preg_split('/[:.\\/_-]/', $key, 2)[0] ?? '';
         $masked = ExceptionPayloadService::mask($prefix, $this->basePath);
 
         if (preg_match('#^[A-Za-z_/\[\]-]{1,64}$#', $masked) !== 1 || preg_match('/^(?:[0-9a-f]{8,}|\[\w+\])$/i', $masked) === 1) {
@@ -2844,18 +2848,66 @@ final class RuntimeCollectorService
     /**
      * SQL text without bindings. Literals written inline are masked too,
      * because they can hold the same kind of data as bindings and each
-     * distinct value would be a new aggregate: dollar-quoted bodies
-     * (`$$…$$`, `$tag$…$tag$`), hex literals (`X'…'`, `0x…`), single-quoted
-     * strings and standalone numbers all become `?`. Placeholders (`?`,
-     * `$1`) and identifiers with digits (`t1`, `col_2`) stay. Double-quoted
-     * and backtick-quoted text is left alone, numbers included: it is an
-     * identifier on PostgreSQL, SQLite and MySQL.
+     * distinct value would be a new aggregate: comments, dollar-quoted
+     * bodies (`$$…$$`, `$tag$…$tag$`), hex literals (`X'…'`, `0x…`),
+     * single-quoted strings (also `N'…'`, `E'…'`, `B'…'` and `_utf8mb4'…'`)
+     * and standalone numbers (including exponents) all become `?`, and
+     * comments become a masked comment marker. Placeholders (`?`, `$1`)
+     * and identifiers with digits (`t1`, `col_2`) stay. Backtick-quoted
+     * text is left alone, and so is double-quoted text except on MySQL
+     * without `ANSI_QUOTES`, where it is a string. The connection `$driver`
+     * and its `$sqlModes` (`sqlModes()`) decide backslashes: they escape on
+     * MySQL and MariaDB unless `NO_BACKSLASH_ESCAPES` is set and in
+     * PostgreSQL `E'…'` strings, and are plain characters on PostgreSQL,
+     * SQLite and SQL Server. With no known driver, or MySQL modes that are
+     * not known, a `\'` could end the string or continue it, so that string
+     * and everything after it become one `?`.
+     *
+     * @param  list<string>|null  $sqlModes  null when the session modes are not known
      *
      * @internal
      */
-    public static function maskSql(string $sql): string
+    public static function maskSql(string $sql, ?string $driver = null, ?array $sqlModes = null): string
     {
-        return mb_strimwidth(self::maskLiterals($sql), 0, self::MAX_SQL_LENGTH, '…');
+        return mb_strimwidth(self::maskLiterals($sql, $driver, $sqlModes), 0, self::MAX_SQL_LENGTH, '…');
+    }
+
+    /**
+     * The MySQL session modes Laravel sets for a connection: its `modes`
+     * list, or the fixed set behind `strict` (which has neither
+     * `ANSI_QUOTES` nor `NO_BACKSLASH_ESCAPES`). Null when the
+     * configuration sets neither, so the server default applies and is not
+     * known here.
+     *
+     * @param  array<array-key, mixed>  $connectionConfiguration
+     * @return list<string>|null
+     *
+     * @internal
+     */
+    public static function sqlModes(array $connectionConfiguration): ?array
+    {
+        $modes = $connectionConfiguration['modes'] ?? null;
+
+        if (is_array($modes)) {
+            // Laravel joins the entries with commas, so one entry may hold several flags (`'ANSI_QUOTES,STRICT_ALL_TABLES'`).
+            $joined = implode(',', array_map(static fn (mixed $mode): string => is_string($mode) ? $mode : '', $modes));
+
+            return array_values(array_filter(array_map(static fn (string $mode): string => strtoupper(trim($mode)), explode(',', $joined)), static fn (string $mode): bool => $mode !== ''));
+        }
+
+        return isset($connectionConfiguration['strict']) ? [] : null;
+    }
+
+    /**
+     * Quoted SQL strings and comments only, for exception messages that
+     * carry SQL. Numbers stay: the later message masks already cover long
+     * ones, and four-digit codes such as `1062` stay readable.
+     *
+     * @internal
+     */
+    public static function maskSqlQuotes(string $sql): string
+    {
+        return self::scanSql($sql, shouldMaskNumbers: false);
     }
 
     /**
@@ -2867,9 +2919,14 @@ final class RuntimeCollectorService
      *
      * @internal
      */
-    public static function normaliseSql(string $sql): string
+    /**
+     * @param  list<string>|null  $sqlModes  see `maskSql()`
+     *
+     * @internal
+     */
+    public static function normaliseSql(string $sql, ?string $driver = null, ?array $sqlModes = null): string
     {
-        $collapsed = preg_replace('/\s+/', ' ', trim(self::maskLiterals($sql))) ?? '?';
+        $collapsed = preg_replace('/\s+/', ' ', trim(self::maskLiterals($sql, $driver, $sqlModes))) ?? '?';
         $normalised = preg_replace('/\b(in) ?\( ?(?:\?|\$\d+)(?: ?, ?(?:\?|\$\d+))* ?\)/i', '$1 (…)', $collapsed) ?? $collapsed;
 
         return mb_strimwidth($normalised, 0, self::MAX_SQL_LENGTH, '…');
@@ -2878,26 +2935,299 @@ final class RuntimeCollectorService
     /**
      * The literals of `maskSql()` replaced by `?`, without the cut.
      *
+     * @param  list<string>|null  $sqlModes  see `maskSql()`
+     *
      * @internal
      */
-    private static function maskLiterals(string $sql): string
+    private static function maskLiterals(string $sql, ?string $driver, ?array $sqlModes): string
     {
-        $masked = preg_replace(
-            [
-                '/\$([a-z_]\w*|)\$.*?\$\1\$/is',
-                "/\\bx'[0-9a-f]*'|\\b0x[0-9a-f]+\\b/i",
-                "/'(?:[^'\\\\]|\\\\.|'')*'/s",
-            ],
-            '?',
-            $sql,
-        );
-        $masked = $masked === null ? null : preg_replace_callback(
-            '/("(?:[^"]|"")*"|`(?:[^`]|``)*`)|(?<![\w$.])\d+(?:\.\d+)?(?![\w.])/',
-            static fn (array $matches): string => isset($matches[1]) && $matches[1] !== '' ? $matches[1] : '?',
-            $masked,
-        );
+        return self::scanSql($sql, shouldMaskNumbers: true, driver: $driver, sqlModes: $sqlModes);
+    }
 
-        return $masked ?? '?';
+    /**
+     * One left-to-right pass: comments, dollar quotes, hex literals, quoted
+     * identifiers, single-quoted strings, then optional numbers.
+     *
+     * @param  list<string>|null  $sqlModes  see `maskSql()`
+     *
+     * @internal
+     */
+    private static function scanSql(string $sql, bool $shouldMaskNumbers, ?string $driver = null, ?array $sqlModes = null): string
+    {
+        $length = strlen($sql);
+        $masked = '';
+        $index = 0;
+        $isMysqlDialect = $driver === 'mysql' || $driver === 'mariadb';
+        $isStandardDialect = $driver === 'pgsql' || $driver === 'sqlite' || $driver === 'sqlsrv';
+        $isKnownMysqlMode = $isMysqlDialect && $sqlModes !== null;
+        $hasAnsiQuotes = $isKnownMysqlMode && (in_array('ANSI_QUOTES', $sqlModes, true) || in_array('ANSI', $sqlModes, true));
+        // MySQL double quotes delimit strings unless ANSI_QUOTES is known to be on; masking an identifier is the safe mistake.
+        $isDoubleQuoteString = $isMysqlDialect && ! $hasAnsiQuotes;
+        $mysqlEscapesWithBackslash = $isKnownMysqlMode ? ! in_array('NO_BACKSLASH_ESCAPES', $sqlModes, true) : null;
+
+        while ($index < $length) {
+            $character = $sql[$index];
+            $next = $sql[$index + 1] ?? '';
+
+            if ($character === '-' && $next === '-') {
+                $masked .= '/*…*/';
+                $index += 2;
+
+                while ($index < $length && $sql[$index] !== "\n") {
+                    $index++;
+                }
+
+                continue;
+            }
+
+            if ($character === '/' && $next === '*') {
+                $masked .= '/*…*/';
+                $index += 2;
+                $commentDepth = 1;
+
+                while ($index < $length && $commentDepth > 0) {
+                    if ($sql[$index] === '/' && ($sql[$index + 1] ?? '') === '*') {
+                        $commentDepth++;
+                        $index += 2;
+
+                        continue;
+                    }
+
+                    if ($sql[$index] === '*' && ($sql[$index + 1] ?? '') === '/') {
+                        $commentDepth--;
+                        $index += 2;
+
+                        continue;
+                    }
+
+                    $index++;
+                }
+
+                continue;
+            }
+
+            if ($character === '$') {
+                $consumed = self::dollarQuotedLength($sql, $index);
+
+                if ($consumed !== null) {
+                    $masked .= '?';
+                    $index += $consumed;
+
+                    continue;
+                }
+            }
+
+            if (($character === 'x' || $character === 'X') && $next === "'" && ($index === 0 || ! self::isSqlIdentifierCharacter($sql[$index - 1]))) {
+                $masked .= '?';
+                $index += 2;
+
+                while ($index < $length && $sql[$index] !== "'") {
+                    $index++;
+                }
+
+                if ($index < $length) {
+                    $index++;
+                }
+
+                continue;
+            }
+
+            if ($character === '0' && ($next === 'x' || $next === 'X') && ($index === 0 || ! self::isSqlIdentifierCharacter($sql[$index - 1]))) {
+                $masked .= '?';
+                $index += 2;
+
+                while ($index < $length && ctype_xdigit($sql[$index])) {
+                    $index++;
+                }
+
+                continue;
+            }
+
+            if (($character === '"' && ! $isDoubleQuoteString) || $character === '`') {
+                $masked .= $character;
+                $index++;
+
+                while ($index < $length) {
+                    $masked .= $sql[$index];
+
+                    if ($sql[$index] === $character) {
+                        if (($sql[$index + 1] ?? '') === $character) {
+                            $masked .= $sql[$index + 1];
+                            $index += 2;
+
+                            continue;
+                        }
+
+                        $index++;
+
+                        break;
+                    }
+
+                    $index++;
+                }
+
+                continue;
+            }
+
+            $literalPrefix = $character === "'" ? self::stringLiteralPrefix($sql, $index) : null;
+
+            if ($literalPrefix !== null || ($character === '"' && $isDoubleQuoteString)) {
+                // MySQL escapes with a backslash; standard SQL does not, except in PostgreSQL `E'…'` strings.
+                $escapesWithBackslash = match (true) {
+                    strtolower($literalPrefix ?? '') === 'e' => true,
+                    $isMysqlDialect => $mysqlEscapesWithBackslash,
+                    $isStandardDialect => false,
+                    default => null,
+                };
+                $masked = substr($masked, 0, strlen($masked) - strlen($literalPrefix ?? '')).'?';
+                $index++;
+
+                while ($index < $length) {
+                    if ($sql[$index] === '\\' && $escapesWithBackslash !== false) {
+                        if ($escapesWithBackslash === true || ($sql[$index + 1] ?? '') !== $character) {
+                            $index += $escapesWithBackslash === true ? 2 : 1;
+
+                            continue;
+                        }
+
+                        // Unknown backslash rules: `\'` may end the string or escape the quote, and either guess can
+                        // expose the next literal, so the rest of the statement is masked with this string.
+                        $index = $length;
+
+                        break;
+                    }
+
+                    if ($sql[$index] === $character) {
+                        if (($sql[$index + 1] ?? '') === $character) {
+                            $index += 2;
+
+                            continue;
+                        }
+
+                        $index++;
+
+                        break;
+                    }
+
+                    $index++;
+                }
+
+                continue;
+            }
+
+            if ($shouldMaskNumbers && ($index === 0 || ! preg_match('/[\w$.]/', $sql[$index - 1]))) {
+                $numberStart = $index;
+
+                if ($character === '.' && ctype_digit($next)) {
+                    $numberStart = $index;
+                } elseif (! ctype_digit($character)) {
+                    $numberStart = -1;
+                }
+
+                if ($numberStart >= 0) {
+                    $numberLength = self::numberLength($sql, $numberStart);
+
+                    if ($numberLength > 0 && ! preg_match('/[\w.]/', $sql[$numberStart + $numberLength] ?? '')) {
+                        $masked .= '?';
+                        $index += $numberLength;
+
+                        continue;
+                    }
+                }
+            }
+
+            $masked .= $character;
+            $index++;
+        }
+
+        return $masked;
+    }
+
+    /**
+     * Length of a `$tag$…$tag$` body starting at `$index`, or null.
+     *
+     * @internal
+     */
+    private static function dollarQuotedLength(string $sql, int $index): ?int
+    {
+        $matches = [];
+
+        if (preg_match('/\$([a-z_]\w*|)?\$/A', $sql, $matches, 0, $index) !== 1) {
+            return null;
+        }
+
+        $delimiter = $matches[0];
+        $end = strpos($sql, $delimiter, $index + strlen($delimiter));
+
+        return $end === false ? null : $end + strlen($delimiter) - $index;
+    }
+
+    /**
+     * Length of a number, with an optional fraction and exponent.
+     *
+     * @internal
+     */
+    private static function numberLength(string $sql, int $index): int
+    {
+        $length = strlen($sql);
+        $cursor = $index;
+
+        if (($sql[$cursor] ?? '') === '.') {
+            $cursor++;
+        }
+
+        while ($cursor < $length && ctype_digit($sql[$cursor])) {
+            $cursor++;
+        }
+
+        if (($sql[$cursor] ?? '') === '.') {
+            $cursor++;
+
+            while ($cursor < $length && ctype_digit($sql[$cursor])) {
+                $cursor++;
+            }
+        }
+
+        if ((($sql[$cursor] ?? '') === 'e' || ($sql[$cursor] ?? '') === 'E') && (ctype_digit($sql[$cursor + 1] ?? '') || ((($sql[$cursor + 1] ?? '') === '+' || ($sql[$cursor + 1] ?? '') === '-') && ctype_digit($sql[$cursor + 2] ?? '')))) {
+            $cursor++;
+
+            if (($sql[$cursor] ?? '') === '+' || ($sql[$cursor] ?? '') === '-') {
+                $cursor++;
+            }
+
+            while ($cursor < $length && ctype_digit($sql[$cursor])) {
+                $cursor++;
+            }
+        }
+
+        return $cursor - $index;
+    }
+
+    /**
+     * The prefix of a string literal whose opening quote is at `$index`:
+     * `''` for a plain string, `N`, `E`, `B` or a MySQL charset introducer
+     * (`_utf8mb4`) for a prefixed one, or null when the quote follows any
+     * other word (`Can't`, `metric_x'`) and so does not open a literal.
+     *
+     * @internal
+     */
+    private static function stringLiteralPrefix(string $sql, int $index): ?string
+    {
+        $wordStart = $index;
+
+        while ($wordStart > 0 && self::isSqlIdentifierCharacter($sql[$wordStart - 1])) {
+            $wordStart--;
+        }
+
+        $word = substr($sql, $wordStart, $index - $wordStart);
+
+        return $word === '' || preg_match('/^(?:[neb]|_[a-z0-9]+)$/i', $word) === 1 ? $word : null;
+    }
+
+    /** @internal */
+    private static function isSqlIdentifierCharacter(string $character): bool
+    {
+        return $character !== '' && preg_match('/[A-Za-z0-9_]/', $character) === 1;
     }
 
     /**

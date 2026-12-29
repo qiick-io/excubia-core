@@ -79,15 +79,21 @@ it('shows the effective scan scope and oldest cached Packagist fetch in human re
         $lockedPackages[$packageName] = ['name' => $packageName, 'version' => '1.0.0', 'notification-url' => 'https://packagist.org/downloads/'];
     }
 
-    $project = temporaryProject([
+    $projectFiles = [
         '.git/HEAD' => str_repeat('a', 40),
         'composer.json' => '{"require": {"laravel/framework": "^13.0", "acme/widget": "^1.0"}, "require-dev": {"acme/test-helper": "^1.0"}}',
         'composer.lock' => json_encode([
             'packages' => [['name' => 'laravel/framework', 'version' => 'v13.44.1'], $lockedPackages['acme/widget']],
             'packages-dev' => [$lockedPackages['acme/test-helper']],
         ], JSON_THROW_ON_ERROR),
-        'excubia.json' => json_encode(['cache' => ['directory' => temporaryProject($cacheFiles)]], JSON_THROW_ON_ERROR),
-    ]);
+        'excubia.json' => json_encode(['cache' => ['directory' => 'cache']], JSON_THROW_ON_ERROR),
+    ];
+
+    foreach ($cacheFiles as $cacheFile => $contents) {
+        $projectFiles['cache/'.$cacheFile] = $contents;
+    }
+
+    $project = temporaryProject($projectFiles);
     $client = new FakeHttpClient([]);
     $tester = cliCheck($client);
     $options = ['path' => $project, '--only' => 'laravel-next-blocker', '--offline' => true, '--no-banner' => true];
@@ -130,14 +136,14 @@ it('exits 2 for a missing lock, an unknown check, and a bad format', function ()
 });
 
 it('skips when offline and clears the cache directory from config', function () {
-    $cache = sys_get_temp_dir().'/excubia-cache-'.bin2hex(random_bytes(4));
-    mkdir($cache);
-    file_put_contents($cache.'/'.hash('sha256', 'https://endoflife.date/api/php.json').'.json', '{}');
     $project = sys_get_temp_dir().'/excubia-project-'.bin2hex(random_bytes(4));
     mkdir($project);
+    $cache = $project.'/cache';
+    mkdir($cache);
+    file_put_contents($cache.'/'.hash('sha256', 'https://endoflife.date/api/php.json').'.json', '{}');
     copy(outdatedProject().'/composer.json', $project.'/composer.json');
     copy(outdatedProject().'/composer.lock', $project.'/composer.lock');
-    file_put_contents($project.'/excubia.json', json_encode(['cache' => ['directory' => $cache]], JSON_THROW_ON_ERROR));
+    file_put_contents($project.'/excubia.json', json_encode(['cache' => ['directory' => 'cache']], JSON_THROW_ON_ERROR));
 
     $check = cliCheck(new FakeHttpClient([]));
 
@@ -184,7 +190,7 @@ it('prints only the report on stdout of the standalone binary for every machine-
     $project = temporaryProject([
         'composer.json' => '{}',
         'composer.lock' => '{"packages": [], "packages-dev": []}',
-        'excubia.json' => json_encode(['cache' => ['directory' => temporaryProject([])]], JSON_THROW_ON_ERROR),
+        'excubia.json' => json_encode(['cache' => ['directory' => 'cache']], JSON_THROW_ON_ERROR),
     ]);
     $binary = dirname(__DIR__, 2).'/bin/excubia';
     exec('php '.escapeshellarg($binary).' check '.escapeshellarg($project).' --offline --fail-on=none --format='.$format->value.' 2>/dev/null', $output, $exitCode);

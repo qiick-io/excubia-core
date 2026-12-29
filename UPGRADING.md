@@ -2,6 +2,10 @@
 
 See the [general 1.0 upgrade guide](docs/guides/upgrading.md) when moving from 0.x. The [changelog](CHANGELOG.md) records changes in earlier pre-releases.
 
+## Masking and parsing hardening after 1.0.0-rc.6
+
+`cache.directory` in `excubia.json` must resolve inside the scanned project, including through existing parent directories. A relative path is taken from the project root. Point CI caches at a directory inside the checkout and leave those files untracked: a cache file listed in the git index, or a symlink at a cache file path, is ignored and never overwritten. Cache entries whose `storedAt` is in the future are ignored and fetched again. Project files larger than 50 MiB, YAML nested deeper than 64 levels, and HTTP bodies larger than 8 MiB after decoding are refused. Runtime cache aggregates keep only the first segment of a key, split on `:`, `.`, `_`, `-` and `/` (`laravel_sessions` is now `laravel`). SQL masking follows the quote and backslash rules of the connection driver and its configured MySQL `modes` (`ANSI_QUOTES`, `NO_BACKSLASH_ESCAPES`); when the driver or its modes are not known, a string containing `\'` and the rest of the statement after it are masked as one `?`. On MySQL and MariaDB without `ANSI_QUOTES` in `modes`, double-quoted strings in slow-query and duplicate-query SQL are now masked.
+
 ## PHP integration after 1.0.0-rc.6
 
 Use the [public Laravel API](docs/public-api.md) for in-process reporting, local telemetry, and host sampling. PHP declarations marked `@internal` can change in any release. Applications that read the scheduler heartbeat can continue to use `ExcubiaHeartbeatCommand::CACHE_KEY` with the default cache store.

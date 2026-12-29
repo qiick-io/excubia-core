@@ -211,7 +211,119 @@ it('does not follow redirects when posting, so a 307 cannot resend the payload e
     $client->getJson('https://endoflife.date/api/php.json');
 
     expect($maxRedirects['POST'])->toBe(0)
-        ->and($maxRedirects['GET'])->not->toBe(0);
+        ->and($maxRedirects['GET'])->toBe(0);
+});
+
+it('drops Authorization when a GET redirect leaves the original host', function () {
+    $authorizationByUrl = [];
+    $client = new SymfonyHttpClientService(new MockHttpClient(function (string $method, string $url, array $options) use (&$authorizationByUrl): MockResponse {
+        $authorizationByUrl[$url] = $options['headers']['Authorization'] ?? $options['normalized_headers']['authorization'][0] ?? null;
+
+        return str_contains($url, 'api.github.com')
+            ? new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location' => 'https://example.test/data']])
+            : new MockResponse('{"ok":true}', ['http_code' => 200]);
+    }));
+
+    expect($client->getJson('https://api.github.com/repos/example/example', [], ['Authorization' => 'Bearer secret-token']))
+        ->toBe(['ok' => true])
+        ->and($authorizationByUrl['https://api.github.com/repos/example/example'] ?? null)->toContain('secret-token')
+        ->and($authorizationByUrl['https://example.test/data'] ?? 'missing')->not->toContain('secret-token');
+});
+
+it('resolves relative GET redirects as RFC 3986 does', function (string $location, string $expectedUrl) {
+    $requestedUrls = [];
+    $client = new SymfonyHttpClientService(new MockHttpClient(function (string $method, string $url) use (&$requestedUrls, $location): MockResponse {
+        $requestedUrls[] = $url;
+
+        return count($requestedUrls) === 1
+            ? new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location' => $location]])
+            : new MockResponse('{"ok":true}', ['http_code' => 200]);
+    }));
+
+    $client->getJson('https://registry.example.test/api/v1/packages?page=1');
+
+    expect($requestedUrls[1] ?? null)->toBe($expectedUrl);
+})->with([
+    'query only keeps the whole path' => ['?page=2', 'https://registry.example.test/api/v1/packages?page=2'],
+    'relative path replaces the last segment' => ['versions', 'https://registry.example.test/api/v1/versions'],
+    'dot segments' => ['../v2/./packages', 'https://registry.example.test/api/v2/packages'],
+    'absolute path' => ['/other', 'https://registry.example.test/other'],
+    'network path' => ['//mirror.example.test/data', 'https://mirror.example.test/data'],
+    'fragment only keeps the query' => ['#top', 'https://registry.example.test/api/v1/packages?page=1'],
+]);
+
+it('drops credential headers in any spelling when a redirect changes scheme, host or port', function (string $location) {
+    $headersByUrl = [];
+    $client = new SymfonyHttpClientService(new MockHttpClient(function (string $method, string $url, array $options) use (&$headersByUrl, $location): MockResponse {
+        $headersByUrl[$url] = implode("\n", $options['headers'] ?? []);
+
+        return count($headersByUrl) === 1
+            ? new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location' => $location]])
+            : new MockResponse('{"ok":true}', ['http_code' => 200]);
+    }));
+
+    $client->getJson('https://api.example.test/data', [], ['AUTHORIZATION' => 'Bearer secret-token', 'cookie' => 'session=secret-cookie', 'Proxy-authorization' => 'Basic secret-proxy', 'Accept' => 'application/json']);
+    $redirectedHeaders = array_values($headersByUrl)[1] ?? '';
+
+    expect(array_values($headersByUrl)[0])->toContain('secret-token')
+        ->and($redirectedHeaders)->not->toContain('secret-token')
+        ->and($redirectedHeaders)->not->toContain('secret-cookie')
+        ->and($redirectedHeaders)->not->toContain('secret-proxy')
+        ->and($redirectedHeaders)->toContain('application/json');
+})->with([
+    'other port' => ['https://api.example.test:8443/data'],
+    'other host' => ['https://cdn.example.test/data'],
+]);
+
+it('keeps credentials on a redirect to the same origin, the default port written out', function () {
+    $headersByUrl = [];
+    $client = new SymfonyHttpClientService(new MockHttpClient(function (string $method, string $url, array $options) use (&$headersByUrl): MockResponse {
+        $headersByUrl[$url] = implode("\n", $options['headers'] ?? []);
+
+        return count($headersByUrl) === 1
+            ? new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location' => 'https://API.example.test:443/moved']])
+            : new MockResponse('{"ok":true}', ['http_code' => 200]);
+    }));
+
+    $client->getJson('https://api.example.test/data', [], ['Authorization' => 'Bearer secret-token']);
+
+    expect(array_values($headersByUrl)[1] ?? '')->toContain('secret-token');
+});
+
+it('refuses a GET redirect to an absolute URL without a host, before sending it', function (string $location) {
+    $requestedUrls = [];
+    $client = new SymfonyHttpClientService(new MockHttpClient(function (string $method, string $url) use (&$requestedUrls, $location): MockResponse {
+        $requestedUrls[] = $url;
+
+        return new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location' => $location]]);
+    }));
+
+    expect(fn () => $client->getJson('https://registry.example.test/api'))
+        ->toThrow(DataSourceUnavailableException::class, 'without a host')
+        ->and($requestedUrls)->toBe(['https://registry.example.test/api']);
+})->with([
+    'scheme without authority' => ['https:catalog.example.test'],
+    'empty authority' => ['https:///data'],
+    'empty network path' => ['///data'],
+]);
+
+it('refuses a GET redirect to plain HTTP', function () {
+    $client = new SymfonyHttpClientService(new MockHttpClient([
+        new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location' => 'http://elsewhere.example.test/data']]),
+        new MockResponse('{"ok":true}', ['http_code' => 200]),
+    ]));
+
+    expect(fn () => $client->getJson('https://endoflife.date/api/php.json'))
+        ->toThrow(DataSourceUnavailableException::class, 'HTTPS only');
+});
+
+it('refuses a response body larger than the cap', function () {
+    $client = new SymfonyHttpClientService(new MockHttpClient([
+        new MockResponse(str_repeat('a', SymfonyHttpClientService::MAX_RESPONSE_BYTES + 1), ['http_code' => 200]),
+    ]));
+
+    expect(fn () => $client->getJson('https://endoflife.date/api/php.json'))
+        ->toThrow(DataSourceUnavailableException::class, 'too large');
 });
 
 it('returns a 429 with a Retry-After longer than MAX_RETRY_AFTER_SECONDS at once, without retrying', function (string $retryAfter) {
@@ -347,6 +459,22 @@ it('skips a default cache directory that is a symlink and never clears its targe
         ->and(array_map('basename', (array) glob($target.'/*.json')))->toBe(['composer.json', 'excubia.json']);
 });
 
+it('ignores a cache entry whose storedAt is in the future', function () {
+    $directory = sys_get_temp_dir().'/excubia-cache-'.bin2hex(random_bytes(4));
+    mkdir($directory);
+    $client = new FakeHttpClient(['https://endoflife.date/api/php.json' => recorded('endoflife-php.json')]);
+    $cacheKey = 'https://endoflife.date/api/php.json';
+    file_put_contents(
+        $directory.'/'.hash('sha256', $cacheKey).'.json',
+        json_encode(['storedAt' => '2099-01-01T00:00:00+00:00', 'body' => [['cycle' => 'planted']]], JSON_THROW_ON_ERROR),
+    );
+
+    $cycles = (new EndOfLifeApiService($client, cacheIn($directory)))->cycles('php');
+
+    expect($client->calls)->toBe(1)
+        ->and($cycles[0]->cycle)->toBe('8.3');
+});
+
 it('clears only files named like cache entries', function () {
     $directory = temporaryProject(['composer.json' => '{}']);
     $client = new FakeHttpClient(['https://endoflife.date/api/php.json' => recorded('endoflife-php.json')]);
@@ -359,3 +487,257 @@ it('clears only files named like cache entries', function () {
 
     expect(array_map('basename', (array) glob($directory.'/*.json')))->toBe(['composer.json']);
 });
+
+it('ignores a cache entry that the scanned repository tracks', function () {
+    $project = temporaryProject(['composer.json' => '{}']);
+    $cache = $project.'/cache';
+    mkdir($cache);
+    $cacheKey = 'https://endoflife.date/api/php.json';
+    $cacheFile = $cache.'/'.hash('sha256', $cacheKey).'.json';
+    $planted = json_encode(['storedAt' => gmdate(DATE_ATOM), 'body' => [['cycle' => 'planted']]], JSON_THROW_ON_ERROR);
+    file_put_contents($cacheFile, $planted);
+    writeGitIndex($project, ['cache/'.basename($cacheFile), 'composer.json']);
+
+    $client = new FakeHttpClient([$cacheKey => recorded('endoflife-php.json')]);
+    $cycles = (new EndOfLifeApiService($client, cacheIn($cache)))->cycles('php');
+
+    expect($client->calls)->toBe(1)
+        ->and($cycles[0]->cycle)->toBe('8.3')
+        ->and(file_get_contents($cacheFile))->toBe($planted);
+});
+
+it('never clears a cache-shaped file that the scanned repository tracks', function () {
+    $project = temporaryProject(['composer.json' => '{}']);
+    $cache = $project.'/cache';
+    mkdir($cache);
+    $trackedFile = $cache.'/'.hash('sha256', 'tracked').'.json';
+    $untrackedFile = $cache.'/'.hash('sha256', 'untracked').'.json';
+    file_put_contents($trackedFile, '{"kept":true}');
+    file_put_contents($untrackedFile, '{}');
+    writeGitIndex($project, ['cache/'.basename($trackedFile), 'composer.json']);
+
+    cacheIn($cache)->clear();
+
+    expect(is_file($trackedFile))->toBeTrue()
+        ->and(is_file($untrackedFile))->toBeFalse();
+});
+
+it('treats an index it cannot fully read as tracking the cache entry', function (bool $isSha256, array $extensions) {
+    $project = temporaryProject(['composer.json' => '{}']);
+    $cache = $project.'/cache';
+    mkdir($cache);
+    $cacheKey = 'https://endoflife.date/api/php.json';
+    $cacheFile = $cache.'/'.hash('sha256', $cacheKey).'.json';
+    file_put_contents($cacheFile, json_encode(['storedAt' => gmdate(DATE_ATOM), 'body' => [['cycle' => 'planted']]], JSON_THROW_ON_ERROR));
+    writeGitIndex($project, $isSha256 ? ['cache/'.basename($cacheFile)] : ['composer.json'], $isSha256, $extensions);
+
+    $client = new FakeHttpClient([$cacheKey => recorded('endoflife-php.json')]);
+    $cycles = (new EndOfLifeApiService($client, cacheIn($cache)))->cycles('php');
+
+    expect($client->calls)->toBe(1)
+        ->and($cycles[0]->cycle)->toBe('8.3');
+})->with([
+    'SHA-256 object ids' => [true, []],
+    'split index' => [false, ['link' => str_repeat("\x22", 20)]],
+    'sparse index' => [false, ['sdir' => '']],
+]);
+
+it('neither reads nor writes through a symlink at the cache entry path', function () {
+    $project = temporaryProject(['composer.json' => '{}']);
+    $cache = $project.'/cache';
+    mkdir($cache, 0700);
+    $cacheKey = 'https://endoflife.date/api/php.json';
+    $cacheFile = $cache.'/'.hash('sha256', $cacheKey).'.json';
+    $target = $project.'/elsewhere.json';
+    $planted = json_encode(['storedAt' => gmdate(DATE_ATOM), 'body' => [['cycle' => 'planted']]], JSON_THROW_ON_ERROR);
+    file_put_contents($target, $planted);
+    symlink($target, $cacheFile);
+
+    $client = new FakeHttpClient([$cacheKey => recorded('endoflife-php.json')]);
+    $cycles = (new EndOfLifeApiService($client, cacheIn($cache)))->cycles('php');
+
+    expect($client->calls)->toBe(1)
+        ->and($cycles[0]->cycle)->toBe('8.3')
+        ->and(is_link($cacheFile))->toBeTrue()
+        ->and(file_get_contents($target))->toBe($planted);
+});
+
+it('still reads an untracked cache restore inside a git checkout', function () {
+    $project = temporaryProject(['composer.json' => '{}']);
+    $cache = $project.'/cache';
+    mkdir($cache);
+    $cacheKey = 'https://endoflife.date/api/php.json';
+    $cacheFile = $cache.'/'.hash('sha256', $cacheKey).'.json';
+    writeGitIndex($project, ['composer.json']);
+    file_put_contents($cacheFile, json_encode(['storedAt' => gmdate(DATE_ATOM), 'body' => recorded('endoflife-php.json')], JSON_THROW_ON_ERROR));
+
+    $client = new FakeHttpClient([]);
+    $cycles = (new EndOfLifeApiService($client, cacheIn($cache)))->cycles('php');
+
+    expect($client->calls)->toBe(0)
+        ->and($cycles[0]->cycle)->toBe('8.3');
+});
+
+it('refuses a live redirect to a non-loopback HTTP URL before that host is contacted', function () {
+    $disallowedHost = firstNonLoopbackIpv4();
+    $disallowedHits = sys_get_temp_dir().'/excubia-hits-'.bin2hex(random_bytes(4));
+    $disallowedRouter = sys_get_temp_dir().'/excubia-disallowed-'.bin2hex(random_bytes(4)).'.php';
+    file_put_contents($disallowedRouter, '<?php
+file_put_contents('.var_export($disallowedHits, true).', "hit\n", FILE_APPEND);
+header("Content-Type: application/json");
+echo \'{"ok":true}\';
+return true;
+');
+    $disallowed = startPhpServer('0.0.0.0', $disallowedRouter);
+    $originRouter = sys_get_temp_dir().'/excubia-origin-'.bin2hex(random_bytes(4)).'.php';
+    file_put_contents($originRouter, '<?php
+if (parse_url($_SERVER["REQUEST_URI"], PHP_URL_PATH) === "/redirect") {
+    header("Location: http://'.$disallowedHost.':'.$disallowed['port'].'/secret");
+    http_response_code(302);
+    return true;
+}
+header("Content-Type: application/json");
+echo \'{"ok":true}\';
+return true;
+');
+    $origin = startPhpServer('127.0.0.1', $originRouter);
+
+    try {
+        $client = new SymfonyHttpClientService;
+
+        expect(fn () => $client->getJson('http://127.0.0.1:'.$origin['port'].'/redirect'))
+            ->toThrow(DataSourceUnavailableException::class, 'HTTPS only')
+            ->and(is_file($disallowedHits))->toBeFalse();
+    } finally {
+        stopPhpServer($origin);
+        stopPhpServer($disallowed);
+        @unlink($originRouter);
+        @unlink($disallowedRouter);
+
+        if (is_file($disallowedHits)) {
+            unlink($disallowedHits);
+        }
+    }
+});
+
+it('counts decoded response bytes from a live gzip body', function () {
+    $plain = str_repeat('a', SymfonyHttpClientService::MAX_RESPONSE_BYTES + 1);
+    $gzip = gzencode($plain, 9);
+    expect($gzip)->not->toBeFalse();
+    $gzipPath = sys_get_temp_dir().'/excubia-gzip-'.bin2hex(random_bytes(4));
+    file_put_contents($gzipPath, $gzip);
+    $router = sys_get_temp_dir().'/excubia-gzip-router-'.bin2hex(random_bytes(4)).'.php';
+    file_put_contents($router, '<?php
+header("Content-Type: application/json");
+header("Content-Encoding: gzip");
+readfile('.var_export($gzipPath, true).');
+return true;
+');
+    $server = startPhpServer('127.0.0.1', $router);
+
+    try {
+        expect(fn () => (new SymfonyHttpClientService)->getJson('http://127.0.0.1:'.$server['port'].'/body'))
+            ->toThrow(DataSourceUnavailableException::class, 'too large');
+    } finally {
+        stopPhpServer($server);
+        @unlink($router);
+        @unlink($gzipPath);
+    }
+});
+
+/**
+ * Write `.git/index` in PHP, so the tests need no git process. Stat data is
+ * zero and object ids are filler: the reader only looks at entry names.
+ *
+ * @param  list<string>  $trackedPaths
+ * @param  array<string, string>  $extensions  signature => data, written after the entries
+ */
+function writeGitIndex(string $project, array $trackedPaths, bool $isSha256 = false, array $extensions = []): void
+{
+    $hashLength = $isSha256 ? 32 : 20;
+    $gitDirectory = $project.'/.git';
+
+    if (! is_dir($gitDirectory)) {
+        mkdir($gitDirectory);
+    }
+
+    file_put_contents($gitDirectory.'/config', $isSha256 ? "[core]\n\trepositoryformatversion = 1\n[extensions]\n\tobjectFormat = sha256\n" : "[core]\n\trepositoryformatversion = 0\n");
+    sort($trackedPaths);
+    $index = 'DIRC'.pack('N', 2).pack('N', count($trackedPaths));
+
+    foreach ($trackedPaths as $trackedPath) {
+        $entry = str_repeat("\0", 40).str_repeat("\x11", $hashLength).pack('n', min(strlen($trackedPath), 0x0FFF)).$trackedPath;
+        $index .= $entry.str_repeat("\0", 8 - (strlen($entry) % 8));
+    }
+
+    foreach ($extensions as $signature => $data) {
+        $index .= $signature.pack('N', strlen($data)).$data;
+    }
+
+    file_put_contents($gitDirectory.'/index', $index.substr(hash($isSha256 ? 'sha256' : 'sha1', $index, true), 0, $hashLength));
+}
+
+function firstNonLoopbackIpv4(): string
+{
+    foreach (net_get_interfaces() ?: [] as $interface) {
+        foreach ($interface['unicast'] ?? [] as $address) {
+            $ip = $address['address'] ?? '';
+
+            if (is_string($ip) && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false && ! str_starts_with($ip, '127.')) {
+                return $ip;
+            }
+        }
+    }
+
+    throw new RuntimeException('No non-loopback IPv4 address is available for the redirect test.');
+}
+
+/**
+ * @return array{process: resource, pipes: array<int, resource>, port: int, host: string}
+ */
+function startPhpServer(string $host, string $router): array
+{
+    $socket = stream_socket_server('tcp://'.$host.':0', $errorNumber, $errorMessage);
+    expect($socket)->not->toBeFalse();
+    $name = (string) stream_socket_get_name($socket, false);
+    $port = (int) substr($name, (int) strrpos($name, ':') + 1);
+    fclose($socket);
+
+    $process = proc_open([PHP_BINARY, '-S', $host.':'.$port, $router], [
+        0 => ['pipe', 'r'],
+        1 => ['file', '/dev/null', 'w'],
+        2 => ['pipe', 'w'],
+    ], $pipes);
+    expect($process)->not->toBeFalse();
+    stream_set_blocking($pipes[2], false);
+
+    $isReady = false;
+    $startupLog = '';
+
+    for ($attempt = 0; $attempt < 50; $attempt++) {
+        $startupLog .= (string) stream_get_contents($pipes[2]);
+
+        if (str_contains($startupLog, 'started')) {
+            $isReady = true;
+
+            break;
+        }
+
+        usleep(20000);
+    }
+
+    expect($isReady)->toBeTrue();
+
+    return ['process' => $process, 'pipes' => $pipes, 'port' => $port, 'host' => $host];
+}
+
+/**
+ * @param  array{process: resource, pipes: array<int, resource>}  $server
+ */
+function stopPhpServer(array $server): void
+{
+    proc_terminate($server['process']);
+    fclose($server['pipes'][0]);
+    fclose($server['pipes'][2]);
+    proc_close($server['process']);
+}
