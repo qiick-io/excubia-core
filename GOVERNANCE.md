@@ -25,7 +25,7 @@ If the maintainer is unavailable for more than 30 days, the qiick-io organisatio
 
 ### Current classification
 
-Under the 2026-12-10 decision (F57), the publisher of qiick releases is a natural person. Nothing is monetized in the European Union under the current distribution model. This repository therefore distributes **non-commercial free and open-source software outside the CRA product-on-the-market scope** ([Regulation (EU) 2024/2847](https://eur-lex.europa.eu/eli/reg/2024/2847/oj/eng) Art. 2(1), Art. 3(23) and recital 18). Art. 24 applies to open-source stewards, which Art. 3(14) defines as legal persons.
+Under the 2026-12-10 decision (F57), the publisher of qiick releases is a natural person. Nothing is monetized in the European Union under the current distribution model. This repository therefore distributes **non-commercial free and open-source software outside the CRA product-on-the-market scope** ([Regulation (EU) 2024/2847](https://eur-lex.europa.eu/eli/reg/2024/2847/oj/eng) Art. 2(1), Art. 3(23) and recital 18). An open-source steward under Art. 24 must be a legal person (Art. 3(14)); that regime does not apply while the publisher remains a natural person.
 
 ### Reporting owner
 
@@ -47,7 +47,7 @@ Release preparation is squash-merged into `develop`. The maintainer cuts release
 
 The README shows the repository's OpenSSF Scorecard results. The maintainer registers the repository at [OpenSSF Best Practices](https://www.bestpractices.dev), completes the passing assessment and adds the badge to the README once the project passes.
 
-## Fleet exceptions
+## Fleet exceptions at the first RC
 
 - **F15 repository controls.** Both protected branches require up-to-date
   checks, conversation resolution, `standards / standards`, and the lowest
