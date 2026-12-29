@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-rc.6] - 2026-12-29
+
+### Added
+
+- **Laravel telemetry integration (#349).** Call `LocalTelemetryService::validateOptions()` to check configuration and runtime overrides before draining. Validation leaves collectors and buffers untouched. Laravel tests can bind deterministic host readings through the public `DiskSpaceContract` and `ServerResourcesContract` interfaces.
+
+### Upgrade notes
+
+- Run `composer update qiick/excubia-core` for an existing `^1.0@rc` install. Laravel apps can use preflight validation to handle invalid options separately from drain failures. See the [rc.5 to rc.6 upgrade guide](UPGRADING.md#100-rc5-to-100-rc6).
+
 ## [1.0.0-rc.5] - 2026-12-28
 
 ### Added
@@ -255,7 +265,8 @@ First beta of 1.0. Every 1.0 feature is in, and the public contracts listed in [
 
 - Initial `qiick/excubia-core` release: standalone `vendor/bin/excubia check` CLI, optional Artisan alias `excubia:check`, nine health checks, `table` / `json` / `markdown` formats, `excubia.json` config, and local response cache.
 
-[Unreleased]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.5...HEAD
+[Unreleased]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.6...HEAD
+[1.0.0-rc.6]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.5...v1.0.0-rc.6
 [1.0.0-rc.5]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.4...v1.0.0-rc.5
 [1.0.0-rc.4]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.3...v1.0.0-rc.4
 [1.0.0-rc.3]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.2...v1.0.0-rc.3

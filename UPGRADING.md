@@ -2,11 +2,13 @@
 
 See the [general 1.0 upgrade guide](docs/guides/upgrading.md) when moving from 0.x. The [changelog](CHANGELOG.md) records changes in earlier pre-releases.
 
-## Unreleased
+## 1.0.0-rc.5 to 1.0.0-rc.6
 
-Call `LocalTelemetryService::validateOptions($application, $options)` before `drain()` to handle invalid configuration separately. Limit the configuration-error catch to validation so buffer or storage failures in the drain can reach retry handling.
+With the package already constrained to `^1.0@rc`, run `composer update qiick/excubia-core`. This upgrade requires no database migration or configuration changes. CLI and Artisan commands and report, push, runtime and exception payloads keep their existing formats.
 
-Laravel tests can bind deterministic host readings through the now-public [`DiskSpaceContract` and `ServerResourcesContract`](docs/CONTRACTS.md#laravel-host-sampling). Existing implementations keep the same signatures.
+Laravel apps using local delivery can call `LocalTelemetryService::validateOptions($application, $options)` before `drain()` to handle invalid configuration separately. Catch `InvalidConfigurationException` around validation and let failures from `drain()` reach the caller’s retry handling. The preflight leaves collectors and buffers untouched. `drain()` still validates the current options on every call, so existing calls can continue as before.
+
+For deterministic host readings, bind implementations of `Qiick\Excubia\Contracts\DiskSpaceContract` and `Qiick\Excubia\Contracts\ServerResourcesContract` in the same Laravel application container passed to `drain()`. Existing implementations keep their signatures. See the [host sampling contracts](docs/CONTRACTS.md#laravel-host-sampling).
 
 ## 1.0.0-rc.4 to 1.0.0-rc.5
 
