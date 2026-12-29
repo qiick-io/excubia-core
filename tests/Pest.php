@@ -4,16 +4,12 @@ declare(strict_types=1);
 
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Collection;
-use Qiick\Excubia\Services\ReleaseService;
 use Qiick\Excubia\Services\RuntimeBufferService;
 use Qiick\Excubia\Tests\Support\LaravelTestCase;
 
-require __DIR__.'/mutant-process.php';
-
-// CI sets GITHUB_SHA (and a developer may set EXCUBIA_RELEASE or
-// EXCUBIA_SERVER_NAME): clear them so reports and runtime configuration stay
-// the same everywhere; the tests that need them set them.
-foreach (['EXCUBIA_RELEASE', 'EXCUBIA_SERVER_NAME', ...ReleaseService::PLATFORM_VARIABLES] as $releaseVariable) {
+// Clear host release variables before tests set their own. Keep the fixture
+// independent of package classes because Pest installs its mutation wrapper later.
+foreach (['EXCUBIA_RELEASE', 'EXCUBIA_SERVER_NAME', 'GITHUB_SHA', 'CI_COMMIT_SHA', 'VERCEL_GIT_COMMIT_SHA', 'FORGE_DEPLOY_COMMIT', 'LARAVEL_CLOUD_COMMIT'] as $releaseVariable) {
     putenv($releaseVariable);
 }
 
@@ -132,3 +128,5 @@ function runFailureCount(Closure $run): int
 }
 
 pest()->extend(LaravelTestCase::class)->in('Laravel');
+
+require __DIR__.'/mutant-process.php';

@@ -14,6 +14,10 @@ if ($mutatedSource === false) {
     return;
 }
 
+if (in_array($mutatedSource, get_included_files(), true)) {
+    throw new RuntimeException('The test bootstrap loaded the source before Pest could substitute its mutant.');
+}
+
 Facade::instance()->registerSubscriber(new readonly class($mutatedSource) implements ExecutionStartedSubscriber
 {
     public function __construct(private string $mutatedSource) {}
