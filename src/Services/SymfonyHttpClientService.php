@@ -48,6 +48,20 @@ final class SymfonyHttpClientService implements HttpClientContract
      */
     public const MAX_RETRY_AFTER_SECONDS = 5;
 
+    /**
+     * Largest response body accepted from a data source or from excubia-app.
+     *
+     * @internal
+     */
+    public const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
+
+    /**
+     * GET may follow a few redirects; each hop is checked against the HTTPS rule.
+     *
+     * @internal
+     */
+    public const MAX_GET_REDIRECTS = 5;
+
     private readonly HttpClientInterface $httpClient;
 
     /** @internal */
@@ -230,11 +244,26 @@ final class SymfonyHttpClientService implements HttpClientContract
             throw new DataSourceUnavailableException('http', 'Requests are sent over HTTPS only (plain HTTP only to localhost).');
         }
 
-        $options = ['headers' => $headers];
+        $maxRedirects = $payload === null ? self::MAX_GET_REDIRECTS : 0;
+        $options = [
+            'headers' => $headers,
+            'max_redirects' => $maxRedirects,
+            'on_progress' => function (int $downloadedBytes, int $downloadSize, array $info) use ($maxRedirects): void {
+                $redirectUrl = $info['redirect_url'] ?? null;
+
+                // POST does not follow redirects, so a 307 stays a non-2xx status.
+                if ($maxRedirects > 0 && is_string($redirectUrl) && $redirectUrl !== '' && ! self::isSecureUrl($redirectUrl)) {
+                    throw new DataSourceUnavailableException('http', 'Requests are sent over HTTPS only (plain HTTP only to localhost).');
+                }
+
+                if ($downloadedBytes > self::MAX_RESPONSE_BYTES || $downloadSize > self::MAX_RESPONSE_BYTES) {
+                    throw new DataSourceUnavailableException('http', 'The data source response is too large.');
+                }
+            },
+        ];
 
         if ($payload !== null) {
             $options['json'] = $payload;
-            $options['max_redirects'] = 0;
         }
 
         // Only RetryableHttpClient knows `max_retries`; a plain client rejects the option and does not retry anyway.
@@ -245,9 +274,28 @@ final class SymfonyHttpClientService implements HttpClientContract
         try {
             $response = $this->httpClient->request($method, $url, $options);
             $status = $response->getStatusCode();
+            $finalUrl = $response->getInfo('url');
+
+            if (is_string($finalUrl) && $finalUrl !== '' && ! self::isSecureUrl($finalUrl)) {
+                throw new DataSourceUnavailableException('http', 'Requests are sent over HTTPS only (plain HTTP only to localhost).');
+            }
+
             $contents = $response->getContent(false);
+        } catch (DataSourceUnavailableException $exception) {
+            throw $exception;
         } catch (TransportExceptionInterface $exception) {
+            $previous = $exception->getPrevious();
+
+            // Symfony wraps a throw from on_progress in a transport exception.
+            if ($previous instanceof DataSourceUnavailableException) {
+                throw $previous;
+            }
+
             throw new DataSourceUnavailableException('http', 'The data source did not respond.', $exception);
+        }
+
+        if (strlen($contents) > self::MAX_RESPONSE_BYTES) {
+            throw new DataSourceUnavailableException('http', 'The data source response is too large.');
         }
 
         if ($status < 200 || $status >= 300) {

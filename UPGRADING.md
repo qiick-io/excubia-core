@@ -2,6 +2,10 @@
 
 See the [general 1.0 upgrade guide](docs/guides/upgrading.md) when moving from 0.x. The [changelog](CHANGELOG.md) records changes in earlier pre-releases.
 
+## Masking and parsing hardening after 1.0.0-rc.6
+
+`cache.directory` in `excubia.json` must resolve inside the scanned project. A relative path is taken from the project root. Point CI caches at a directory inside the checkout. Cache entries whose `storedAt` is in the future are ignored and fetched again. Project files larger than 50 MiB, YAML nested deeper than 64 levels, and HTTP bodies larger than 8 MiB are refused. Runtime cache aggregates keep only the first segment of a key, split on `:`, `.`, `_`, `-` and `/` (`laravel_sessions` is now `laravel`). SQL masking no longer treats a backslash as an escape inside quotes.
+
 ## PHP integration after 1.0.0-rc.6
 
 Use the [public Laravel API](docs/public-api.md) for in-process reporting, local telemetry, and host sampling. PHP declarations marked `@internal` can change in any release. Applications that read the scheduler heartbeat can continue to use `ExcubiaHeartbeatCommand::CACHE_KEY` with the default cache store.

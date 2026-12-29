@@ -211,7 +211,26 @@ it('does not follow redirects when posting, so a 307 cannot resend the payload e
     $client->getJson('https://endoflife.date/api/php.json');
 
     expect($maxRedirects['POST'])->toBe(0)
-        ->and($maxRedirects['GET'])->not->toBe(0);
+        ->and($maxRedirects['GET'])->toBe(SymfonyHttpClientService::MAX_GET_REDIRECTS);
+});
+
+it('refuses a GET redirect to plain HTTP', function () {
+    $client = new SymfonyHttpClientService(new MockHttpClient([
+        new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location' => 'http://elsewhere.example.test/data']]),
+        new MockResponse('{"ok":true}', ['http_code' => 200]),
+    ]));
+
+    expect(fn () => $client->getJson('https://endoflife.date/api/php.json'))
+        ->toThrow(DataSourceUnavailableException::class, 'HTTPS only');
+});
+
+it('refuses a response body larger than the cap', function () {
+    $client = new SymfonyHttpClientService(new MockHttpClient([
+        new MockResponse(str_repeat('a', SymfonyHttpClientService::MAX_RESPONSE_BYTES + 1), ['http_code' => 200]),
+    ]));
+
+    expect(fn () => $client->getJson('https://endoflife.date/api/php.json'))
+        ->toThrow(DataSourceUnavailableException::class, 'too large');
 });
 
 it('returns a 429 with a Retry-After longer than MAX_RETRY_AFTER_SECONDS at once, without retrying', function (string $retryAfter) {
@@ -345,6 +364,22 @@ it('skips a default cache directory that is a symlink and never clears its targe
 
     expect($client->calls)->toBe(1)
         ->and(array_map('basename', (array) glob($target.'/*.json')))->toBe(['composer.json', 'excubia.json']);
+});
+
+it('ignores a cache entry whose storedAt is in the future', function () {
+    $directory = sys_get_temp_dir().'/excubia-cache-'.bin2hex(random_bytes(4));
+    mkdir($directory);
+    $client = new FakeHttpClient(['https://endoflife.date/api/php.json' => recorded('endoflife-php.json')]);
+    $cacheKey = 'https://endoflife.date/api/php.json';
+    file_put_contents(
+        $directory.'/'.hash('sha256', $cacheKey).'.json',
+        json_encode(['storedAt' => '2099-01-01T00:00:00+00:00', 'body' => [['cycle' => 'planted']]], JSON_THROW_ON_ERROR),
+    );
+
+    $cycles = (new EndOfLifeApiService($client, cacheIn($directory)))->cycles('php');
+
+    expect($client->calls)->toBe(1)
+        ->and($cycles[0]->cycle)->toBe('8.3');
 });
 
 it('clears only files named like cache entries', function () {

@@ -312,10 +312,20 @@ it('ignores queries below the threshold', function () {
 });
 
 it('masks quoted literals and truncates long SQL', function () {
-    expect(RuntimeCollectorService::maskSql("update users set name = 'O''Brien', note = 'a\\'b' where id = ?"))
+    expect(RuntimeCollectorService::maskSql("update users set name = 'O''Brien', note = 'ab' where id = ?"))
         ->toBe('update users set name = ?, note = ? where id = ?')
         ->and(mb_strlen(RuntimeCollectorService::maskSql(str_repeat('x', 5000))))->toBe(RuntimeCollectorService::MAX_SQL_LENGTH);
 });
+
+it('masks SQL comments, exponent numbers and quotes that used to pair wrongly', function (string $sql, string $expected) {
+    expect(RuntimeCollectorService::maskSql($sql))->toBe($expected);
+})->with([
+    'apostrophe inside a double-quoted identifier' => ['select "it\'s" as x from users where email = \'alice@x.com\'', 'select "it\'s" as x from users where email = ?'],
+    'backslash is not an escape' => ["select * from files where path = 'C:\\' and email = 'alice@x.com'", 'select * from files where path = ? and email = ?'],
+    'line comment' => ["select 1 -- alice@x.com\nfrom users", "select ? /*…*/\nfrom users"],
+    'block comment' => ['select 1 /* user=alice */ from users', 'select ? /*…*/ from users'],
+    'exponent' => ['select 1e10, 1.5e-2 from dual', 'select ?, ? from dual'],
+]);
 
 it('masks inline numeric, hex and dollar-quoted literals', function (string $sql, string $expected) {
     expect(RuntimeCollectorService::maskSql($sql))->toBe($expected);
@@ -900,12 +910,13 @@ it('counts cache hits, misses, writes and deletes per store and masked key prefi
     $cache = bufferedOfType($this->app, 'cache')->keyBy('keyPrefix');
     $raw = rawBuffer($this->app);
 
-    expect($cache->keys()->all())->toEqualCanonicalizing(['users', 'reports', RuntimeCollectorService::MASKED_KEY_PREFIX])
+    expect($cache->keys()->all())->toEqualCanonicalizing(['users', 'reports', 'customer', RuntimeCollectorService::MASKED_KEY_PREFIX])
         ->and($cache['users'])->toMatchArray(['store' => config('cache.default'), 'count' => 3, 'errorCount' => 0, 'hits' => 1, 'misses' => 0, 'writes' => 1, 'deletes' => 1])
         ->and($cache['reports'])->toMatchArray(['count' => 1, 'hits' => 0, 'misses' => 1])
-        ->and($cache[RuntimeCollectorService::MASKED_KEY_PREFIX])->toMatchArray(['count' => 2, 'misses' => 2]);
+        ->and($cache['customer'])->toMatchArray(['count' => 1, 'misses' => 1])
+        ->and($cache[RuntimeCollectorService::MASKED_KEY_PREFIX])->toMatchArray(['count' => 1, 'misses' => 1]);
 
-    foreach (['48213', 'profile', 'cache-value-secret', 'daily', 'customer-email-secret', 'a1b2c3token'] as $secret) {
+    foreach (['48213', 'profile', 'cache-value-secret', 'daily', 'customer-email-secret', 'example.test', 'a1b2c3token'] as $secret) {
         expect($raw)->not->toContain($secret);
     }
 });
@@ -917,8 +928,11 @@ it('masks cache key prefixes that look like ids, tokens or personal data', funct
 })->with([
     'plain prefix' => ['illuminate:queue:restart', 'illuminate'],
     'dotted prefix' => ['settings.site', 'settings'],
-    'whole key without separator' => ['laravel_sessions', 'laravel_sessions'],
-    'masked token kept as a placeholder' => ['framework/schedule-'.sha1('task'), 'framework/schedule-[token]'],
+    'first underscore segment' => ['laravel_sessions', 'laravel'],
+    'letter-only name after a separator' => ['password_reset_johndoe', 'password'],
+    'slash path keeps the first segment' => ['customer/jane-doe/cart', 'customer'],
+    'hyphenated name keeps the first segment' => ['alice-smith:profile', 'alice'],
+    'slash prefix' => ['framework/schedule-'.sha1('task'), 'framework'],
     'number' => ['48213', '[masked]'],
     'id with letters' => ['user42:profile', '[masked]'],
     'uuid' => ['9b2f6c1e-3d4a-4b5c-8d6e-7f8091a2b3c4', '[masked]'],

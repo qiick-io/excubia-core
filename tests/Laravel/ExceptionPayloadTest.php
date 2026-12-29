@@ -91,6 +91,17 @@ it('masks a corpus of real-looking messages so no secret survives', function (st
     'unterminated quoted value' => ["Bad config passphrase='half-written-secret", ['half-written-secret'], ["passphrase='[masked]"]],
     'short key names' => ['SMTP auth failed: pass=hunter2, cookie: laravel_session=abc-session', ['hunter2', 'abc-session'], ['pass=[masked]', 'cookie: [masked]']],
     'absolute paths' => ['file_get_contents(/var/www/shop/storage/app/private/invoice.pdf): Failed to open stream; see /etc/ssl/private/server.key', ['/var/www/shop', '/etc/ssl/private'], ['storage/app/private/invoice.pdf', 'server.key']],
+    'PEM private key' => ["login failed\n-----BEGIN RSA PRIVATE KEY-----\nMIIBOgIBAAJBAKj8\n-----END RSA PRIVATE KEY-----", ['BEGIN RSA PRIVATE KEY', 'MIIBOgIBAAJBAKj8'], ['[masked]']],
+    'letter-only Stripe key' => ['No such key sk_'.'live_'.'abcdefghijklmnop', ['sk_live_abcdefghijklmnop'], ['[token]']],
+    'secret after whitespace' => ['oauth failed client_secret hunter2 and token hunter2isasecret', ['hunter2', 'hunter2isasecret'], ['client_secret [masked]', 'token [masked]']],
+    'urlencoded secret and email' => ['login password%3Dhunter2 for mario%40example.test', ['hunter2', 'mario', 'example.test'], ['password=[masked]', '[email]']],
+    'unicode email' => ['Unknown user josé@example.test', ['josé', 'example.test'], ['[email]']],
+    'US phone without plus' => ['Call 555-010-9999 after lunch', ['555-010-9999'], ['[number]']],
+    'AWS secret with slash' => ['key rejected wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY after retry', ['wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'], ['[token]']],
+    'quoted host and user' => ['could not translate host name "pg.internal"; connection to server at "pg.internal"; password authentication failed for user "alice"', ['pg.internal', 'alice'], ['[host]', 'user "[masked]"']],
+    'host and port' => ['dial tcp redis.internal.corp:6379 failed', ['redis.internal.corp', '6379'], ['[host]']],
+    'SQL quotes around an apostrophe' => ["SQLSTATE[HY000]: \"it's\" as x where email = 'alice@x.com'", ['alice@x.com'], ["\"it's\" as x where email = ?"]],
+    'SQL backslash path then email' => ["SQLSTATE[HY000]: path = 'C:\\' and email = 'alice@x.com'", ['alice@x.com', 'C:\\'], ['path = ? and email = ?']],
 ]);
 
 it('keeps class names, method calls and short numbers readable', function () {

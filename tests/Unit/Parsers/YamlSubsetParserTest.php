@@ -105,3 +105,14 @@ it('names the file and line of syntax it does not read', function (string $yaml,
     'bad indentation' => ["  a: 1\nb: 2\n", '2 has an unexpected indentation.'],
     'top-level sequence' => ["- a\n", '1 must be a mapping.'],
 ]);
+
+it('refuses YAML nested deeper than the cap', function () {
+    $yamlLines = [];
+
+    for ($level = 0; $level <= YamlSubsetParser::MAX_NESTING_DEPTH; $level++) {
+        $yamlLines[] = str_repeat('  ', $level).'a:';
+    }
+
+    expect(fn () => (new YamlSubsetParser)->parse(implode("\n", $yamlLines)."\n", 'test.yaml'))
+        ->toThrow(InvalidConfigurationException::class, 'nests deeper than '.YamlSubsetParser::MAX_NESTING_DEPTH.' levels');
+});

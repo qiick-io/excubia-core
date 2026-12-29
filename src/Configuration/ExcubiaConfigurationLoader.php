@@ -60,7 +60,7 @@ final class ExcubiaConfigurationLoader
             throw new InvalidConfigurationException('Config file ['.$path.'] was not found.');
         }
 
-        return $this->fromDocument($this->readObject($path));
+        return $this->fromDocument($this->readObject($path), $projectRoot);
     }
 
     /**
@@ -68,7 +68,7 @@ final class ExcubiaConfigurationLoader
      *
      * @internal
      */
-    private function fromDocument(array $document): ExcubiaConfigurationData
+    private function fromDocument(array $document, string $projectRoot): ExcubiaConfigurationData
     {
         $this->rejectUnknownKeys($document, ['$schema', 'failOn', 'includeDev', 'checks', 'ignore', 'cache', 'app', 'strict', 'healthEndpoint', 'runtime', 'exceptions', 'privacy', 'release', 'schedule'], 'excubia.json');
         $defaults = ExcubiaConfigurationData::defaults();
@@ -79,7 +79,7 @@ final class ExcubiaConfigurationLoader
 
         $schedule = $this->schedule($document['schedule'] ?? []);
         $checks = $this->checks($document['checks'] ?? [], $defaults, $schedule['heartbeatMinutes']);
-        $cache = $this->cache($document['cache'] ?? []);
+        $cache = $this->cache($document['cache'] ?? [], $projectRoot);
         $app = $this->app($document['app'] ?? []);
         $healthEndpoint = $this->healthEndpoint($document['healthEndpoint'] ?? []);
 
@@ -610,7 +610,7 @@ final class ExcubiaConfigurationLoader
      *
      * @internal
      */
-    private function cache(mixed $cache): array
+    private function cache(mixed $cache, string $projectRoot): array
     {
         $defaults = ExcubiaConfigurationData::defaults();
 
@@ -627,13 +627,83 @@ final class ExcubiaConfigurationLoader
                 throw new InvalidConfigurationException('cache.directory must be a string or null.');
             }
 
-            $directory = $cache['directory'];
+            $directory = $this->resolvedCacheDirectory($cache['directory'], $projectRoot);
         }
 
         return [
             'directory' => $directory,
             'ttlHours' => array_key_exists('ttlHours', $cache) ? $this->integer($cache['ttlHours'], 'cache.ttlHours') : $defaults->cacheTtlHours,
         ];
+    }
+
+    /**
+     * A relative `cache.directory` is resolved against the project root and
+     * must stay inside it, so a scanned project cannot make Excubia write
+     * cache files at an arbitrary path.
+     *
+     * @internal
+     */
+    private function resolvedCacheDirectory(?string $directory, string $projectRoot): ?string
+    {
+        if ($directory === null) {
+            return null;
+        }
+
+        if ($directory === '') {
+            throw new InvalidConfigurationException('cache.directory must be a string or null.');
+        }
+
+        $root = realpath($projectRoot);
+        $root = rtrim(str_replace('\\', '/', $root === false ? $projectRoot : $root), '/');
+        $isAbsolute = str_starts_with($directory, '/') || preg_match('#^[A-Za-z]:[\\\\/]#', $directory) === 1;
+        $combined = $isAbsolute ? $directory : $root.'/'.$directory;
+        $normalized = $this->normalizedPath($combined);
+
+        if ($normalized !== $root && ! str_starts_with($normalized, $root.'/')) {
+            throw new InvalidConfigurationException('cache.directory must stay inside the project.');
+        }
+
+        if (file_exists($normalized) || is_link($normalized)) {
+            $resolved = realpath($normalized);
+
+            if ($resolved === false) {
+                throw new InvalidConfigurationException('cache.directory must stay inside the project.');
+            }
+
+            $resolved = rtrim(str_replace('\\', '/', $resolved), '/');
+
+            if ($resolved !== $root && ! str_starts_with($resolved, $root.'/')) {
+                throw new InvalidConfigurationException('cache.directory must stay inside the project.');
+            }
+
+            return $resolved;
+        }
+
+        return $normalized;
+    }
+
+    /** @internal */
+    private function normalizedPath(string $path): string
+    {
+        $path = str_replace('\\', '/', $path);
+        $isAbsolute = str_starts_with($path, '/');
+        $parts = [];
+
+        foreach (explode('/', $path) as $part) {
+            if ($part === '' || $part === '.') {
+                continue;
+            }
+
+            if ($part === '..') {
+                array_pop($parts);
+
+                continue;
+            }
+
+            $parts[] = $part;
+        }
+
+        return ($isAbsolute ? '/' : '').implode('/', $parts);
     }
 
     /**
@@ -752,6 +822,16 @@ final class ExcubiaConfigurationLoader
      */
     private function readObject(string $path): array
     {
+        $size = filesize($path);
+
+        if ($size === false) {
+            throw new InvalidConfigurationException('Config file ['.$path.'] could not be read.');
+        }
+
+        if ($size > 50 * 1024 * 1024) {
+            throw new InvalidConfigurationException('Config file ['.$path.'] is larger than 52428800 bytes.');
+        }
+
         $contents = file_get_contents($path);
 
         if ($contents === false) {

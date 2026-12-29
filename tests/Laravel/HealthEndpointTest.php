@@ -24,7 +24,7 @@ function bootHealthProject(Application $app, ?array $healthEndpoint, array $file
 {
     if ($healthEndpoint !== null) {
         $files['excubia.json'] = json_encode([
-            'cache' => ['directory' => temporaryProject([])],
+            'cache' => ['directory' => 'cache'],
             'healthEndpoint' => $healthEndpoint,
         ], JSON_THROW_ON_ERROR);
     }

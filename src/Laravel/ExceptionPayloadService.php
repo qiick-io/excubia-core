@@ -49,23 +49,34 @@ final class ExceptionPayloadService
     private const MASKS = [
         // Database connection details that Laravel appends to query errors.
         '/\b(Host|Socket|Database|Port): [^,)]*/' => '$1: [masked]',
+        // PEM blocks, including ones that span several lines.
+        '/-----BEGIN [A-Z0-9 ]+-----.*?-----END [A-Z0-9 ]+-----/s' => self::MASKED,
         '/\beyJ[\w-]+\.[\w-]+\.[\w-]*/' => '[jwt]',
         '/\b(Bearer|Basic)\s+[^\s,;\'"]+/i' => '$1 [token]',
         // Any other scheme after an Authorization header (`Token`, `Digest`, `AWS4-HMAC-SHA256 …`): masked whole, to the closing quote or the end of the line.
         '/\b((?:Proxy-)?Authorization["\']?\s*+(?:=>|[:=])\s*+)(?:(["\'])(?!(?:Bearer|Basic)\s|\[)[^\n"\']*\2?|(?!(?:Bearer|Basic)\s|\[)[^\n]+)/i' => '$1$2[masked]$2',
-        // Host names in error phrases (`Could not resolve host: db.internal`, `getaddrinfo for db.internal`).
-        '/\b(resolve host\s*:?\s*|host(?:name)?\s*[:=]\s*|getaddrinfo for\s+)(["\']?)[a-z0-9][\w-]*(?:\.[\w-]+)*/i' => '$1$2[host]',
+        // Host names in error phrases (`Could not resolve host: db.internal`, `getaddrinfo for db.internal`, `server at "pg.internal"`).
+        '/\b(resolve host\s*:?\s*|host(?:name)?\s*[:=]\s*|getaddrinfo for\s+|translate host name\s+|server at\s+)(["\']?)[a-z0-9][\w-]*(?:\.[\w-]+)*/i' => '$1$2[host]',
+        // Quoted database user names (`password authentication failed for user "alice"`).
+        '/\b((?:database )?user(?: name)?\s+)(["\'])[^"\']+\2/i' => '$1$2[masked]$2',
+        // Bare `host:port` forms that are not part of a URL.
+        '/(?<![:\w.\/])(?:[a-z0-9](?:[\w-]*[a-z0-9])?\.)+[a-z]{2,}:\d{2,5}\b/i' => '[host]',
         // `key=value`, `key: value` and `'key' => 'value'`; a quoted value is masked whole, spaces included.
         '/\b([\w-]*(?:pass|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|auth|signature|credentials?|cookie|session|dsn)[\w-]*)(["\']?\s*(?:=>|[=:])\s*)(?:(["\'])(?![\[?])[^"\'\n]*\3?|(?!(?:Bearer|Basic)\b|\[|\?|>)[^\s"\',;&)]+)/i' => '$1$2$3[masked]$3',
-        '/[\w.%+-]+@[\w-]+(?:\.[\w-]+)+/' => '[email]',
+        // Strong key words followed by whitespace (`client_secret hunter2`, `token hunter2isasecret`).
+        '/\b((?:client[_-]?secret|api[_-]?key|access[_-]?key|private[_-]?key|password|passwd|secret|token)\s+)(?![\[=:])[^\s,;]+/i' => '$1[masked]',
+        '/[\w.%+\-\p{L}]+@[\w\-]+(?:\.[\w\-]+)+/u' => '[email]',
         '/(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])/' => '[ip]',
         '/(?<![\w:])(?:(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}:){0,6}[0-9a-f]{0,4}::(?:[0-9a-f]{1,4}:){0,6}[0-9a-f]{0,4})(?![\w:(])/i' => '[ip]',
         '/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i' => '[uuid]',
         '/\b[0-9a-f]{32,}\b/i' => '[token]',
-        // API-key-like: 20+ letters and digits mixed (Stripe, AWS, GitHub, base64 segments).
-        '/(?<![\w+-])(?=[\w+-]*\d)(?=[\w+-]*[a-z])[\w+-]{20,}={0,2}(?![\w+=-])/i' => '[token]',
-        // Phone-like: `+` and 8 or more digits with separators; US social security numbers.
+        // Stripe-style keys, including letter-only secrets after the prefix.
+        '/\b[sr]k_(?:live|test)_[A-Za-z0-9]+\b/' => '[token]',
+        // API-key-like: 20+ letters and digits mixed (Stripe, AWS, GitHub, base64 segments). `/` is allowed so AWS secrets stay covered.
+        '/(?<![\w+\-\/])(?=[\w+\-\/]*\d)(?=[\w+\-\/]*[a-z])[\w+\-\/]{20,}={0,2}(?![\w+\-\/=])/i' => '[token]',
+        // Phone-like: `+` and 8 or more digits with separators; US numbers without `+`; US social security numbers.
         '/(?<![\w+])\+\d(?:[ .()-]*\d){7,}/' => '[number]',
+        '/(?<![\w+])(?:\+?1[ .-]?)?\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}(?!\d)/' => '[number]',
         '/(?<![\w-])\d{3}-\d{2}-\d{4}(?![\w-])/' => '[number]',
         // Card-like: 13 to 19 digits, optionally grouped by spaces or dashes.
         '/(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)/' => '[number]',
@@ -89,6 +100,7 @@ final class ExceptionPayloadService
         }
 
         $message = self::relativePaths($message, $basePath);
+        $message = str_ireplace(['%3D', '%40'], ['=', '@'], $message);
         $message = preg_replace_callback(
             '#\b([a-z][a-z0-9+.-]*://)(?:[^\s/@\'"]+@)?([^\s?\#\'"]*)([?\#][^\s\'"]*)?#i',
             static fn (array $matches): string => $matches[1].self::withoutHost($matches[2]).(isset($matches[3]) && $matches[3] !== '' ? '?[query]' : ''),
@@ -96,7 +108,7 @@ final class ExceptionPayloadService
         ) ?? self::MASKED;
 
         if (preg_match('/SQLSTATE|\bSQL:/', $message) === 1) {
-            $message = preg_replace("/'(?:[^'\\\\]|\\\\.|'')*'/s", '?', $message) ?? self::MASKED;
+            $message = RuntimeCollectorService::maskSqlQuotes($message);
         }
 
         foreach (self::MASKS as $pattern => $replacement) {

@@ -1061,18 +1061,18 @@ final class RuntimeCollectorService
     }
 
     /**
-     * The part of a cache key before its first `:` or `.`, through the
-     * exception message masks. A prefix that still looks like an id, a
-     * token or personal data (any digit, `@`, a space or other punctuation,
-     * hex-only text, more than 64 characters, nothing but a mask
-     * placeholder such as `[uuid]`) becomes `[masked]`: only letters, `_`,
-     * `-`, `/` and the masks' own `[…]` placeholders inside a word pass.
+     * The first segment of a cache key, split on `:`, `.`, `_`, `-` and `/`,
+     * through the exception message masks. A prefix that still looks like an
+     * id, a token or personal data (any digit, `@`, a space or other
+     * punctuation, hex-only text, more than 64 characters, nothing but a
+     * mask placeholder such as `[uuid]`) becomes `[masked]`: only letters
+     * and the masks' own `[…]` placeholders inside a word pass.
      *
      * @internal
      */
     public function keyPrefix(string $key): string
     {
-        $prefix = preg_split('/[:.]/', $key, 2)[0] ?? '';
+        $prefix = preg_split('/[:.\\/_-]/', $key, 2)[0] ?? '';
         $masked = ExceptionPayloadService::mask($prefix, $this->basePath);
 
         if (preg_match('#^[A-Za-z_/\[\]-]{1,64}$#', $masked) !== 1 || preg_match('/^(?:[0-9a-f]{8,}|\[\w+\])$/i', $masked) === 1) {
@@ -2844,18 +2844,33 @@ final class RuntimeCollectorService
     /**
      * SQL text without bindings. Literals written inline are masked too,
      * because they can hold the same kind of data as bindings and each
-     * distinct value would be a new aggregate: dollar-quoted bodies
-     * (`$$…$$`, `$tag$…$tag$`), hex literals (`X'…'`, `0x…`), single-quoted
-     * strings and standalone numbers all become `?`. Placeholders (`?`,
-     * `$1`) and identifiers with digits (`t1`, `col_2`) stay. Double-quoted
-     * and backtick-quoted text is left alone, numbers included: it is an
-     * identifier on PostgreSQL, SQLite and MySQL.
+     * distinct value would be a new aggregate: comments, dollar-quoted
+     * bodies (`$$…$$`, `$tag$…$tag$`), hex literals (`X'…'`, `0x…`),
+     * single-quoted strings and standalone numbers (including exponents)
+     * all become `?`, and comments become a masked comment marker.
+     * Placeholders (`?`, `$1`) and identifiers with digits (`t1`, `col_2`)
+     * stay. Double-quoted and backtick-quoted
+     * text is left alone, numbers included: it is an identifier on
+     * PostgreSQL, SQLite and MySQL. Backslash is not an escape, so a
+     * PostgreSQL path such as `'C:\'` does not swallow the next literal.
      *
      * @internal
      */
     public static function maskSql(string $sql): string
     {
         return mb_strimwidth(self::maskLiterals($sql), 0, self::MAX_SQL_LENGTH, '…');
+    }
+
+    /**
+     * Quoted SQL strings and comments only, for exception messages that
+     * carry SQL. Numbers stay: the later message masks already cover long
+     * ones, and four-digit codes such as `1062` stay readable.
+     *
+     * @internal
+     */
+    public static function maskSqlQuotes(string $sql): string
+    {
+        return self::scanSql($sql, shouldMaskNumbers: false);
     }
 
     /**
@@ -2882,22 +2897,207 @@ final class RuntimeCollectorService
      */
     private static function maskLiterals(string $sql): string
     {
-        $masked = preg_replace(
-            [
-                '/\$([a-z_]\w*|)\$.*?\$\1\$/is',
-                "/\\bx'[0-9a-f]*'|\\b0x[0-9a-f]+\\b/i",
-                "/'(?:[^'\\\\]|\\\\.|'')*'/s",
-            ],
-            '?',
-            $sql,
-        );
-        $masked = $masked === null ? null : preg_replace_callback(
-            '/("(?:[^"]|"")*"|`(?:[^`]|``)*`)|(?<![\w$.])\d+(?:\.\d+)?(?![\w.])/',
-            static fn (array $matches): string => isset($matches[1]) && $matches[1] !== '' ? $matches[1] : '?',
-            $masked,
-        );
+        return self::scanSql($sql, shouldMaskNumbers: true);
+    }
 
-        return $masked ?? '?';
+    /**
+     * One left-to-right pass: comments, dollar quotes, hex literals, quoted
+     * identifiers, single-quoted strings, then optional numbers.
+     *
+     * @internal
+     */
+    private static function scanSql(string $sql, bool $shouldMaskNumbers): string
+    {
+        $length = strlen($sql);
+        $masked = '';
+        $index = 0;
+
+        while ($index < $length) {
+            $character = $sql[$index];
+            $next = $sql[$index + 1] ?? '';
+
+            if ($character === '-' && $next === '-') {
+                $masked .= '/*…*/';
+                $index += 2;
+
+                while ($index < $length && $sql[$index] !== "\n") {
+                    $index++;
+                }
+
+                continue;
+            }
+
+            if ($character === '/' && $next === '*') {
+                $masked .= '/*…*/';
+                $index += 2;
+
+                while ($index < $length && ! ($sql[$index] === '*' && ($sql[$index + 1] ?? '') === '/')) {
+                    $index++;
+                }
+
+                $index = min($length, $index + 2);
+
+                continue;
+            }
+
+            if ($character === '$') {
+                $consumed = self::dollarQuotedLength($sql, $index);
+
+                if ($consumed !== null) {
+                    $masked .= '?';
+                    $index += $consumed;
+
+                    continue;
+                }
+            }
+
+            if (($character === 'x' || $character === 'X') && $next === "'" && ($index === 0 || ! ctype_alnum($sql[$index - 1]))) {
+                $masked .= '?';
+                $index += 2;
+
+                while ($index < $length && $sql[$index] !== "'") {
+                    $index++;
+                }
+
+                if ($index < $length) {
+                    $index++;
+                }
+
+                continue;
+            }
+
+            if ($character === '0' && ($next === 'x' || $next === 'X') && ($index === 0 || ! ctype_alnum($sql[$index - 1]))) {
+                $masked .= '?';
+                $index += 2;
+
+                while ($index < $length && ctype_xdigit($sql[$index])) {
+                    $index++;
+                }
+
+                continue;
+            }
+
+            if ($character === '"' || $character === '`') {
+                $masked .= $character;
+                $index++;
+
+                while ($index < $length) {
+                    $masked .= $sql[$index];
+
+                    if ($sql[$index] === $character) {
+                        if (($sql[$index + 1] ?? '') === $character) {
+                            $masked .= $sql[$index + 1];
+                            $index += 2;
+
+                            continue;
+                        }
+
+                        $index++;
+
+                        break;
+                    }
+
+                    $index++;
+                }
+
+                continue;
+            }
+
+            if ($character === "'") {
+                $masked .= '?';
+                $index++;
+
+                while ($index < $length) {
+                    if ($sql[$index] === "'") {
+                        if (($sql[$index + 1] ?? '') === "'") {
+                            $index += 2;
+
+                            continue;
+                        }
+
+                        $index++;
+
+                        break;
+                    }
+
+                    $index++;
+                }
+
+                continue;
+            }
+
+            if ($shouldMaskNumbers && ctype_digit($character) && ($index === 0 || ! preg_match('/[\w$.]/', $sql[$index - 1]))) {
+                $numberLength = self::numberLength($sql, $index);
+
+                if ($numberLength > 0 && ! preg_match('/[\w.]/', $sql[$index + $numberLength] ?? '')) {
+                    $masked .= '?';
+                    $index += $numberLength;
+
+                    continue;
+                }
+            }
+
+            $masked .= $character;
+            $index++;
+        }
+
+        return $masked;
+    }
+
+    /**
+     * Length of a `$tag$…$tag$` body starting at `$index`, or null.
+     *
+     * @internal
+     */
+    private static function dollarQuotedLength(string $sql, int $index): ?int
+    {
+        $matches = [];
+
+        if (preg_match('/\$([a-z_]\w*|)?\$/A', $sql, $matches, 0, $index) !== 1) {
+            return null;
+        }
+
+        $delimiter = $matches[0];
+        $end = strpos($sql, $delimiter, $index + strlen($delimiter));
+
+        return $end === false ? null : $end + strlen($delimiter) - $index;
+    }
+
+    /**
+     * Length of a number, with an optional fraction and exponent.
+     *
+     * @internal
+     */
+    private static function numberLength(string $sql, int $index): int
+    {
+        $length = strlen($sql);
+        $cursor = $index;
+
+        while ($cursor < $length && ctype_digit($sql[$cursor])) {
+            $cursor++;
+        }
+
+        if (($sql[$cursor] ?? '') === '.' && ctype_digit($sql[$cursor + 1] ?? '')) {
+            $cursor++;
+
+            while ($cursor < $length && ctype_digit($sql[$cursor])) {
+                $cursor++;
+            }
+        }
+
+        if ((($sql[$cursor] ?? '') === 'e' || ($sql[$cursor] ?? '') === 'E') && (ctype_digit($sql[$cursor + 1] ?? '') || ((($sql[$cursor + 1] ?? '') === '+' || ($sql[$cursor + 1] ?? '') === '-') && ctype_digit($sql[$cursor + 2] ?? '')))) {
+            $cursor++;
+
+            if (($sql[$cursor] ?? '') === '+' || ($sql[$cursor] ?? '') === '-') {
+                $cursor++;
+            }
+
+            while ($cursor < $length && ctype_digit($sql[$cursor])) {
+                $cursor++;
+            }
+        }
+
+        return $cursor - $index;
     }
 
     /**

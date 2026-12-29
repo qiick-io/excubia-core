@@ -155,7 +155,8 @@ final class ResponseCacheService
 
         $ageInSeconds = (new DateTimeImmutable('now', new DateTimeZone('UTC')))->getTimestamp() - $storedAt->getTimestamp();
 
-        if ($ageInSeconds > $this->ttlHours * 3600) {
+        // A future storedAt would otherwise never expire and could hide a later advisory.
+        if ($ageInSeconds < 0 || $ageInSeconds > $this->ttlHours * 3600) {
             return null;
         }
 

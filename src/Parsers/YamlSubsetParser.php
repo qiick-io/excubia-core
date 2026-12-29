@@ -30,6 +30,14 @@ use Qiick\Excubia\Exceptions\InvalidConfigurationException;
 final class YamlSubsetParser
 {
     /**
+     * Deepest mapping or sequence nest the parser will walk. Yarn and pnpm
+     * lockfiles stay far below this; a crafted file must not exhaust the stack.
+     *
+     * @internal
+     */
+    public const MAX_NESTING_DEPTH = 64;
+
+    /**
      * Lines without blanks and comments: indentation and trimmed text.
      *
      * @var list<array{indent: int, text: string, number: int}>
@@ -82,7 +90,7 @@ final class YamlSubsetParser
         }
 
         try {
-            $value = $this->block($this->lines[0]['indent']);
+            $value = $this->block($this->lines[0]['indent'], 1);
 
             if ($this->hasLinesLeft()) {
                 throw $this->error($this->lines[$this->position]['number'], 'has an unexpected indentation');
@@ -107,15 +115,16 @@ final class YamlSubsetParser
      *
      * @internal
      */
-    private function block(int $indent): array
+    private function block(int $indent, int $depth): array
     {
+        $this->guardDepth($depth, $this->lines[$this->position]['number']);
         $line = $this->lines[$this->position];
 
         if ($line['text'] === '-' || str_starts_with($line['text'], '- ')) {
-            return $this->sequence($indent);
+            return $this->sequence($indent, false, $depth);
         }
 
-        return $this->mapping($indent);
+        return $this->mapping($indent, $depth);
     }
 
     /**
@@ -123,7 +132,7 @@ final class YamlSubsetParser
      *
      * @internal
      */
-    private function mapping(int $indent): array
+    private function mapping(int $indent, int $depth): array
     {
         $mapping = [];
 
@@ -136,7 +145,7 @@ final class YamlSubsetParser
 
             [$key, $rest] = $this->keyAndRest($line['text'], $line['number']);
             $this->position++;
-            $mapping[$key] = $this->valueAfterKey($rest, $indent, $line['number']);
+            $mapping[$key] = $this->valueAfterKey($rest, $indent, $line['number'], $depth);
         }
 
         return $mapping;
@@ -150,7 +159,7 @@ final class YamlSubsetParser
      *
      * @internal
      */
-    private function sequence(int $indent, bool $isUnderKey = false): array
+    private function sequence(int $indent, bool $isUnderKey, int $depth): array
     {
         $items = [];
 
@@ -172,7 +181,7 @@ final class YamlSubsetParser
             }
 
             $this->position++;
-            $items[] = $this->valueAfterKey($rest, $indent, $line['number']);
+            $items[] = $this->valueAfterKey($rest, $indent, $line['number'], $depth);
         }
 
         return $items;
@@ -183,7 +192,7 @@ final class YamlSubsetParser
      *
      * @internal
      */
-    private function valueAfterKey(string $rest, int $indent, int $lineNumber): mixed
+    private function valueAfterKey(string $rest, int $indent, int $lineNumber, int $depth): mixed
     {
         $deeperLines = [];
 
@@ -196,11 +205,11 @@ final class YamlSubsetParser
             if ($deeperLines !== []) {
                 $this->position -= count($deeperLines);
 
-                return $this->block($deeperLines[0]['indent']);
+                return $this->block($deeperLines[0]['indent'], $depth + 1);
             }
 
             if ($this->position < count($this->lines) && $this->lines[$this->position]['indent'] === $indent && str_starts_with($this->lines[$this->position]['text'], '- ')) {
-                return $this->sequence($indent, true);
+                return $this->sequence($indent, true, $depth + 1);
             }
 
             return null;
@@ -265,7 +274,7 @@ final class YamlSubsetParser
     private function inlineValue(string $text, int $lineNumber): mixed
     {
         $offset = 0;
-        $value = $this->flowValue($text, $offset, $lineNumber, '');
+        $value = $this->flowValue($text, $offset, $lineNumber, '', 1);
         $remainder = trim(substr($text, $offset));
 
         if ($remainder !== '' && ! str_starts_with($remainder, '#')) {
@@ -281,8 +290,10 @@ final class YamlSubsetParser
      *
      * @internal
      */
-    private function flowValue(string $text, int &$offset, int $lineNumber, string $terminators): mixed
+    private function flowValue(string $text, int &$offset, int $lineNumber, string $terminators, int $depth): mixed
     {
+        $this->guardDepth($depth, $lineNumber);
+
         while ($offset < strlen($text) && $text[$offset] === ' ') {
             $offset++;
         }
@@ -294,11 +305,11 @@ final class YamlSubsetParser
         }
 
         if ($first === '{') {
-            return $this->flowCollection($text, $offset, $lineNumber, '}');
+            return $this->flowCollection($text, $offset, $lineNumber, '}', $depth);
         }
 
         if ($first === '[') {
-            return $this->flowCollection($text, $offset, $lineNumber, ']');
+            return $this->flowCollection($text, $offset, $lineNumber, ']', $depth);
         }
 
         $start = $offset;
@@ -327,8 +338,9 @@ final class YamlSubsetParser
      *
      * @internal
      */
-    private function flowCollection(string $text, int &$offset, int $lineNumber, string $closing): array
+    private function flowCollection(string $text, int &$offset, int $lineNumber, string $closing, int $depth): array
     {
+        $this->guardDepth($depth, $lineNumber);
         $offset++;
         $collection = [];
         $isMapping = $closing === '}';
@@ -350,9 +362,9 @@ final class YamlSubsetParser
 
             if ($isMapping) {
                 $key = $this->flowKey($text, $offset, $lineNumber);
-                $collection[$key] = $this->flowValue($text, $offset, $lineNumber, ',}');
+                $collection[$key] = $this->flowValue($text, $offset, $lineNumber, ',}', $depth + 1);
             } else {
-                $collection[] = $this->flowValue($text, $offset, $lineNumber, ',]');
+                $collection[] = $this->flowValue($text, $offset, $lineNumber, ',]', $depth + 1);
             }
 
             while ($offset < strlen($text) && $text[$offset] === ' ') {
@@ -485,6 +497,14 @@ final class YamlSubsetParser
     private function hasLinesLeft(): bool
     {
         return $this->position < count($this->lines);
+    }
+
+    /** @internal */
+    private function guardDepth(int $depth, int $lineNumber): void
+    {
+        if ($depth > self::MAX_NESTING_DEPTH) {
+            throw $this->error($lineNumber, 'nests deeper than '.self::MAX_NESTING_DEPTH.' levels');
+        }
     }
 
     /** @internal */
