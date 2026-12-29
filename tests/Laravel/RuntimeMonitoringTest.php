@@ -302,13 +302,18 @@ it('records slow queries without bindings or inline literals', function () {
         ->and($raw)->not->toContain('literal-secret');
 });
 
-it('ignores queries below the threshold', function () {
-    bootRuntimeProject($this->app, ['enabled' => true]);
+it('records queries at the slow query threshold and ignores queries below it', function () {
+    bootRuntimeProject($this->app, ['enabled' => true, 'slowQueries' => ['thresholdMs' => 50]]);
+    $connection = DB::connection();
 
-    DB::select('select 1');
+    event(new QueryExecuted('select 1', [], 49.0, $connection));
+    event(new QueryExecuted('select 1', [], 50.0, $connection));
     $this->app->terminate();
 
-    expect(collect(bufferedRuntime($this->app))->where('type', 'slowQuery'))->toBeEmpty();
+    $slowQueries = bufferedOfType($this->app, 'slowQuery');
+
+    expect($slowQueries)->toHaveCount(1)
+        ->and($slowQueries[0])->toMatchArray(['count' => 1, 'maxMs' => 50]);
 });
 
 it('masks quoted literals and truncates long SQL', function () {
@@ -910,8 +915,9 @@ function waitingJob(Application $app, array $payload, int $attempts = 1): SyncJo
 }
 
 it('records the queue wait from the push time without the delay, first attempts only', function () {
+    $now = 1_700_000_000.0;
+    $this->app->instance(RuntimeCollectorService::CLOCK_BINDING, static fn (): float => $now);
     bootRuntimeProject($this->app, ['enabled' => true, 'queueWait' => ['enabled' => true]]);
-    $now = ($this->app->make(RuntimeCollectorService::CLOCK_BINDING))();
 
     event(new JobProcessing('redis', waitingJob($this->app, [RuntimeCollectorService::QUEUED_AT_PAYLOAD_KEY => $now - 2.5, 'delay' => 1])));
     event(new JobProcessing('redis', waitingJob($this->app, ['pushedAt' => (string) ($now - 0.5)])));

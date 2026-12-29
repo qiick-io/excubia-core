@@ -1,6 +1,5 @@
 # Temporary exceptions to 95% per class. Columns are source file, killed mutants, total mutants.
-# Measurements for the reviewed develop snapshot: https://github.com/qiick-io/excubia-core/actions/runs/52619932330
-# The unmeasured shard retains floors from https://github.com/qiick-io/excubia-core/actions/runs/52615449896 pending verification.
+# Measurements for the reviewed develop snapshot: https://github.com/qiick-io/excubia-core/actions/runs/52625266754
 # CI enforces exact ratios, raises floors when scores improve, and removes entries at 95%.
 src/Checks/ComposerAbandonedCheck.php	31	38
 src/Checks/ComposerAdvisoriesCheck.php	35	39
@@ -68,7 +67,7 @@ src/Laravel/LaravelReportService.php	2	3
 src/Laravel/LaravelRuntimeSamplingService.php	49	60
 src/Laravel/PhpWebRuntimeSnapshotService.php	36	50
 src/Laravel/QueueWorkerHeartbeatService.php	21	25
-src/Laravel/RuntimeCollectorService.php	1624	2023
+src/Laravel/RuntimeCollectorService.php	1626	2023
 src/Laravel/ScheduledTaskIdentityService.php	44	56
 src/Parsers/ComposerJsonParser.php	44	68
 src/Parsers/ComposerLockParser.php	88	112
