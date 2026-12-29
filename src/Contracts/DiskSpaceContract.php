@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Qiick\Excubia\Contracts;
 
 /**
- * Measures the disk that holds a directory, for `laravel-disk-space` and the
- * `server` runtime type (#149). Tests fake it; `DiskSpaceService` is the
- * real one.
+ * Measures the disk holding a directory for the `server` runtime type and
+ * the `laravel-disk-space` runtime health check. Applications can bind a
+ * deterministic implementation in Laravel tests.
+ *
+ * @api
  */
 interface DiskSpaceContract
 {

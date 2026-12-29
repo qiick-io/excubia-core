@@ -71,7 +71,7 @@ In an application with Laravel Boost, run `php artisan boost:install` and select
 
 ## In-process Laravel integration
 
-Use `LaravelReportService` to generate a health report from a booted Laravel app. Use `LocalTelemetryService` to discover runtime types, register collectors and deliver buffered runtime and exception batches to the app's own storage callbacks. Install Excubia as a production dependency if the deployed app calls these methods. See the [public Laravel API](./docs/public-api.md) for configuration and delivery guarantees.
+Use `LaravelReportService` to generate a health report from a booted Laravel app. Use `LocalTelemetryService` to discover runtime types, validate options, register collectors and deliver buffered runtime and exception batches to the app's own storage callbacks. Laravel tests can bind `DiskSpaceContract` and `ServerResourcesContract` to supply deterministic host readings. Install Excubia as a production dependency if the deployed app calls these methods. See the [public Laravel API](./docs/public-api.md) for configuration, container bindings and delivery guarantees.
 
 ## Checks
 
@@ -287,7 +287,7 @@ By default only package names and versions (and runtime versions) leave the mach
 
 ## Versioning and support
 
-Excubia follows SemVer. Breaking changes to public contracts wait for a major release. Deprecated options keep working with a warning for at least one minor. In `0.x`, minors may still break and only the latest minor gets fixes. See the [versioning policy](./docs/VERSIONING.md), [CLI and wire contracts](./docs/CONTRACTS.md) and [public Laravel API](./docs/public-api.md).
+Excubia follows SemVer. Breaking changes to public contracts wait for a major release. Deprecated options keep working with a warning for at least one minor. In `0.x`, minors may still break and only the latest minor gets fixes. See the [versioning policy](./docs/VERSIONING.md), [CLI and wire contracts](./docs/CONTRACTS.md), and [public Laravel API](./docs/public-api.md).
 
 ## Contributing
 

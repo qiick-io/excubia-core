@@ -3,11 +3,14 @@
 declare(strict_types=1);
 
 use Illuminate\Cache\Events\CacheHit;
+use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use JsonSchema\Validator;
+use Qiick\Excubia\Contracts\DiskSpaceContract;
 use Qiick\Excubia\Contracts\RuntimeSamplerContract;
+use Qiick\Excubia\Contracts\ServerResourcesContract;
 use Qiick\Excubia\Data\LaravelReportData;
 use Qiick\Excubia\Data\LocalTelemetryDrainData;
 use Qiick\Excubia\Data\LocalTelemetryOptionsData;
@@ -18,6 +21,8 @@ use Qiick\Excubia\Exceptions\LockfileNotFoundException;
 use Qiick\Excubia\Laravel\LaravelReportService;
 use Qiick\Excubia\Laravel\LocalTelemetryService;
 use Qiick\Excubia\Services\RuntimeBufferService;
+use Qiick\Excubia\Tests\Support\FakeServerDisk;
+use Qiick\Excubia\Tests\Support\FakeServerResources;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
@@ -188,6 +193,66 @@ it('honours disabled collection and rejects invalid type or sample-rate override
         ->and(fn () => $telemetry->register($this->app, new LocalTelemetryOptionsData($path, [], ['cache' => 1.1])))->toThrow(InvalidConfigurationException::class);
 });
 
+it('validates local telemetry without registering collectors or touching buffers', function () {
+    $path = localTelemetryConfig($this->app, [
+        'runtime' => ['enabled' => true],
+        'exceptions' => ['enabled' => true],
+    ]);
+    $options = new LocalTelemetryOptionsData($path, ['cache', 'server'], ['cache' => 0, 'server' => 1.0]);
+    $this->app->bind(RuntimeSamplerContract::class, static fn () => throw new LogicException('Validation must not resolve the runtime sampler'));
+    $events = $this->app->make('events');
+    $cacheListeners = $events->getListeners(CacheHit::class);
+    $commandListeners = $events->getListeners(CommandStarting::class);
+    $telemetry = new LocalTelemetryService;
+    expect(fn () => $telemetry->validateOptions($this->app, $options))->not->toThrow(Exception::class)
+        ->and($events->getListeners(CacheHit::class))->toBe($cacheListeners)
+        ->and($events->getListeners(CommandStarting::class))->toBe($commandListeners)
+        ->and(file_exists($this->app->storagePath('excubia')))->toBeFalse();
+
+    // A regular file in place of the buffer's parent makes the first drain fail until storage is repaired.
+    $bufferParent = $this->app->storagePath('excubia');
+    file_put_contents($bufferParent, 'storage conflict');
+    $telemetry->validateOptions($this->app, $options);
+    $shouldNotStore = static fn () => throw new LogicException('No batch should be delivered');
+
+    expect(fn () => $telemetry->drain($this->app, $options, $shouldNotStore, $shouldNotStore, false))
+        ->toThrow(InvalidConfigurationException::class, 'The runtime buffer directory could not be created.');
+
+    unlink($bufferParent);
+    expect($telemetry->drain($this->app, $options, $shouldNotStore, $shouldNotStore, false))
+        ->toEqual(new LocalTelemetryDrainData(0, 0));
+});
+
+it('rejects invalid local telemetry configuration files before draining', function () {
+    $project = temporaryProject(['malformed.json' => '{', 'invalid.json' => '{"runtime":{"enabled":"yes"}}']);
+    $telemetry = new LocalTelemetryService;
+
+    foreach (['malformed.json', 'invalid.json', 'missing.json'] as $file) {
+        $options = new LocalTelemetryOptionsData($project.'/'.$file, []);
+
+        expect(fn () => $telemetry->validateOptions($this->app, $options))->toThrow(InvalidConfigurationException::class);
+    }
+});
+
+it('rejects invalid local telemetry overrides before touching the buffers', function (array $enabledTypes, array $sampleRates, string $message) {
+    $options = new LocalTelemetryOptionsData(localTelemetryConfig($this->app, []), $enabledTypes, $sampleRates);
+    $telemetry = new LocalTelemetryService;
+    $shouldNotStore = static fn () => throw new LogicException('No batch should be delivered');
+
+    expect(fn () => $telemetry->validateOptions($this->app, $options))->toThrow(InvalidConfigurationException::class, $message)
+        ->and(fn () => $telemetry->drain($this->app, $options, $shouldNotStore, $shouldNotStore, false))->toThrow(InvalidConfigurationException::class, $message)
+        ->and(file_exists($this->app->storagePath('excubia')))->toBeFalse();
+})->with([
+    'configuration key instead of wire type' => [['requests'], [], 'Enabled types'],
+    'non-string type' => [[1], [], 'Enabled types'],
+    'unknown rate key' => [[], ['missing' => 0.5], 'Sample rates'],
+    'non-string rate key' => [[], [0.5], 'Sample rates'],
+    'string rate' => [[], ['cache' => '0.5'], 'Sample rates'],
+    'non-finite rate' => [[], ['cache' => NAN], 'Sample rates'],
+    'negative rate' => [[], ['cache' => -0.1], 'Sample rates'],
+    'rate above one' => [[], ['cache' => 1.1], 'Sample rates'],
+]);
+
 it('keeps a failed batch with its ID, then acknowledges it and the subsequent batch in order', function () {
     $options = new LocalTelemetryOptionsData(localTelemetryConfig($this->app, []), []);
     $telemetry = new LocalTelemetryService;
@@ -226,6 +291,10 @@ it('samples enabled server and health types before delivery and samples health o
     ]);
     $options = new LocalTelemetryOptionsData($path, ['server', 'health']);
     $telemetry = new LocalTelemetryService;
+    $disk = new FakeServerDisk;
+    $resources = new FakeServerResources(cpuLimit: 1.5, isContainer: true);
+    $this->app->instance(DiskSpaceContract::class, $disk);
+    $this->app->instance(ServerResourcesContract::class, $resources);
     $aggregates = [];
     $store = function (string $batchId, array $entries) use (&$aggregates): bool {
         $aggregates = $entries;
@@ -235,12 +304,26 @@ it('samples enabled server and health types before delivery and samples health o
     $shouldNotStore = static fn () => throw new LogicException('No batch should be delivered');
     $at = new DateTimeImmutable('2026-12-28T12:34:56Z');
 
-    expect($telemetry->drain($this->app, $options, $shouldNotStore, $shouldNotStore, false, $at)->runtime)->toBe(0);
+    expect($telemetry->drain($this->app, $options, $shouldNotStore, $shouldNotStore, false, $at)->runtime)->toBe(0)
+        ->and($resources->readCount)->toBe(0);
     $telemetry->drain($this->app, $options, $store, $shouldNotStore, true, $at);
     $byType = array_column($aggregates, null, 'type');
     expect(array_keys($byType))->toBe(['server', 'health'])
-        ->and($byType['server']['server'])->toBe('fixture')
-        ->and($byType['server']['bucket'])->toBe('2026-12-28T12:34:00Z')
+        ->and($byType['server'])->toMatchArray([
+            'server' => 'fixture',
+            'bucket' => '2026-12-28T12:34:00Z',
+            'loadAverage1' => 0.52,
+            'loadAverage5' => 0.5,
+            'loadAverage15' => 1.0,
+            'cpuCores' => 4,
+            'cpuLimit' => 1.5,
+            'isContainer' => true,
+            'memoryUsedMb' => 2048,
+            'memoryTotalMb' => 8192,
+            'diskUsedGb' => 30.0,
+            'diskTotalGb' => 80.0,
+        ])
+        ->and($disk->measuredDirectory)->toBe($this->app->storagePath())
         ->and($byType['health']['checkId'])->toBe('laravel-maintenance-mode');
 
     $telemetry->drain($this->app, $options, $store, $shouldNotStore, true, $at);
