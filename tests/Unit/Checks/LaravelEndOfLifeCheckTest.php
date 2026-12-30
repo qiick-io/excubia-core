@@ -117,9 +117,18 @@ it('warns when only one kind of support is ending', function (?string $securityS
     }
 })->with([
     'bug fixes ended' => ['2028-10-31', '2026-10-30', 1],
-    'security ends on the last warning day' => [(new DateTimeImmutable('2026-10-31'))->modify('+'.ExcubiaConfigurationData::defaults()->laravelWarnDaysBeforeEndOfLife.' days')->format('Y-m-d'), '2027-12-31', 1],
-    'security ends the day after' => [(new DateTimeImmutable('2026-10-31'))->modify('+'.(ExcubiaConfigurationData::defaults()->laravelWarnDaysBeforeEndOfLife + 1).' days')->format('Y-m-d'), '2027-12-31', 0],
     'no bug fix end date' => ['2028-10-31', null, 0],
+]);
+
+it('warns from the last day of the security warning window', function (int $daysPastWindow, int $expectedFindings) {
+    // Computed here, not in the dataset: datasets load before the mutation tool swaps in a mutant.
+    $days = ExcubiaConfigurationData::defaults()->laravelWarnDaysBeforeEndOfLife + $daysPastWindow;
+    $securitySupportEndsOn = (new DateTimeImmutable('2026-10-31'))->modify('+'.$days.' days')->format('Y-m-d');
+
+    expect(laravelEndOfLifeForCycle($securitySupportEndsOn, '2027-12-31')->findings)->toHaveCount($expectedFindings);
+})->with([
+    'last warning day' => [0, 1],
+    'the day after' => [1, 0],
 ]);
 
 it('names an unknown security end when the cycle has no end date', function () {
