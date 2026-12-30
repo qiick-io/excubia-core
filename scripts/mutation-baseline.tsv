@@ -62,9 +62,11 @@ src/Services/DiskSpaceService.php	16	28
 src/Services/EndOfLifeApiService.php	25	35
 src/Services/GitHubRepositoryApiService.php	30	41
 src/Services/HealthCheckRunnerService.php	62	71
+src/Services/HealthResultStoreService.php	40	47
 src/Services/HealthSampleService.php	40	48
 src/Services/NotifyingHttpClientService.php	10	15
 src/Services/NpmRegistryService.php	22	27
+src/Services/OsvApiService.php	54	61
 src/Services/PackagistApiService.php	85	107
 src/Services/PhpRuntimeService.php	72	88
 src/Services/ProjectSnapshotService.php	234	332
