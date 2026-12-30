@@ -8,6 +8,7 @@ use Qiick\Excubia\Contracts\ReportRendererContract;
 use Qiick\Excubia\Data\HealthReportData;
 use Qiick\Excubia\Enums\FindingStatusEnum;
 use Qiick\Excubia\Enums\SeverityEnum;
+use Qiick\Excubia\Services\ReportTextService;
 
 /**
  * Markdown report for agents. Same groups as the table, without colour.
@@ -49,8 +50,8 @@ final class MarkdownReportRenderer implements ReportRendererContract
                     $wroteHeading = true;
                 }
 
-                $lines[] = '- **'.$finding->subject.'** — '.$finding->message;
-                $lines[] = '  - '.$finding->fixHint;
+                $lines[] = '- **'.ReportTextService::markdown($finding->subject).'** — '.ReportTextService::markdown($finding->message);
+                $lines[] = '  - '.ReportTextService::markdown($finding->fixHint);
             }
 
             if ($wroteHeading) {
@@ -66,7 +67,7 @@ final class MarkdownReportRenderer implements ReportRendererContract
         }
 
         foreach ($healthReport->upgradeSteps as $upgradeStep) {
-            $lines[] = $upgradeStep->stepNumber.'. '.$upgradeStep->message;
+            $lines[] = $upgradeStep->stepNumber.'. '.ReportTextService::markdown($upgradeStep->message);
         }
 
         return implode("\n", $lines)."\n";
