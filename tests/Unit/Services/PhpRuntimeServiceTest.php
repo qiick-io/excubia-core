@@ -5,21 +5,22 @@ declare(strict_types=1);
 use Qiick\Excubia\Services\PhpRuntimeService;
 
 it('reads OPcache consistently and the php.ini switches it is given, without an unsuppressed warning', function () {
-    // An independent probe of this host: the service must report what OPcache itself says.
-    $status = function_exists('opcache_get_status') ? @opcache_get_status(false) : false;
-    $isOpcacheEnabled = is_array($status) && ($status['opcache_enabled'] ?? false) === true;
     $previousDisplayErrors = ini_set('display_errors', '1');
     $previousLogErrors = ini_set('log_errors', '0');
-    // Only warnings the service does not suppress itself fail the test: opcache_get_status() may warn on a restricted host.
+    // Suppressed warnings are swallowed: opcache_get_status() warns on a host that restricts the OPcache API.
+    // Any other warning fails the test.
     set_error_handler(static function (int $severity, string $message): bool {
         if ((error_reporting() & $severity) === 0) {
-            return false;
+            return true;
         }
 
         throw new ErrorException($message, 0, $severity);
     });
 
     try {
+        // An independent probe of this host: the service must report what OPcache itself says.
+        $status = function_exists('opcache_get_status') ? @opcache_get_status(false) : false;
+        $isOpcacheEnabled = is_array($status) && ($status['opcache_enabled'] ?? false) === true;
         $runtime = (new PhpRuntimeService)->read();
     } finally {
         restore_error_handler();
