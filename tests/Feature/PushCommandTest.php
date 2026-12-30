@@ -64,7 +64,7 @@ it('posts the envelope with the bearer token and exits 0', function () {
         ->and($payload['report']['generatedAt'])->toBe('2026-11-02T08:00:00Z')
         ->and($payload['report']['project'])->toBe(['php' => ['version' => '8.1.0', 'cycle' => null, 'securitySupportEndsOn' => null, 'activeSupportEndsOn' => null], 'laravel' => ['version' => 'v10.48.22', 'cycle' => null, 'securitySupportEndsOn' => null, 'activeSupportEndsOn' => null], 'node' => null])
         ->and(json_encode($payload, JSON_THROW_ON_ERROR))->not->toContain(PUSH_TOKEN)
-        ->and($tester->getDisplay())->toContain($payload['batchId'])
+        ->and($tester->getDisplay())->toBe('Report sent to excubia-app (batch '.$payload['batchId'].").\n")
         ->and($tester->getDisplay())->not->toContain(PUSH_TOKEN);
 });
 
@@ -229,4 +229,20 @@ it('does not send and exits 3 with --strict when a data source failure skipped a
     expect($tester->execute($input))->toBe(0)
         ->and($client->postedPayloads)->toHaveCount(1)
         ->and(json_encode($client->postedPayloads[0]['report'], JSON_THROW_ON_ERROR))->toContain('"skipReason":"data-source-failure"');
+});
+
+it('pushes a deploy using an alternate config when the environment values are blank', function () {
+    $endpoint = 'https://file.example.test/api/v1/reports';
+    $client = new FakeHttpClient([$endpoint => ['stored' => true]]);
+    ['tester' => $tester, 'input' => $input] = pushTester($client, ['EXCUBIA_APP_URL' => '', 'EXCUBIA_APP_TOKEN' => '']);
+    $config = $input['path'].'/alternate.json';
+    file_put_contents($config, '{"app":{"url":"https://file.example.test","token":"example-token"},"cache":{"directory":"cache"},"release":"test-deploy"}');
+
+    $exitCode = $tester->execute($input + ['--config' => $config, '--deploy' => true], ['capture_stderr_separately' => true]);
+
+    expect($exitCode)->toBe(0)
+        ->and($client->lastPostUrl)->toBe($endpoint)
+        ->and($client->postedPayloads[0]['report']['release'])->toBe('test-deploy')
+        ->and($client->postedPayloads[0]['report']['deployedAt'])->toBe('2026-11-02T08:00:00Z')
+        ->and($tester->getDisplay())->toBe('Deploy marker and report sent to excubia-app (batch '.$client->postedPayloads[0]['batchId'].").\n");
 });

@@ -167,3 +167,33 @@ it('does not imply a JavaScript lockfile when a snapshot omits the lockfile flag
         ->and($snapshot->javascriptLockfileName())->toBeNull()
         ->and($snapshot->nextLaravelMajor())->toBe(14);
 });
+
+it('uses a development Laravel version only when no production version is locked', function () {
+    $project = temporaryProject([
+        'composer.lock' => '{"packages":[],"packages-dev":[{"name":"laravel/framework","version":"v13.0.0"}]}',
+    ]);
+    $service = new ProjectSnapshotService;
+
+    expect($service->snapshot($project, ExcubiaConfigurationData::defaults())->laravelFrameworkVersion)->toBe('v13.0.0');
+});
+
+it('reads top-level config files in name order and skips a directory with a PHP extension', function () {
+    $project = temporaryProject([
+        'composer.lock' => '{"packages":[]}',
+        'config/zulu.php' => "<?php return env('SHARED_VALUE');",
+        'config/ignored.php/nested.php' => "<?php return env('NESTED_VALUE');",
+        'config/alpha.php' => "<?php return env('SHARED_VALUE');",
+    ]);
+    $snapshot = (new ProjectSnapshotService)->snapshot($project, ExcubiaConfigurationData::defaults());
+
+    expect($snapshot->environmentKeys?->configKeys)->toBe(['SHARED_VALUE' => ['config/alpha.php', 'config/zulu.php']]);
+});
+
+it('uses the package manager case-insensitively when selecting a lockfile', function () {
+    $project = temporaryProject([
+        'package-lock.json' => '{}',
+        'yarn.lock' => '',
+    ]);
+
+    expect((new ProjectSnapshotService)->javascriptLockfile($project, ['packageManager' => 'YARN@1.22']))->toBe('yarn.lock');
+});

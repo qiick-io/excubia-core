@@ -101,3 +101,8 @@ it('sends the fallback to the old path once, without the HTTP retries of the fir
         'POST https://excubia.example.test/api/runtime',
     ]);
 })->with(['transport' => [false], 'verbose decorator' => [true]]);
+
+it('keeps stable version 4 identifiers for both halves of a report batch', function () {
+    expect(ReportPushService::derivedBatchId('test-parent', 1))->toBe('f462cc4d-5dd7-4a14-8e82-c0e1995df9f2')
+        ->and(ReportPushService::derivedBatchId('test-parent', 2))->toBe('00b731be-f2e3-44fb-af21-8885ac4f3992');
+});

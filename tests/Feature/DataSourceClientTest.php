@@ -6,6 +6,7 @@ use Qiick\Excubia\Exceptions\DataSourceUnavailableException;
 use Qiick\Excubia\Services\EndOfLifeApiService;
 use Qiick\Excubia\Services\GitHubRepositoryApiService;
 use Qiick\Excubia\Services\NotifyingHttpClientService;
+use Qiick\Excubia\Services\NpmRegistryService;
 use Qiick\Excubia\Services\OsvApiService;
 use Qiick\Excubia\Services\PackagistApiService;
 use Qiick\Excubia\Services\ResponseCacheService;
@@ -817,3 +818,50 @@ it('falls back to the requested GitHub repository name for partial data without 
         putenv($previousToken === false ? 'GITHUB_TOKEN' : 'GITHUB_TOKEN='.$previousToken);
     }
 })->with(['empty token' => true, 'absent token' => false]);
+
+it('keeps Packagist advisory cache keys specific to the requested package list', function () {
+    $endpoint = 'https://packagist.org/api/security-advisories/';
+    $client = new FakeHttpClient([$endpoint => ['advisories' => [
+        'example/broken' => 'invalid group',
+        'example/package' => [
+            ['packageName' => 'example/package'],
+            ['advisoryId' => 'ONE', 'packageName' => 'example/package', 'affectedVersions' => false],
+        ],
+    ]]]);
+    $service = new PackagistApiService($client, cacheIn(temporaryProject([])));
+
+    $first = $service->securityAdvisories(['not-a-composer-package', 'example/package', 'example/package']);
+    $second = $service->securityAdvisories(['example/other']);
+    $repeat = $service->securityAdvisories(['example/package']);
+
+    expect(array_column($first, 'advisoryId'))->toBe(['ONE'])
+        ->and($first[0]->affectedVersions)->toBe('')
+        ->and(array_column($second, 'advisoryId'))->toBe(['ONE'])
+        ->and(array_column($repeat, 'advisoryId'))->toBe(['ONE'])
+        ->and($client->requests)->toBe([
+            'GET '.$endpoint.' {"packages":["example/package"]}',
+            'GET '.$endpoint.' {"packages":["example/other"]}',
+        ]);
+});
+
+it('returns no Packagist advisories when the upstream collection is not a map', function () {
+    $endpoint = 'https://packagist.org/api/security-advisories/';
+    $client = new FakeHttpClient([$endpoint => ['advisories' => 'unavailable']]);
+    $service = new PackagistApiService($client, cacheIn(temporaryProject([])));
+
+    expect($service->securityAdvisories(['example/package']))->toBe([])
+        ->and($client->calls)->toBe(1);
+});
+
+it('accepts npm names of exactly 214 characters and keeps numeric version keys as strings', function () {
+    $name = str_repeat('n', 214);
+    $endpoint = 'https://registry.npmjs.org/'.$name;
+    $client = new FakeHttpClient([$endpoint => ['versions' => [1 => [], '2.0.0' => []], 'dist-tags' => ['latest' => 2]]]);
+    $service = new NpmRegistryService($client, cacheIn(temporaryProject([])));
+    $metadata = $service->metadata($name);
+
+    expect($metadata->versions)->toBe(['1', '2.0.0'])
+        ->and($metadata->latestVersion)->toBeNull()
+        ->and(fn () => $service->metadata($name.'n'))->toThrow(DataSourceUnavailableException::class, 'Package name is not an npm package name.')
+        ->and($client->calls)->toBe(1);
+});

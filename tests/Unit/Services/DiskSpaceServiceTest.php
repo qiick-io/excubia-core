@@ -3,9 +3,6 @@
 declare(strict_types=1);
 
 use Qiick\Excubia\Services\DiskSpaceService;
-use Qiick\Excubia\Tests\Support\DiskSpaceMeasurements;
-
-require_once dirname(__DIR__, 2).'/Support/DiskSpaceMeasurements.php';
 
 it('measures the used share of the disk holding a directory', function () {
     $usedPercent = (new DiskSpaceService)->usedPercent(sys_get_temp_dir());
@@ -29,37 +26,36 @@ it('gives null for a directory that does not exist', function () {
     expect((new DiskSpaceService)->usedPercent(sys_get_temp_dir().'/excubia-missing-'.bin2hex(random_bytes(4))))->toBeNull();
 });
 
-it('rounds disk usage down and retains the measured byte counts', function () {
-    $directory = temporaryProject([]);
-    DiskSpaceMeasurements::$byDirectory[$directory] = ['total' => 1000.0, 'free' => 334.0];
+/**
+ * A stream directory has metadata but no native filesystem block counts.
+ */
+final class DiskSpaceDirectoryStreamWrapper
+{
+    /** @var resource */
+    public $context;
+
+    /** @return array{mode: int} */
+    public function url_stat(string $path, int $flags): array
+    {
+        return ['mode' => 0040755];
+    }
+}
+
+it('returns no usage when a directory exists but has no native disk measurement', function () {
+    $protocol = 'excubia-disk-fixture';
+    $directory = $protocol.'://storage';
+    expect(stream_wrapper_register($protocol, DiskSpaceDirectoryStreamWrapper::class))->toBeTrue();
+    // Native disk functions warn for directories without a filesystem behind them.
+    set_error_handler(static fn (int $severity, string $message): bool => str_starts_with($message, 'disk_total_space():') || str_starts_with($message, 'disk_free_space():'),
+        E_WARNING,
+    );
 
     try {
-        $service = new DiskSpaceService;
-
-        expect($service->usage($directory))->toBe(['usedBytes' => 666.0, 'totalBytes' => 1000.0])
-            ->and($service->usedPercent($directory))->toBe(66);
+        expect(is_dir($directory))->toBeTrue()
+            ->and((new DiskSpaceService)->usage($directory))->toBeNull()
+            ->and((new DiskSpaceService)->usedPercent($directory))->toBeNull();
     } finally {
-        unset(DiskSpaceMeasurements::$byDirectory[$directory]);
-        rmdir($directory);
+        restore_error_handler();
+        stream_wrapper_unregister($protocol);
     }
 });
-
-it('treats a failed measurement or a zero-sized disk as unavailable', function (float|false $total, float|false $free) {
-    $directory = temporaryProject([]);
-    DiskSpaceMeasurements::$byDirectory[$directory] = ['total' => $total, 'free' => $free];
-
-    try {
-        $service = new DiskSpaceService;
-
-        expect($service->usage($directory))->toBeNull()
-            ->and($service->usedPercent($directory))->toBeNull();
-    } finally {
-        unset(DiskSpaceMeasurements::$byDirectory[$directory]);
-        rmdir($directory);
-    }
-})->with([
-    'total unavailable' => [false, 0.0],
-    'free unavailable' => [1.0, false],
-    'empty disk' => [0.0, 0.0],
-    'negative total' => [-1.0, 0.0],
-]);

@@ -98,3 +98,22 @@ it('keeps the composer PHP and its cycle for a run from outside the app (#273)',
         'activeSupportEndsOn' => '2026-12-31',
     ]);
 });
+
+it('applies ignore rules to a single health sample without querying external data', function () {
+    $client = new FakeHttpClient([]);
+    $runner = new HealthCheckRunnerService($client, new DateTimeImmutable('2026-10-31T12:00:00Z'));
+    $posture = new LaravelPostureData('production', true, true, true, true, false, [], 0, null, true, null, new DateTimeImmutable('2026-10-31T12:00:00Z'));
+    $snapshot = (new ProjectSnapshotData(null, null, [], [], null))->withLaravelPosture($posture);
+    $defaults = ExcubiaConfigurationData::defaults();
+    $configuration = new ExcubiaConfigurationData(...array_replace(get_object_vars($defaults), [
+        'ignoreRules' => [['checkId' => 'laravel-debug-mode', 'subject' => 'app.debug', 'reason' => 'Test fixture']],
+    ]));
+
+    $unfiltered = $runner->runCheck($snapshot, $defaults, 'laravel-debug-mode');
+    $filtered = $runner->runCheck($snapshot, $configuration, 'laravel-debug-mode');
+
+    expect($unfiltered->status->value)->toBe('fail')
+        ->and($filtered->status->value)->toBe('pass')
+        ->and($filtered->findings)->toBe([])
+        ->and($client->calls)->toBe(0);
+});
