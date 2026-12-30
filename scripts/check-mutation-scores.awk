@@ -68,9 +68,10 @@ FILENAME == ARGV[3] {
       failed = 1
     }
   } else if (!($1 in baseline_total) || $2 * baseline_total[$1] < baseline_killed[$1] * $3) {
-    # On the same head, the collector lost one kill to the subprocess deadline in
-    # actions/runs/52668416492. Allow exactly that gap at the existing total. Raw
-    # kills still drive the displayed score, the 95% threshold and floor increases.
+    # ponytail: Allow a one-kill gap only for one collector subprocess timeout
+    # at the baseline total (actions/runs/52668416492). Remove it when more
+    # subprocess headroom eliminates the timeout, the collector is split, or it reaches 95%.
+    # Raw kills drive the displayed score, the 95% threshold and floor increases.
     if ($1 == "src/Laravel/RuntimeCollectorService.php" && $4 == 1 && $3 == baseline_total[$1] && $2 + 1 == baseline_killed[$1]) {
       print "::notice file=" $1 "::Applied the one-mutant timeout allowance to the baseline check." > "/dev/stderr"
       next
