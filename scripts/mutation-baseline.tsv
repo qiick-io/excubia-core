@@ -1,5 +1,5 @@
 # Temporary exceptions to 95% per class. Columns are source file, killed mutants, total mutants.
-# Measurements for the reviewed develop snapshot: https://github.com/qiick-io/excubia-core/actions/runs/52625266754
+# Measurements for the reviewed CI snapshot: https://github.com/qiick-io/excubia-core/actions/runs/52815099239
 # CI enforces exact ratios, raises floors when scores improve, and removes entries at 95%.
 src/Checks/DependencyLicensesCheck.php	142	156
 src/Checks/LaravelApiTokensCheck.php	166	184
@@ -10,7 +10,7 @@ src/Checks/LaravelRedisMemoryCheck.php	90	95
 src/Checks/LaravelSchedulerHeartbeatCheck.php	25	27
 src/Checks/NpmOutdatedCheck.php	41	46
 src/Checks/PhpOpcacheCheck.php	52	56
-src/Configuration/ExcubiaConfigurationLoader.php	496	672
+src/Configuration/ExcubiaConfigurationLoader.php	501	672
 src/Console/CheckCommand.php	135	185
 src/Console/ClearCacheCommand.php	17	21
 src/Data/EnvExampleSyncConfigurationData.php	20	95
@@ -26,9 +26,9 @@ src/Enums/SeverityEnum.php	10	12
 src/Exceptions/DataSourceUnavailableException.php	1	3
 src/Exceptions/LockfileNotFoundException.php	5	9
 src/Laravel/ExceptionCollectorService.php	76	95
-src/Laravel/ExceptionPayloadService.php	241	356
+src/Laravel/ExceptionPayloadService.php	266	356
 src/Laravel/ExcubiaCheckCommand.php	26	50
-src/Laravel/ExcubiaPushCommand.php	3	12
+src/Laravel/ExcubiaPushCommand.php	9	12
 src/Laravel/ExcubiaPushRuntimeCommand.php	143	156
 src/Laravel/HealthEndpointService.php	42	56
 src/Laravel/LaravelPostureService.php	789	1148
@@ -36,7 +36,7 @@ src/Laravel/LaravelReportService.php	2	3
 src/Laravel/LaravelRuntimeSamplingService.php	49	60
 src/Laravel/PhpWebRuntimeSnapshotService.php	36	50
 src/Laravel/QueueWorkerHeartbeatService.php	21	25
-src/Laravel/RuntimeCollectorService.php	1630	2023
+src/Laravel/RuntimeCollectorService.php	1645	2023
 src/Laravel/ScheduledTaskIdentityService.php	44	56
 src/Parsers/ComposerLockParser.php	105	112
 src/Parsers/ConfigEnvironmentCallParser.php	129	147
@@ -46,7 +46,7 @@ src/Parsers/PackageLockParser.php	115	122
 src/Parsers/PnpmLockParser.php	138	148
 src/Parsers/YarnLockParser.php	165	176
 src/Registries/HealthCheckRegistry.php	39	42
-src/Renderers/SarifRenderer.php	93	133
+src/Renderers/SarifRenderer.php	95	133
 src/Services/CalendarDateService.php	18	21
 src/Services/ComposerConstraintService.php	60	70
 src/Services/DatabaseStatisticsService.php	88	105
