@@ -78,3 +78,71 @@ it('puts the matched cycle and its support end dates in details', function () {
     expect($failed->findings[0]->details)->toBe(['cycle' => '10', 'securitySupportEndsOn' => '2025-02-04', 'activeSupportEndsOn' => '2024-08-06'])
         ->and($warned->findings[0]->details)->toBe(['cycle' => '12', 'securitySupportEndsOn' => '2026-12-01', 'activeSupportEndsOn' => '2026-02-01']);
 });
+
+/**
+ * Runs the check for Laravel 11 against one cycle on 2026-10-31, given as a
+ * date with a time of day so the check must truncate it to midnight UTC.
+ */
+function laravelEndOfLifeForCycle(?string $securitySupportEndsOn, ?string $activeSupportEndsOn, string $lockedVersion = 'v11.2.0'): Qiick\Excubia\Data\CheckResultData
+{
+    $client = new FakeHttpClient([
+        'https://endoflife.date/api/laravel.json' => [
+            ['cycle' => '11', 'eol' => $securitySupportEndsOn ?? false, 'support' => $activeSupportEndsOn ?? false, 'lts' => false],
+        ],
+    ]);
+    $check = new LaravelEndOfLifeCheck(
+        new EndOfLifeApiService($client, new ResponseCacheService(null, 24, false, true)),
+        new DateTimeImmutable('2026-10-31 00:30:00', new DateTimeZone('UTC')),
+    );
+
+    return $check->run(laravelSnapshot($lockedVersion), ExcubiaConfigurationData::defaults());
+}
+
+it('keeps a cycle supported through the day its support ends', function () {
+    $securityEndsToday = laravelEndOfLifeForCycle('2026-10-31', '2026-01-01');
+    $bugFixesEndToday = laravelEndOfLifeForCycle('2028-10-31', '2026-10-31');
+
+    expect($securityEndsToday->findings[0]->status)->toBe(FindingStatusEnum::Warn)
+        ->and($bugFixesEndToday->findings)->toBe([]);
+});
+
+it('warns when only one kind of support is ending', function (?string $securitySupportEndsOn, ?string $activeSupportEndsOn, int $expectedFindings) {
+    $result = laravelEndOfLifeForCycle($securitySupportEndsOn, $activeSupportEndsOn);
+
+    expect($result->findings)->toHaveCount($expectedFindings);
+
+    if ($expectedFindings === 1) {
+        expect($result->findings[0]->message)->toBe('Bug fixes ended or security fixes end within '.ExcubiaConfigurationData::defaults()->laravelWarnDaysBeforeEndOfLife.' days.');
+    }
+})->with([
+    'bug fixes ended' => ['2028-10-31', '2026-10-30', 1],
+    'security ends on the last warning day' => [(new DateTimeImmutable('2026-10-31'))->modify('+'.ExcubiaConfigurationData::defaults()->laravelWarnDaysBeforeEndOfLife.' days')->format('Y-m-d'), '2027-12-31', 1],
+    'security ends the day after' => [(new DateTimeImmutable('2026-10-31'))->modify('+'.(ExcubiaConfigurationData::defaults()->laravelWarnDaysBeforeEndOfLife + 1).' days')->format('Y-m-d'), '2027-12-31', 0],
+    'no bug fix end date' => ['2028-10-31', null, 0],
+]);
+
+it('names an unknown security end when the cycle has no end date', function () {
+    $result = laravelEndOfLifeForCycle(null, '2026-01-01');
+
+    expect($result->findings[0]->fixHint)->toBe('Upgrade to Laravel 12; security fixes for your version end an unknown date.');
+});
+
+it('skips a version without a major number without a PHP warning', function () {
+    set_error_handler(static function (int $severity, string $message): never {
+        throw new ErrorException($message, 0, $severity);
+    });
+
+    try {
+        $result = laravelEndOfLifeForCycle('2028-10-31', '2027-10-31', 'dev-main');
+    } finally {
+        restore_error_handler();
+    }
+
+    expect($result->status)->toBe(FindingStatusEnum::Skipped);
+});
+
+it('compares an end time of day with the start of today', function () {
+    $result = laravelEndOfLifeForCycle('2026-10-30T23:59:30+00:00', '2026-01-01');
+
+    expect($result->findings[0]->status)->toBe(FindingStatusEnum::Fail);
+});
