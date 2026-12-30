@@ -358,7 +358,7 @@ it('returns a 429 with a Retry-After longer than MAX_RETRY_AFTER_SECONDS at once
         ->and(microtime(true) - $startedAt)->toBeLessThan(1.0);
 })->with([
     'delay seconds' => ['60'],
-    'HTTP date' => [gmdate('D, d M Y H:i:s', time() + 120).' GMT'],
+    'HTTP date' => fn (): string => gmdate('D, d M Y H:i:s', time() + 120).' GMT',
 ]);
 
 it('still retries a 429 whose Retry-After fits in the request', function () {
