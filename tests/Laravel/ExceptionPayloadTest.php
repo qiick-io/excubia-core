@@ -133,8 +133,33 @@ it('applies the user mask patterns before the built-in masks', function () {
         ->toBe('Order [masked] failed for [masked]');
 });
 
+it('preserves diagnostic text around redacted connections and credentials', function (string $message, string $expected) {
+    expect(ExceptionPayloadService::mask($message, PAYLOAD_PROJECT_ROOT.'/'))->toBe($expected);
+})->with([
+    'driver connection fields' => ['Socket: local-socket, Database: shop, Port: 3306)', 'Socket: [masked], Database: [masked], Port: [masked])'],
+    'basic authorization' => ['Authorization: Basic dGVzdDpzYW1wbGU=', 'Authorization: Basic [token]'],
+    'dotted host' => ['Dial cache.example.test:6380 failed', 'Dial [host] failed'],
+    'url with path and fragment' => ['GET https://api.example.test/v1#details', 'GET https://[host]/v1?[query]'],
+    'url without path' => ['GET https://api.example.test', 'GET https://[host]'],
+    'file scheme without host' => ['Open file:///opt/example/orders.csv', 'Open file:///opt/example/orders.csv'],
+    'embedded SQL without a diagnostic prefix' => ["SQL: select 'sample'", 'SQL: [masked]'],
+    'driver details without a SQLSTATE' => ["query failed\nDETAIL: row data\nSQL: select 'sample'", "query failed\nDETAIL: [masked] SQL: [masked]"],
+    'project and neighbouring paths' => ['Open /var/www/shop/storage/orders.csv or /opt/example/external.csv', 'Open storage/orders.csv or external.csv'],
+]);
+
+it('bounds incoming and expanded exception diagnostics at 8192 bytes', function () {
+    $diagnostic = str_pad('Started', 8192);
+    $expanded = str_repeat('x', 1024);
+
+    expect(ExceptionPayloadService::mask($diagnostic, PAYLOAD_PROJECT_ROOT))->toBe('Started'.str_repeat(' ', 992).'…')
+        ->and(ExceptionPayloadService::mask($diagnostic.' ', PAYLOAD_PROJECT_ROOT))->toBe('[masked]')
+        ->and(ExceptionPayloadService::mask($expanded, PAYLOAD_PROJECT_ROOT, ['/x/']))->toBe(str_repeat('[masked]', 124).'[masked…')
+        ->and(ExceptionPayloadService::mask($expanded.'x', PAYLOAD_PROJECT_ROOT, ['/x/']))->toBe('[masked]');
+});
+
 it('truncates long messages', function () {
-    expect(mb_strlen(ExceptionPayloadService::mask(str_repeat('word ', 1000), PAYLOAD_PROJECT_ROOT)))->toBe(ExceptionPayloadService::MAX_MESSAGE_LENGTH);
+    expect(ExceptionPayloadService::mask(str_repeat('word ', 1000), PAYLOAD_PROJECT_ROOT))
+        ->toBe(str_repeat('word ', 199).'word…');
 });
 
 it('discards a 140 KiB message within the exception handler budget', function () {
@@ -184,6 +209,31 @@ it('discards ambiguous quoted SQL when the query connection has no known driver'
     $exception = new QueryException('unknown', 'select "Sample Person"', [], new PDOException('SQLSTATE[HY000]: General error'));
 
     expect(capturedGroup($exception)['message'])->toBe('SQLSTATE[HY000]: General error (Connection: unknown, SQL: [masked])');
+});
+
+it('keeps bounded query diagnostics and discards the whole message above the byte limit', function () {
+    config(['database.connections.reporting' => ['driver' => 'sqlite']]);
+    $sql = 'select ?';
+    $connection = 'reporting';
+    $diagnostic = str_pad('Query failed', 8192 - strlen($connection) - strlen($sql));
+
+    expect(capturedGroup(new QueryException($connection, $sql, ['sample'], new RuntimeException($diagnostic)))['message'])
+        ->toBe('Query failed'.str_repeat(' ', 987).'…')
+        ->and(capturedGroup(new QueryException($connection, $sql, ['sample'], new RuntimeException($diagnostic.' ')))['message'])
+        ->toBe('[masked]');
+});
+
+it('masks driver diagnostics without a SQLSTATE while retaining the SQL identifiers', function () {
+    config(['database.connections.reporting' => ['driver' => 'pgsql']]);
+    $exception = new QueryException(
+        'reporting',
+        'select "account" from "ledger" where id = ?',
+        [42],
+        new RuntimeException("Driver error: \"sample\"\nDETAIL: private row"),
+    );
+
+    expect(capturedGroup($exception)['message'])
+        ->toBe('Driver error: ? (Connection: reporting, SQL: select "account" from "ledger" where id = ?)');
 });
 
 it('keeps binding values out of the message when multiple exceptions wrap a query failure', function () {
@@ -276,6 +326,42 @@ it('strips absolute paths from anonymous classes, closures and files outside the
     foreach ($group['frames'] as $frame) {
         expect((string) $frame['function'])->not->toMatch('/\{closure:[^}]*:\d+\}/');
     }
+});
+
+it('retains the first five cause classes and at most fifty frames', function () {
+    $cause = new RuntimeException('root');
+
+    for ($depth = 0; $depth < 6; $depth++) {
+        $cause = new LogicException('wrapper', previous: $cause);
+    }
+
+    $capture = static function (int $depth) use (&$capture, $cause): array {
+        if ($depth === 0) {
+            return capturedGroup(new RuntimeException('job failed', previous: $cause));
+        }
+
+        return $capture($depth - 1);
+    };
+    $group = $capture(55);
+
+    expect($group['previous'])->toBe(array_fill(0, 5, LogicException::class))
+        ->and($group['frames'])->toHaveCount(50)
+        ->and($group['frames'][0]['file'])->toBe('tests/Laravel/ExceptionPayloadTest.php');
+});
+
+it('keeps merge order and skips entries with a missing required field', function () {
+    $first = capturedGroup(exceptionFromFirstLine());
+    $otherEnvironment = [...$first, 'environment' => 'staging'];
+    $invalidGroups = [];
+
+    foreach (['class', 'fingerprint', 'message', 'frames', 'context', 'count', 'firstSeen', 'lastSeen'] as $requiredField) {
+        $invalid = $first;
+        unset($invalid[$requiredField]);
+        $invalidGroups[] = $invalid;
+    }
+
+    expect(ExceptionPayloadService::merge([...$invalidGroups, $first, $otherEnvironment]))
+        ->toBe([$first, $otherEnvironment]);
 });
 
 it('merges groups with the same fingerprint, context and environment', function () {

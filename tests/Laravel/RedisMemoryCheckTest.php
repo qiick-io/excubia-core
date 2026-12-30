@@ -208,6 +208,16 @@ describe('laravel-redis-memory', function () {
             ->and($result->findings[1]->details)->toBe(['connection' => 'sessions', 'usedMb' => 1.25, 'maxMb' => null, 'policy' => 'noeviction']);
     });
 
+    it('reports a positive one-byte maxmemory as a bounded connection', function () {
+        redisMemoryApp(['cache' => ['used_memory' => 1, 'maxmemory' => 1, 'maxmemory_policy' => 'allkeys-lru']]);
+        config(['queue.default' => 'sync', 'session.driver' => 'file']);
+        $result = redisMemoryResult();
+
+        expect($result->status->value)->toBe('fail')
+            ->and($result->findings[0]->message)->toBe('Redis connection cache uses 100 % of its maxmemory.')
+            ->and($result->findings[0]->details)->toBe(['connection' => 'cache', 'usedMb' => 0.0, 'maxMb' => 0.0, 'policy' => 'allkeys-lru']);
+    });
+
     it('leaves out connections that are down or answer nothing, and skips when none answers', function () {
         redisMemoryApp(['cache' => 'throws', 'default' => false, 'sessions' => predisInfo('bounded')]);
         $partial = redisMemoryResult();

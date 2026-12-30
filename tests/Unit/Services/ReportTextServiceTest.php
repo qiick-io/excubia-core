@@ -33,6 +33,11 @@ it('drops Markdown text when escaping cannot complete', function () {
     }
 });
 
+it('preserves ordinary spaces while collapsing each run of line controls', function () {
+    expect(ReportTextService::plain("First\r\n\tsecond  third\u{2029}fourth"))
+        ->toBe('First second  third fourth');
+});
+
 it('escapes literal SARIF argument and link punctuation', function () {
     expect(ReportTextService::sarifMessage(' \{0} [docs] & <sample> '))
         ->toBe('\\\\{{0}} \[docs\] &amp; &lt;sample&gt;');

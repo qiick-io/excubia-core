@@ -5,6 +5,8 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Artisan;
 use Qiick\Excubia\Console\CheckCommand;
 use Qiick\Excubia\Enums\ReportFormatEnum;
+use Qiick\Excubia\Exceptions\InvalidConfigurationException;
+use Qiick\Excubia\Services\ReleaseService;
 use Qiick\Excubia\Tests\Support\FakeHttpClient;
 use Symfony\Component\Console\Tester\CommandTester;
 
@@ -106,22 +108,57 @@ it('exits 2 when the application has no composer.lock', function () {
         ->assertExitCode(2);
 });
 
-it('exits 2 from excubia:push when no excubia-app is configured', function () {
-    putenv('EXCUBIA_APP_URL');
-    putenv('EXCUBIA_APP_TOKEN');
+it('uses the explicit push configuration and treats an empty config option as omitted', function () {
+    $project = temporaryProject([
+        'composer.json' => '{}',
+        'composer.lock' => '{"packages": [], "packages-dev": []}',
+        'excubia.json' => '{',
+        'custom.json' => '{',
+    ]);
+    $this->app->setBasePath($project);
+
+    $this->artisan('excubia:push', ['--config' => $project.'/custom.json'])
+        ->expectsOutputToContain('custom.json] is not valid JSON.')
+        ->assertExitCode(2);
+
+    $this->artisan('excubia:push', ['--config' => ''])
+        ->expectsOutputToContain('excubia.json] is not valid JSON.')
+        ->assertExitCode(2);
+});
+
+it('rejects a non-string config option when push is called from PHP', function () {
+    expect(fn () => Artisan::call('excubia:push', ['--config' => 42]))
+        ->toThrow(InvalidConfigurationException::class, '--config must be a string.');
+});
+
+it('exits 2 without a push destination and reports a missing release only for a deploy', function () {
     // No locked packages and no PHP constraint, so the scan makes no request.
     $this->app->setBasePath(temporaryProject([
         'composer.json' => '{}',
         'composer.lock' => '{"packages": [], "packages-dev": []}',
     ]));
+    $variables = ['EXCUBIA_APP_URL', 'EXCUBIA_APP_TOKEN', 'EXCUBIA_RELEASE', ...ReleaseService::PLATFORM_VARIABLES];
+    $originalValues = [];
 
-    $this->artisan('excubia:push')
-        ->expectsOutputToContain('No excubia-app URL')
-        ->assertExitCode(2);
+    foreach ($variables as $variable) {
+        $originalValues[$variable] = getenv($variable);
+        putenv($variable);
+    }
 
-    $this->artisan('excubia:push', ['--deploy' => true])
-        ->expectsOutputToContain('No excubia-app URL')
-        ->assertExitCode(2);
+    try {
+        $this->artisan('excubia:push')
+            ->expectsOutputToContain('No excubia-app URL')
+            ->doesntExpectOutputToContain('No release identifier was found')
+            ->assertExitCode(2);
+        $this->artisan('excubia:push', ['--deploy' => true])
+            ->expectsOutputToContain('No release identifier was found')
+            ->expectsOutputToContain('No excubia-app URL')
+            ->assertExitCode(2);
+    } finally {
+        foreach ($originalValues as $variable => $value) {
+            putenv($value === false ? $variable : $variable.'='.$value);
+        }
+    }
 });
 
 it('puts the Laravel environment in the excubia:check report and omits one that is not a short name', function () {

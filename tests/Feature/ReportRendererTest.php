@@ -77,7 +77,7 @@ it('colours a severity heading only when asked', function () {
         ->and((new TableReportRenderer(false))->render($report))->not->toContain("\033[");
 });
 
-it('separates the Markdown comparison line and keeps issues after a passed check', function () {
+it('separates the comparison line and keeps issues after a passed check in both text formats', function () {
     $report = new HealthReportData(
         checkResults: [
             CheckResultData::fromFindings('composer-advisories', 'Known vulnerabilities', [
@@ -98,5 +98,11 @@ it('separates the Markdown comparison line and keeps issues after a passed check
         ."## High\n\n- **vendor/outdated** — Advisory found.\n  - Upgrade.\n\n"
         ."## Medium\n\n- **vendor/stale** — Package is stale.\n  - Replace it.\n\n"
         ."## Upgrade plan\n\nNone.\n",
+    )->and((new TableReportRenderer)->render($report))->toBe(
+        "0 critical · 1 high · 1 medium · 0 low\n\n"
+        ."includeDev=false · Collector revision revision · Next Laravel major 14 · Oldest Packagist fetch unavailable\n\n"
+        ."High\n\nvendor/outdated\n  Advisory found.\n  Upgrade.\n\n"
+        ."Medium\n\nvendor/stale\n  Package is stale.\n  Replace it.\n\n"
+        ."Upgrade plan\nNone.\n",
     );
 });
