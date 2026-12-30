@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Qiick\Excubia\Checks\LaravelBackupsCheck;
 use Qiick\Excubia\Checks\LaravelDatabaseCheck;
 use Qiick\Excubia\Checks\LaravelDebugModeCheck;
 use Qiick\Excubia\Checks\LaravelDevPackagesCheck;
@@ -12,6 +13,7 @@ use Qiick\Excubia\Checks\LaravelProductionCachesCheck;
 use Qiick\Excubia\Checks\LaravelProductionDriversCheck;
 use Qiick\Excubia\Checks\LaravelQueueBacklogCheck;
 use Qiick\Excubia\Checks\LaravelQueueWorkersCheck;
+use Qiick\Excubia\Checks\LaravelRedisMemoryCheck;
 use Qiick\Excubia\Checks\LaravelReverbCheck;
 use Qiick\Excubia\Checks\LaravelSchedulerHeartbeatCheck;
 use Qiick\Excubia\Checks\LaravelSessionSecurityCheck;
@@ -377,5 +379,67 @@ it('checks every production php.ini directive and names the snapshot', function 
     expect(array_map(static fn (FindingData $finding): string => $finding->message, $result->findings))->toBe([
         'expose_php is on in production, so responses carry the PHP version. '.POSTURE_FINDINGS_PHP_SOURCE,
         'log_errors is off in production, so PHP errors are not logged. '.POSTURE_FINDINGS_PHP_SOURCE,
+    ]);
+});
+
+/**
+ * @return array{connection: string, isCacheConnection: bool, usedBytes: int|null, maxBytes: int|null, policy: string|null}
+ */
+function postureFindingsRedisMemory(string $connection, ?int $usedBytes, ?int $maxBytes, bool $isCacheConnection = false, ?string $policy = 'allkeys-lru'): array
+{
+    return ['connection' => $connection, 'isCacheConnection' => $isCacheConnection, 'usedBytes' => $usedBytes, 'maxBytes' => $maxBytes, 'policy' => $policy];
+}
+
+it('measures Redis memory in megabytes and whole percents of maxmemory', function () {
+    $result = (new LaravelRedisMemoryCheck)->run(postureFindingsSnapshot(['redisMemory' => [
+        postureFindingsRedisMemory('unbounded', 10_485_760_000, null),
+        postureFindingsRedisMemory('busy', 1_233_468, 1_458_000),
+        postureFindingsRedisMemory('warn', 80, 100),
+        postureFindingsRedisMemory('full', 90, 100),
+        postureFindingsRedisMemory('cache', 0, 1, true, 'noeviction'),
+    ]]), ExcubiaConfigurationData::defaults());
+
+    expect(array_map(static fn (FindingData $finding): array => [$finding->severity, $finding->message, $finding->details], $result->findings))->toBe([
+        [SeverityEnum::Low, 'Redis connection unbounded has no maxmemory limit, so it can grow until the server runs out of memory.', ['connection' => 'unbounded', 'usedMb' => 10000.0, 'maxMb' => null, 'policy' => 'allkeys-lru']],
+        [SeverityEnum::Medium, 'Redis connection busy uses 84 % of its maxmemory.', ['connection' => 'busy', 'usedMb' => 1.18, 'maxMb' => 1.39, 'policy' => 'allkeys-lru']],
+        [SeverityEnum::Medium, 'Redis connection warn uses 80 % of its maxmemory.', ['connection' => 'warn', 'usedMb' => 0.0, 'maxMb' => 0.0, 'policy' => 'allkeys-lru']],
+        [SeverityEnum::High, 'Redis connection full uses 90 % of its maxmemory.', ['connection' => 'full', 'usedMb' => 0.0, 'maxMb' => 0.0, 'policy' => 'allkeys-lru']],
+        [SeverityEnum::Low, 'Redis connection cache holds the cache with the noeviction policy, so writes fail once maxmemory is reached.', ['connection' => 'cache', 'usedMb' => 0.0, 'maxMb' => 0.0, 'policy' => 'noeviction']],
+    ]);
+});
+
+/**
+ * @return array{disk: string, isReachable: bool, count: int, newestAt: DateTimeImmutable|null, newestSizeBytes: int|null, previousSizeBytes: int|null}
+ */
+function postureFindingsBackupDestination(string $disk, int $ageSeconds, ?int $newestSizeBytes = 1000, ?int $previousSizeBytes = 1000): array
+{
+    return [
+        'disk' => $disk,
+        'isReachable' => true,
+        'count' => 3,
+        'newestAt' => postureFindingsCollectedAt()->modify('-'.$ageSeconds.' seconds'),
+        'newestSizeBytes' => $newestSizeBytes,
+        'previousSizeBytes' => $previousSizeBytes,
+    ];
+}
+
+it('counts whole backup hours and fails a backup just past the age limit', function () {
+    $configuration = ExcubiaConfigurationData::defaults();
+    $limitSeconds = $configuration->backupsMaxAgeHours * 3600;
+    $result = (new LaravelBackupsCheck)->run(postureFindingsSnapshot([
+        'isBackupPackageInstalled' => true,
+        'backupDestinations' => [
+            postureFindingsBackupDestination('at-limit', $limitSeconds),
+            postureFindingsBackupDestination('past-limit', $limitSeconds + 1, 10_485_760_000),
+            postureFindingsBackupDestination('thirty-hours', 30 * 3600),
+            postureFindingsBackupDestination('just-under-thirty', 30 * 3600 - 1),
+            postureFindingsBackupDestination('size-unknown', 60, null, 1000),
+        ],
+    ]), $configuration);
+
+    expect(array_map(static fn (FindingData $finding): array => [$finding->subject, $finding->message, $finding->details['ageHours'], $finding->details['sizeMb']], $result->findings))->toBe([
+        ['past-limit', 'The newest backup on past-limit is 26 hours old; the limit is 26 hours.', 26, 10000.0],
+        ['thirty-hours', 'The newest backup on thirty-hours is 30 hours old; the limit is 26 hours.', 30, 0.0],
+        ['just-under-thirty', 'The newest backup on just-under-thirty is 29 hours old; the limit is 26 hours.', 29, 0.0],
     ]);
 });
