@@ -280,3 +280,37 @@ it('asks the registry for abbreviated metadata through the Symfony client', func
         ->and($requestHeaders)->toContain('Accept: application/vnd.npm.install-v1+json', 'User-Agent: qiick-excubia')
         ->and($requestHeaders)->not->toContain('Accept: application/json');
 });
+
+it('checks every package after a current one or a dev version, each under its own name', function () {
+    set_error_handler(static function (int $severity, string $message): never {
+        throw new ErrorException($message, 0, $severity);
+    });
+
+    try {
+        $result = npmOutdatedRun([
+            'https://registry.npmjs.org/current' => npmRegistryDocument(['1.0.0'], '1.0.0'),
+            'https://registry.npmjs.org/first' => npmRegistryDocument(['1.0.0', '1.1.0'], '1.1.0'),
+            'https://registry.npmjs.org/second' => npmRegistryDocument(['2.0.0', '2.1.0'], '2.1.0'),
+        ], [
+            new LockedPackageData('current', '1.0.0', true, false),
+            new LockedPackageData('branch', 'dev-main', true, false),
+            new LockedPackageData('first', '1.0.0', true, false),
+            new LockedPackageData('second', '2.0.0', true, false),
+        ]);
+    } finally {
+        restore_error_handler();
+    }
+
+    expect(array_map(static fn ($finding): string => $finding->subject, $result->findings))->toBe(['first', 'second']);
+});
+
+it('keeps the newest of several locked copies by normalized version', function () {
+    $result = npmOutdatedRun([
+        'https://registry.npmjs.org/copied' => npmRegistryDocument(['1.9.0', '1.10.0', '1.11.0'], '1.11.0'),
+    ], [
+        new LockedPackageData('copied', 'v1.10.0', true, false),
+        new LockedPackageData('copied', '1.9.0', true, false),
+    ]);
+
+    expect(array_map(static fn ($finding): string => $finding->details['lockedVersion'], $result->findings))->toBe(['v1.10.0']);
+});

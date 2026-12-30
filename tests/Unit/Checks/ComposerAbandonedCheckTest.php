@@ -93,3 +93,22 @@ it('puts the package, locked version and known replacement in details', function
     expect($result->findings[0]->details)->toBe(['package' => 'swiftmailer/swiftmailer', 'lockedVersion' => 'v6.3.0', 'replacement' => 'symfony/mailer'])
         ->and($result->findings[1]->details)->toBe(['package' => 'old/lib', 'lockedVersion' => 'v1.0.0', 'replacement' => null]);
 });
+
+it('keeps checking after a maintained package and ignores an empty replacement', function () {
+    $result = abandonedCheck([
+        'https://repo.packagist.org/p2/symfony/console.json' => packageDocument('symfony/console', false),
+        'https://repo.packagist.org/p2/empty/flag.json' => packageDocument('empty/flag', ''),
+        'https://repo.packagist.org/p2/old/lib.json' => packageDocument('old/lib', true),
+        'https://repo.packagist.org/p2/swiftmailer/swiftmailer.json' => packageDocument('swiftmailer/swiftmailer', 'symfony/mailer'),
+    ])->run(new ProjectSnapshotData(null, null, [
+        new LockedPackageData('symfony/console', 'v7.2.0', true, false),
+        new LockedPackageData('empty/flag', 'v1.0.0', true, false),
+        new LockedPackageData('old/lib', 'v1.0.0', false, false),
+        new LockedPackageData('swiftmailer/swiftmailer', 'v6.3.0', true, false),
+    ], [], null), ExcubiaConfigurationData::defaults());
+
+    expect(array_map(static fn ($finding): array => [$finding->subject, $finding->message, $finding->evidenceUrl], $result->findings))->toBe([
+        ['old/lib', 'Abandoned transitive dependency.', 'https://packagist.org/packages/old/lib'],
+        ['swiftmailer/swiftmailer', 'Abandoned direct dependency.', 'https://packagist.org/packages/swiftmailer/swiftmailer'],
+    ]);
+});

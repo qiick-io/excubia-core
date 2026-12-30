@@ -86,3 +86,38 @@ it('lists the ids an expression names', function () {
         ->and($service->licenseIds('GPL-2.0-only WITH Classpath-exception-2.0'))->toBe(['GPL-2.0-only'])
         ->and($service->licenseIds('SEE LICENSE IN LICENSE.md'))->toBe(['SEE LICENSE IN LICENSE.md']);
 });
+
+it('knows every built-in permissive and weak copyleft id', function (string $licenseId) {
+    expect(licenseVerdict([$licenseId]))->toBe(LicenseVerdictEnum::Permitted);
+})->with([
+    '0BSD', 'AFL-2.1', 'AFL-3.0', 'Apache-1.1', 'Apache-2.0', 'Artistic-2.0', 'BlueOak-1.0.0',
+    'BSD-2-Clause', 'BSD-3-Clause', 'BSD-3-Clause-Clear', 'BSD-4-Clause', 'BSL-1.0', 'CC-BY-3.0',
+    'CC-BY-4.0', 'CC0-1.0', 'CDDL-1.0', 'CDDL-1.1', 'EPL-1.0', 'EPL-2.0', 'ISC', 'LGPL-2.0',
+    'LGPL-2.1', 'LGPL-3.0', 'MIT', 'MIT-0', 'MPL-1.1', 'MPL-2.0', 'MS-PL', 'NCSA', 'OFL-1.1',
+    'PHP-3.0', 'PHP-3.01', 'PostgreSQL', 'Python-2.0', 'Ruby', 'Unicode-3.0', 'Unicode-DFS-2016',
+    'Unlicense', 'WTFPL', 'X11', 'Zlib',
+]);
+
+it('treats every strong copyleft family as strong copyleft in any case', function (string $licenseId) {
+    expect(licenseVerdict([$licenseId]))->toBe(LicenseVerdictEnum::StrongCopyleft);
+})->with(['gpl-3.0-only', 'AGPL-3.0-or-later', 'SSPL-1.0', 'EUPL-1.2', 'OSL-3.0', 'RPL-1.5', 'Sleepycat']);
+
+it('matches a policy entry against the id exactly as declared', function () {
+    expect(licenseVerdict(['GPL-3.0+'], denied: ['GPL-3.0+']))->toBe(LicenseVerdictEnum::Denied);
+});
+
+it('keeps the strictest part of AND wherever it stands', function () {
+    expect(licenseVerdict(['GPL-3.0-only AND MIT']))->toBe(LicenseVerdictEnum::StrongCopyleft);
+});
+
+it('rejects expressions with a stray token, operator or exception', function (string $expression) {
+    expect((new SpdxExpressionService)->licenseIds($expression))->toBe([$expression]);
+})->with([
+    'unclosed group' => ['(MIT X'],
+    'not an id' => ['MIT OR %%%'],
+    'bad exception' => ['MIT WITH %%%'],
+    'AND as an id' => ['MIT OR AND'],
+    'OR as an id' => ['MIT AND OR'],
+    'WITH as an id' => ['MIT OR WITH'],
+    'lower-case operator as an id' => ['MIT OR and'],
+]);

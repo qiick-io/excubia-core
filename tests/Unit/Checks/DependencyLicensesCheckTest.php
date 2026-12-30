@@ -159,3 +159,58 @@ it('counts every inspected package per license id and ecosystem', function () {
             'SEE LICENSE IN LICENSE' => 1,
         ]);
 });
+
+/**
+ * Runs the check on a snapshot whose JavaScript lockfile records no licenses.
+ *
+ * @param  list<LockedPackageData>  $composerPackages
+ * @param  list<LockedPackageData>  $npmPackages
+ */
+function licensesResultWithoutJavascriptLicenses(array $composerPackages, array $npmPackages): CheckResultData
+{
+    return (new DependencyLicensesCheck(new SpdxExpressionService))->run(
+        new ProjectSnapshotData(null, null, $composerPackages, $npmPackages, null, true, javascriptLockfile: 'yarn.lock'),
+        ExcubiaConfigurationData::defaults(),
+    );
+}
+
+it('links each finding to the registry of its ecosystem', function () {
+    $result = licensesResult([licensedPackage('vendor/gpl', ['GPL-3.0-only'])], [licensedPackage('gpl-lib', ['GPL-3.0-only'])]);
+
+    expect(array_map(static fn ($finding): ?string => $finding->evidenceUrl, $result->findings))->toBe([
+        'https://packagist.org/packages/vendor/gpl',
+        'https://www.npmjs.com/package/gpl-lib',
+    ]);
+});
+
+it('counts npm packages a lockfile without licenses leaves unchecked, next to Composer findings', function (int $unlicensedCount, ?string $expectedMessage) {
+    $npmPackages = [licensedPackage('licensed', ['GPL-3.0-only'])];
+
+    for ($index = 0; $index < $unlicensedCount; $index++) {
+        $npmPackages[] = licensedPackage('bare-'.$index, []);
+    }
+
+    $result = licensesResultWithoutJavascriptLicenses([licensedPackage('vendor/none', [])], $npmPackages);
+
+    expect(array_map(static fn ($finding): string => $finding->subject.': '.$finding->message, $result->findings))->toBe(array_values(array_filter([
+        'vendor/none: No license declared.',
+        $expectedMessage === null ? null : 'yarn.lock: '.$expectedMessage,
+        'licensed: Strong copyleft license: GPL-3.0-only.',
+    ])));
+})->with([
+    'none' => [0, null],
+    'one' => [1, '1 package from yarn.lock has no license data: the lockfile does not record licenses.'],
+    'three' => [3, '3 packages from yarn.lock have no license data: the lockfile does not record licenses.'],
+]);
+
+it('keeps the first of two locked copies and every package after a skipped dev dependency', function () {
+    $result = licensesResult([
+        licensedPackage('vendor/tool', ['GPL-3.0-only'], isDevelopmentDependency: true),
+        licensedPackage('vendor/lib', ['MIT']),
+        licensedPackage('vendor/lib', ['GPL-3.0-only']),
+        licensedPackage('a/b', ['MIT'], version: '12.0'),
+        licensedPackage('a/b1', ['AGPL-3.0-only'], version: '2.0'),
+    ]);
+
+    expect(array_map(static fn ($finding): string => $finding->subject, $result->findings))->toBe(['a/b1']);
+});

@@ -131,3 +131,51 @@ it('puts the package, locked version and target major in details', function () {
 
     expect($result->findings[0]->details)->toBe(['package' => 'acme/widget', 'lockedVersion' => 'v1.3.0', 'targetMajor' => 13]);
 });
+
+/**
+ * Runs the check for a Laravel 12 project whose direct dependencies have the
+ * given Packagist releases, and returns subject, status and message per finding.
+ *
+ * @param  array<string, list<array{version: string, require: array<string, string>}>>  $releasesByPackage
+ * @return list<array{string, FindingStatusEnum, string, string|null}>
+ */
+function blockerFindings(array $releasesByPackage): array
+{
+    $documents = [];
+    $packages = [new LockedPackageData('laravel/framework', 'v12.0.0', true, false)];
+
+    foreach ($releasesByPackage as $name => $releases) {
+        $documents['https://repo.packagist.org/p2/'.$name.'.json'] = ['packages' => [$name => $releases]];
+        $packages[] = new LockedPackageData($name, 'v1.0.0', true, false);
+    }
+
+    $result = blockerCheck($documents)->run(new ProjectSnapshotData('8.3.0.0', 'v12.0.0', $packages, [], null), ExcubiaConfigurationData::defaults());
+
+    return array_map(static fn ($finding): array => [$finding->subject, $finding->status, $finding->message, $finding->evidenceUrl], $result->findings);
+}
+
+it('keeps checking after a package without Laravel and after a pre-release warning', function () {
+    expect(blockerFindings([
+        'symfony/console' => [release('symfony/console', 'v7.2.0', ['php' => '^8.2'])],
+        'acme/beta' => [
+            release('acme/beta', 'v1.0.0', ['illuminate/support' => '^12.0']),
+            release('acme/beta', 'v2.0.0-beta1', ['illuminate/support' => '^13.0']),
+        ],
+        'acme/widget' => [release('acme/widget', 'v1.0.0', ['illuminate/support' => '^12.0'])],
+    ]))->toBe([
+        ['acme/beta', FindingStatusEnum::Warn, 'Latest release does not allow Laravel 13.', 'https://packagist.org/packages/acme/beta'],
+        ['acme/widget', FindingStatusEnum::Fail, 'Latest release does not allow Laravel 13.', 'https://packagist.org/packages/acme/widget'],
+    ]);
+});
+
+it('leaves a package without any release alone', function () {
+    expect(blockerFindings(['acme/empty' => []]))->toBe([]);
+});
+
+it('judges the newest stable release whatever its v prefix and after a dev branch', function (array $releases) {
+    expect(blockerFindings(['acme/widget' => $releases]))->toBe([]);
+})->with([
+    'dev branch first' => [[release('acme/widget', 'dev-main', ['illuminate/support' => '^12.0|^13.0']), release('acme/widget', 'v1.0.0', ['illuminate/support' => '^12.0|^13.0'])]],
+    'unprefixed old after prefixed new' => [[release('acme/widget', 'v2.0.0', ['illuminate/support' => '^13.0']), release('acme/widget', '1.0.0', ['illuminate/support' => '^12.0'])]],
+    'prefixed new after unprefixed old' => [[release('acme/widget', '1.0.0', ['illuminate/support' => '^12.0']), release('acme/widget', 'v2.0.0', ['illuminate/support' => '^13.0'])]],
+]);

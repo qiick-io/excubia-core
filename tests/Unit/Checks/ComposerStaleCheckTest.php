@@ -119,3 +119,55 @@ it('puts the package and locked version in details', function () {
 
     expect($result->findings[0]->details)->toBe(['package' => 'jenssegers/agent', 'lockedVersion' => 'v2.6.3']);
 });
+
+/**
+ * @param  list<array{string, string}>  $versions  version and release time pairs, without a source
+ */
+function staleVersionsMetadata(string $name, array $versions): array
+{
+    return ['packages' => [$name => array_map(static fn (array $version): array => ['version' => $version[0], 'time' => $version[1]], $versions)]];
+}
+
+it('keeps checking after an archived repository and names the stale limit', function () {
+    $result = staleCheck([
+        'https://repo.packagist.org/p2/old/pkg.json' => metadata('old/pkg', 'v1.2.0', '2026-09-01T00:00:00+00:00', 'https://github.com/old/pkg.git'),
+        'https://api.github.com/repos/old/pkg' => ['full_name' => 'old/pkg', 'archived' => true, 'pushed_at' => '2026-09-01T00:00:00Z'],
+        'https://repo.packagist.org/p2/quiet/pkg.json' => staleVersionsMetadata('quiet/pkg', [['v1.0.0', '2020-01-01T00:00:00+00:00']]),
+    ])->run(new ProjectSnapshotData(null, null, [
+        new LockedPackageData('old/pkg', 'v1.2.0', true, false),
+        new LockedPackageData('quiet/pkg', 'v1.0.0', true, false),
+    ], [], null), ExcubiaConfigurationData::defaults());
+
+    expect(array_map(static fn ($finding): array => [$finding->message, $finding->evidenceUrl], $result->findings))->toBe([
+        ['The GitHub repository is archived.', 'https://packagist.org/packages/old/pkg'],
+        ['No release for more than 24 months.', 'https://packagist.org/packages/quiet/pkg'],
+    ]);
+});
+
+it('calls a release stale only when it is older than the limit', function (string $releasedAt, int $expectedFindings) {
+    $result = staleCheck([
+        'https://repo.packagist.org/p2/edge/pkg.json' => staleVersionsMetadata('edge/pkg', [['v1.0.0', $releasedAt]]),
+    ])->run(new ProjectSnapshotData(null, null, [
+        new LockedPackageData('edge/pkg', 'v1.0.0', true, false),
+    ], [], null), ExcubiaConfigurationData::defaults());
+
+    expect($result->findings)->toHaveCount($expectedFindings);
+})->with([
+    'exactly 24 months' => ['2024-10-31T00:00:00+00:00', 0],
+    'one second more' => ['2024-10-30T23:59:59+00:00', 1],
+]);
+
+it('picks the newest tagged release whatever its v prefix and skips dev branches', function (array $versions, int $expectedFindings) {
+    $result = staleCheck([
+        'https://repo.packagist.org/p2/edge/pkg.json' => staleVersionsMetadata('edge/pkg', $versions),
+    ])->run(new ProjectSnapshotData(null, null, [
+        new LockedPackageData('edge/pkg', 'v1.0.0', true, false),
+    ], [], null), ExcubiaConfigurationData::defaults());
+
+    expect($result->findings)->toHaveCount($expectedFindings);
+})->with([
+    'only a dev branch' => [[['dev-main', '2020-01-01T00:00:00+00:00']], 0],
+    'dev branch before an old release' => [[['dev-main', '2026-10-01T00:00:00+00:00'], ['v1.0.0', '2020-01-01T00:00:00+00:00']], 1],
+    'unprefixed old after prefixed new' => [[['v2.0.0', '2026-09-01T00:00:00+00:00'], ['1.0.0', '2020-01-01T00:00:00+00:00']], 0],
+    'prefixed new after unprefixed old' => [[['1.0.0', '2020-01-01T00:00:00+00:00'], ['v2.0.0', '2026-09-01T00:00:00+00:00']], 0],
+]);
