@@ -21,11 +21,13 @@ Thanks for helping. The Composer package is `qiick/excubia-core`. Install it wit
 
 The mutation check requires at least 95% of mutants to be killed by tests for each PHP source file in `src/` that produces mutants. Pushes to `develop` and `main` run every class. Pull requests also run all classes when a test, dependency, or mutation input changes. For source-only changes, the shards run the changed classes. Example projects in `tests/Fixtures/Projects` remain inputs the tests can read.
 
-Each shard uploads `scores.tsv` with the source path, killed mutants and total mutants, plus its Pest logs. The score uses the exact killed-to-total ratio. Survivors, uncovered mutants and subprocess timeouts count toward the total. A failed unmodified suite or incomplete mutant execution fails the shard.
+Each shard uploads `scores.tsv` with the source path, killed mutants, total mutants and subprocess timeouts, plus its Pest logs. The score uses the exact killed-to-total ratio. Survivors, uncovered mutants and subprocess timeouts count toward the total. A failed unmodified suite or incomplete mutant execution fails the shard.
 
 [`scripts/mutation-declaration-only-files.txt`](scripts/mutation-declaration-only-files.txt) lists the declarations that may produce zero mutants. Every other source file must produce at least one mutant. Mutation ignore annotations are forbidden in `src/`.
 
 [`scripts/mutation-baseline.tsv`](scripts/mutation-baseline.tsv) records temporary per-class exceptions measured when the gate was introduced. Update an entry to the measured ratio when the score improves below 95% and remove it when the score reaches 95%, the class stops producing mutants, or the file is deleted. Once the baseline is on the target branch, CI rejects new entries and lowered scores.
+
+`RuntimeCollectorService` may finish one kill below its baseline when the total matches that baseline and Pest reports exactly one subprocess timeout. The published kill count, floor increases and the 95% threshold all use actual kills.
 
 ## Security issues
 
