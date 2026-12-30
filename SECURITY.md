@@ -6,7 +6,7 @@ Security fixes follow the support policy in [`docs/VERSIONING.md`](docs/VERSIONI
 
 | Version | Security fixes | Supported until |
 | --- | --- | --- |
-| Current stable major, latest minor (from `1.0.0`) | Yes, as a patch release. | 6 months after the next major version ships |
+| Current stable major, latest minor (from `1.0.0`) | Yes, as a patch release. | Up to six months after the next major version ships, subject to the Laravel support cap below |
 | Latest `0.x` minor | Fixes ship in the latest minor. | Release of `1.0.0` |
 | Latest pre-release | Fixes ship in the next pre-release or stable release. | No separate support period |
 | Older stable majors, superseded minors and pre-releases, and `develop` builds | Upgrade to the latest pre-release or a supported stable release. | Ended |
