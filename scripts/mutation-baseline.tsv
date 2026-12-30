@@ -78,5 +78,5 @@ src/Services/RuntimeSamplerService.php	2	3
 src/Services/ServerMetricsService.php	64	78
 src/Services/ServerResourcesService.php	178	228
 src/Services/SpdxExpressionService.php	102	162
-src/Services/SymfonyHttpClientService.php	261	383
+src/Services/SymfonyHttpClientService.php	263	383
 src/Services/UpgradePlanService.php	189	209
