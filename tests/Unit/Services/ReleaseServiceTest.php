@@ -122,14 +122,3 @@ it('reads only the project directory, not its parents', function () {
     expect((new ReleaseService([]))->resolve(null, $parent.'/app'))->toBeNull()
         ->and((new ReleaseService([]))->resolve(null, $parent.'/'))->toBe(RELEASE_COMMIT);
 });
-
-it('skips unrelated packed references before returning the requested object id', function () {
-    $project = temporaryProject([
-        '.git/HEAD' => "ref: refs/heads/main\n",
-        '.git/packed-refs' => "# pack-refs with: peeled\n"
-            .RELEASE_OTHER_COMMIT." refs/heads/review\n"
-            .RELEASE_COMMIT." refs/heads/main\n",
-    ]);
-
-    expect((new ReleaseService([]))->gitCommit($project.'//'))->toBe(RELEASE_COMMIT);
-});

@@ -8,6 +8,8 @@ use Qiick\Excubia\Services\ResponseCacheService;
 it('treats malformed cache entries as offline misses', function (string $contents) {
     $key = 'test-response';
     $entry = hash('sha256', $key).'.json';
+    $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+    $contents = str_replace('<now>', $now->format(DATE_ATOM), $contents);
     $directory = temporaryProject([$entry => $contents]);
     $cache = new ResponseCacheService($directory, 24, true, false);
 
@@ -19,7 +21,7 @@ it('treats malformed cache entries as offline misses', function (string $content
     'scalar JSON' => ['1'],
     'missing timestamp' => ['{"body":{"cached":true}}'],
     'invalid timestamp' => ['{"storedAt":"yesterday","body":{"cached":true}}'],
-    'scalar body' => ['{"storedAt":"2026-10-31T12:00:00+00:00","body":42}'],
+    'scalar body' => ['{"storedAt":"<now>","body":42}'],
 ]);
 
 it('uses hours for expiration and preserves the exact timestamp on a cache hit', function (int $ageInSeconds, bool $isFresh) {

@@ -7,6 +7,7 @@ use Qiick\Excubia\Console\PushCommand;
 use Qiick\Excubia\Exceptions\DataSourceUnavailableException;
 use Qiick\Excubia\Laravel\ExcubiaPushCommand;
 use Qiick\Excubia\Tests\Support\FakeHttpClient;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Tester\CommandTester;
 
@@ -245,4 +246,20 @@ it('pushes a deploy using an alternate config when the environment values are bl
         ->and($client->postedPayloads[0]['report']['release'])->toBe('test-deploy')
         ->and($client->postedPayloads[0]['report']['deployedAt'])->toBe('2026-11-02T08:00:00Z')
         ->and($tester->getDisplay())->toBe('Deploy marker and report sent to excubia-app (batch '.$client->postedPayloads[0]['batchId'].").\n");
+});
+
+it('uses ordinary non-strict pushes when the shared command receives no options', function () {
+    $project = temporaryProject([
+        'composer.json' => '{"require":{"php":"^8.1"}}',
+        'composer.lock' => '{"packages":[]}',
+        'excubia.json' => '{"cache":{"directory":"cache"},"release":"test-release"}',
+    ]);
+    $client = new FakeHttpClient([PUSH_ENDPOINT => ['stored' => true]]);
+    $command = new PushCommand($client, new DateTimeImmutable('2026-11-02T08:00:00Z'), appEnvironment());
+    $output = new BufferedOutput;
+
+    expect($command->runWithOptions($project, [], $output))->toBe(0)
+        ->and($client->postedPayloads[0]['report'])->not->toHaveKey('deployedAt')
+        ->and(array_column($client->postedPayloads[0]['report']['checks'], 'status', 'checkId')['php-eol'])->toBe('skipped')
+        ->and($output->fetch())->toBe('Report sent to excubia-app (batch '.$client->postedPayloads[0]['batchId'].").\n");
 });

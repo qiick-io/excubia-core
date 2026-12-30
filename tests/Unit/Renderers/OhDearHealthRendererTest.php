@@ -70,10 +70,10 @@ it('maps pass, warn, fail and skipped to the Oh Dear statuses', function () use 
         ->and($payload['checkResults'][3]['notificationMessage'])->toBe('Skipped: the check does not apply to this project.');
 });
 
-it('names the skip reason and caps the listed subjects', function () use ($finishedAt) {
+it('names the skip reason and caps the listed subjects', function (int $problemCount, string $suffix) use ($finishedAt) {
     $findings = [];
 
-    foreach (range(1, 7) as $number) {
+    foreach (range(1, $problemCount) as $number) {
         $findings[] = healthFinding('composer-abandoned', FindingStatusEnum::Warn, SeverityEnum::Medium, 'vendor/package-'.$number);
     }
 
@@ -85,10 +85,13 @@ it('names the skip reason and caps the listed subjects', function () use ($finis
 
     $checkResults = ohDearPayload((new OhDearHealthRenderer($finishedAt))->render($report))['checkResults'];
 
-    expect($checkResults[0]['notificationMessage'])->toEndWith('vendor/package-5 and 2 more.')
+    expect($checkResults[0]['notificationMessage'])->toEndWith($suffix)
         ->and($checkResults[1]['notificationMessage'])->toBe('Skipped: a data source did not respond.')
         ->and($checkResults[2]['notificationMessage'])->toBe('Skipped: no cached data for an offline run.');
-});
+})->with([
+    'one hidden subject' => [6, 'vendor/package-5 and 1 more.'],
+    'two hidden subjects' => [7, 'vendor/package-5 and 2 more.'],
+]);
 
 it('never copies finding text, so paths and hostnames stay out', function () use ($finishedAt) {
     $report = new HealthReportData([
