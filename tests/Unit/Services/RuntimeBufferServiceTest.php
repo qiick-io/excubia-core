@@ -205,19 +205,24 @@ it('skips lines whose AI usage count is not a number or null', function () {
 });
 
 it('keeps a claimed batch and its id until it is deleted', function () {
-    $buffer = new RuntimeBufferService(temporaryProject([]), 65536);
-    $buffer->append([bufferedAggregate('home')]);
-    $first = $buffer->claimBatches();
+    $batchId = '12345678-1234-4234-8234-123456789abc';
+    // An unsent batch from a previous run has a fixed microsecond sequence.
+    $name = 'batch-00001700000000000000-'.$batchId.'.ndjson';
+    $directory = temporaryProject([$name => json_encode(bufferedAggregate('home'), JSON_THROW_ON_ERROR)."\n"]);
+    $buffer = new RuntimeBufferService($directory, 65536);
+    $first = ['batchId' => $batchId, 'path' => $directory.'/'.$name];
+
+    expect($buffer->claimBatches())->toBe([$first]);
 
     $buffer->append([bufferedAggregate('later')]);
     $second = $buffer->claimBatches();
 
     expect($second)->toHaveCount(2)
-        ->and($second[0])->toBe($first[0])
-        ->and($second[1]['batchId'])->not->toBe($first[0]['batchId']);
+        ->and($second[0])->toBe($first)
+        ->and($second[1]['batchId'])->not->toBe($first['batchId']);
 
-    $buffer->delete($first[0]['path']);
-    $buffer->delete($first[0]['path']);
+    $buffer->delete($first['path']);
+    $buffer->delete($first['path']);
 
     expect($buffer->claimBatches())->toBe([$second[1]]);
 });
