@@ -51,3 +51,15 @@ it('rejects an unknown check id', function () {
     expect(fn () => $registry->healthChecksFor(['missing'], null))
         ->toThrow(InvalidConfigurationException::class, 'Unknown check id [missing].');
 });
+
+it('refuses a check id registered twice', function () {
+    expect(fn () => new HealthCheckRegistry([fakeCheck('first'), fakeCheck('twin'), fakeCheck('twin')]))
+        ->toThrow(LogicException::class, 'Health check id [twin] is registered twice.');
+});
+
+it('rejects an unknown skipped check id and a check id given twice', function () {
+    $registry = new HealthCheckRegistry([fakeCheck('first'), fakeCheck('second')]);
+
+    expect(fn () => $registry->healthChecksFor(null, ['missing']))->toThrow(InvalidConfigurationException::class, 'Unknown check id [missing].')
+        ->and(fn () => $registry->healthChecksFor(['first', 'first'], null))->toThrow(InvalidConfigurationException::class, 'Check id [first] was given more than once.');
+});
