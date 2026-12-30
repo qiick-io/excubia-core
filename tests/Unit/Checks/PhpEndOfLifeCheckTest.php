@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Qiick\Excubia\Checks\PhpEndOfLifeCheck;
+use Qiick\Excubia\Data\CheckResultData;
 use Qiick\Excubia\Data\ExcubiaConfigurationData;
 use Qiick\Excubia\Data\ProjectSnapshotData;
 use Qiick\Excubia\Enums\FindingStatusEnum;
@@ -90,7 +91,7 @@ it('puts the matched cycle and its support end dates in details', function () {
  *
  * @param  list<array<string, mixed>>  $cycles
  */
-function phpEndOfLifeForCycles(array $cycles, string $phpVersion = '8.2.10'): Qiick\Excubia\Data\CheckResultData
+function phpEndOfLifeForCycles(array $cycles, string $phpVersion = '8.2.10'): CheckResultData
 {
     $check = new PhpEndOfLifeCheck(
         new EndOfLifeApiService(new FakeHttpClient(['https://endoflife.date/api/php.json' => $cycles]), new ResponseCacheService(null, 24, false, true)),

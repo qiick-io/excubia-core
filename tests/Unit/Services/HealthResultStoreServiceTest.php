@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Qiick\Excubia\Exceptions\InvalidConfigurationException;
 use Qiick\Excubia\Services\HealthResultStoreService;
 
 it('writes the payload and reads it back', function () {
@@ -144,14 +145,14 @@ it('refuses a result directory that cannot be created', function () {
     $root = temporaryProject(['storage' => 'a file, not a directory']);
 
     expect(fn () => withoutHealthStoreWarnings(fn () => (new HealthResultStoreService($root.'/storage/excubia/health.json'))->write('{}')))
-        ->toThrow(Qiick\Excubia\Exceptions\InvalidConfigurationException::class, 'The health result directory could not be created.');
+        ->toThrow(InvalidConfigurationException::class, 'The health result directory could not be created.');
 });
 
 it('removes the temporary file when the result cannot replace the old one', function () {
     $root = temporaryProject(['excubia/health.json/keep' => 'a directory where the result should go']);
 
     expect(fn () => withoutHealthStoreWarnings(fn () => (new HealthResultStoreService($root.'/excubia/health.json'))->write('{}')))
-        ->toThrow(Qiick\Excubia\Exceptions\InvalidConfigurationException::class, 'The health result could not be stored.')
+        ->toThrow(InvalidConfigurationException::class, 'The health result could not be stored.')
         ->and(glob($root.'/excubia/*.tmp'))->toBe([]);
 });
 

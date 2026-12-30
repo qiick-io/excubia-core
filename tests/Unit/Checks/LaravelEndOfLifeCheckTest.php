@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Qiick\Excubia\Checks\LaravelEndOfLifeCheck;
+use Qiick\Excubia\Data\CheckResultData;
 use Qiick\Excubia\Data\ExcubiaConfigurationData;
 use Qiick\Excubia\Data\ProjectSnapshotData;
 use Qiick\Excubia\Enums\FindingStatusEnum;
@@ -83,7 +84,7 @@ it('puts the matched cycle and its support end dates in details', function () {
  * Runs the check for Laravel 11 against one cycle on 2026-10-31, given as a
  * date with a time of day so the check must truncate it to midnight UTC.
  */
-function laravelEndOfLifeForCycle(?string $securitySupportEndsOn, ?string $activeSupportEndsOn, string $lockedVersion = 'v11.2.0'): Qiick\Excubia\Data\CheckResultData
+function laravelEndOfLifeForCycle(?string $securitySupportEndsOn, ?string $activeSupportEndsOn, string $lockedVersion = 'v11.2.0'): CheckResultData
 {
     $client = new FakeHttpClient([
         'https://endoflife.date/api/laravel.json' => [

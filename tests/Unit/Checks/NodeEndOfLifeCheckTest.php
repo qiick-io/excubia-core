@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Qiick\Excubia\Checks\NodeEndOfLifeCheck;
+use Qiick\Excubia\Data\CheckResultData;
 use Qiick\Excubia\Data\ExcubiaConfigurationData;
 use Qiick\Excubia\Data\ProjectSnapshotData;
 use Qiick\Excubia\Enums\FindingStatusEnum;
@@ -88,7 +89,7 @@ it('puts the matched cycle and its support end dates in details', function () {
  *
  * @param  list<array<string, mixed>>  $cycles
  */
-function nodeEndOfLifeForCycles(array $cycles, ?string $declaration = '20'): Qiick\Excubia\Data\CheckResultData
+function nodeEndOfLifeForCycles(array $cycles, ?string $declaration = '20'): CheckResultData
 {
     $check = new NodeEndOfLifeCheck(
         new EndOfLifeApiService(new FakeHttpClient(['https://endoflife.date/api/nodejs.json' => $cycles]), new ResponseCacheService(null, 24, false, true)),
