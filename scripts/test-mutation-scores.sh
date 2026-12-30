@@ -25,8 +25,8 @@ printf 'src/Third.php\n' > "$declaration_only_files"
 printf 'src/First.php\t7\t8\t0\nsrc/Second.php\t19\t20\t0\nsrc/Third.php\t0\t0\t0\n' > "$scores"
 assert_result 0 'Initial evidence matches the exception and the other classes pass'
 
-printf 'src/First.php\t7\t8\n' > "$scores"
-assert_result 1 'A measured row must include the timeout count'
+printf 'src/First.php\t7\t8\t0\textra\n' > "$scores"
+assert_result 1 'A measured row must contain exactly four columns'
 
 printf 'src/First.php\t7\t8\t2\n' > "$scores"
 assert_result 1 'Kills and timeouts cannot exceed the total'
