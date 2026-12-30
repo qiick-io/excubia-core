@@ -28,8 +28,7 @@ use Symfony\Component\Console\Output\OutputInterface;
  * Exit codes: 0 sent (whatever the findings), 2 configuration error,
  * 3 the app rejected the token or did not accept the report, or, with
  * `--strict`, a data source failure skipped a check (nothing is sent).
- * `EXCUBIA_APP_URL` / `EXCUBIA_APP_TOKEN` win over the `app` keys of
- * `excubia.json`, so CI can override a committed file.
+ * `EXCUBIA_APP_TOKEN` requires a destination set with `EXCUBIA_APP_URL`.
  * `--deploy` marks the report as a deploy: it carries `deployedAt` (the
  * push time) next to its `release`, so the app can draw a deploy marker.
  *
@@ -109,12 +108,8 @@ final class PushCommand extends Command
                 CheckCommand::writeError($output, 'No release identifier was found, so the deploy marker has none. Set EXCUBIA_RELEASE or release in excubia.json.');
             }
 
-            $batchId = (new ReportPushService($checkCommand->httpClient($output)))->push(
-                $report,
-                $this->environmentValue('EXCUBIA_APP_URL') ?? $scan['configuration']->appUrl,
-                $this->environmentValue('EXCUBIA_APP_TOKEN') ?? $scan['configuration']->appToken,
-                $now,
-            );
+            $destination = ReportPushService::resolveDestination($scan['configuration'], $this->environment);
+            $batchId = (new ReportPushService($checkCommand->httpClient($output)))->push($report, $destination['url'], $destination['token'], $now);
         } catch (InvalidConfigurationException|LockfileNotFoundException $exception) {
             CheckCommand::writeError($output, $exception->getMessage());
 
@@ -128,17 +123,5 @@ final class PushCommand extends Command
         $output->writeln(($isDeploy ? 'Deploy marker and report' : 'Report').' sent to excubia-app (batch '.$batchId.').');
 
         return self::SUCCESS;
-    }
-
-    /** @internal */
-    private function environmentValue(string $name): ?string
-    {
-        $value = $this->environment !== null ? ($this->environment[$name] ?? null) : getenv($name);
-
-        if (! is_string($value) || $value === '') {
-            return null;
-        }
-
-        return $value;
     }
 }

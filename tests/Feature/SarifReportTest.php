@@ -113,6 +113,16 @@ it('matches the SARIF snapshots of the outdated and healthy fixtures', function 
         ->toBe(file_get_contents(dirname(__DIR__).'/Fixtures/Reports/'.$fixture.'.sarif'));
 })->with(['outdated-laravel-10', 'healthy-laravel-13']);
 
+it('omits evidence URLs built from package names with display punctuation', function () {
+    $packageName = 'vendor/<sample>[docs]';
+    $finding = new FindingData('composer-abandoned', SeverityEnum::Medium, FindingStatusEnum::Warn, $packageName, 'Package is abandoned.', 'Review alternatives.', 'https://packagist.org/packages/'.$packageName);
+    $report = new HealthReportData([CheckResultData::fromFindings('composer-abandoned', 'Abandoned packages', [$finding])], []);
+    $result = (new SarifRenderer)->toArray($report)['runs'][0]['results'][0];
+
+    expect($result['message']['text'])->toStartWith('vendor/&lt;sample&gt;\[docs\]:')
+        ->and($result['properties'])->not->toHaveKey('evidenceUrl');
+});
+
 it('keeps the exit codes and --fail-on of the other formats', function () {
     expect(sarifCheck('outdated-laravel-10')['exitCode'])->toBe(1)
         ->and(sarifCheck('outdated-laravel-10', ['--fail-on' => 'none'])['exitCode'])->toBe(0)

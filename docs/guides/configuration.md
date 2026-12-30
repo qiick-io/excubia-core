@@ -9,7 +9,7 @@ Excubia reads one optional file, `excubia.json`, at the root of the scanned proj
 
 ## Full example
 
-Every key with its default value, except `$schema`, `ignore` and `app`, which have no default:
+The example shows the defaults and includes `$schema` and an example `ignore` rule. To enable push, set `EXCUBIA_APP_URL` and `EXCUBIA_APP_TOKEN` together in the process environment.
 
 ```json
 {
@@ -46,7 +46,6 @@ Every key with its default value, except `$schema`, `ignore` and `app`, which ha
   ],
   "cache": { "directory": null, "ttlHours": 24 },
   "privacy": { "skipPackages": [] },
-  "app": { "url": "https://excubia.example.com" },
   "healthEndpoint": { "enabled": false, "path": "excubia/health" },
   "schedule": { "heartbeatMinutes": 15, "pushRuntimeMinutes": 15 },
   "runtime": {
@@ -249,7 +248,7 @@ The target of `excubia push`, `excubia:push` and `excubia:push-runtime`. See the
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `app` | object | | Your own `excubia-app`. |
-| `app.url` | string | — | Base URL of the app, for example `https://excubia.example.com`. HTTPS, or plain HTTP to `localhost`, `127.0.0.1` or `[::1]` only. `EXCUBIA_APP_URL` wins. |
+| `app.url` | string | — | Base URL of the app, for example `https://excubia.example.com`. HTTPS, or plain HTTP to `localhost`, `127.0.0.1` or `[::1]` only. Pair with `app.token` for file-based configuration. Set `EXCUBIA_APP_URL` whenever `EXCUBIA_APP_TOKEN` is set. |
 | `app.token` | string | — | Project push token from the app. `EXCUBIA_APP_TOKEN` wins. Prefer the environment variable so the token is not committed; `check`, `push`, `excubia:check`, `excubia:push` and `excubia:push-runtime` print a warning on stderr when it is set. |
 
 ## Health endpoint
@@ -373,7 +372,7 @@ Excubia reads these from the process environment (`getenv()`), never from Larave
 | Variable | Used by | Meaning |
 | --- | --- | --- |
 | `EXCUBIA_APP_URL` | `push`, `excubia:push`, `excubia:push-runtime` | Base URL of your `excubia-app`. Wins over `app.url`. |
-| `EXCUBIA_APP_TOKEN` | `push`, `excubia:push`, `excubia:push-runtime` | Project push token. Wins over `app.token`. Never printed, cached or written to a report. |
+| `EXCUBIA_APP_TOKEN` | `push`, `excubia:push`, `excubia:push-runtime` | Project push token. Wins over `app.token` and requires `EXCUBIA_APP_URL` in the same process environment. Never printed, cached or written to a report. |
 | `EXCUBIA_RELEASE` | `check`, `push`, their Artisan aliases, `excubia:push-runtime` | Release identifier. `release` in `excubia.json` wins; it wins over `GITHUB_SHA`, `CI_COMMIT_SHA`, `VERCEL_GIT_COMMIT_SHA`, `FORGE_DEPLOY_COMMIT`, `LARAVEL_CLOUD_COMMIT` ([release identifier](#release-identifier)). |
 | `EXCUBIA_SERVER_NAME` | `excubia:push-runtime` | Readable name of this server in `server` runtime aggregates (#162): 1 to 64 letters, digits, `.`, `_` or `-`. Wins over `runtime.server.name`. An invalid value is not an error: the server is sent as its hashed id and the command warns on stderr. |
 | `EXCUBIA_HEALTH_SECRET` | health endpoint | Secret expected in the `oh-dear-health-check-secret` header, at least 32 characters. Without it, or when it is shorter, the route is not registered. |

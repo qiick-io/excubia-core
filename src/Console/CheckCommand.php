@@ -457,7 +457,8 @@ final class CheckCommand extends Command
         }
 
         if ($outputFile === null) {
-            $output->write($rendered);
+            // Renderers own the formatting. Project text must never reach Symfony's tag formatter.
+            $output->write($rendered, false, OutputInterface::OUTPUT_RAW);
 
             return;
         }

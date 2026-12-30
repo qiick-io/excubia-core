@@ -378,6 +378,20 @@ it('exits 2 and keeps the data when no excubia-app is configured', function () {
         ->and(runtimeBatchFiles($this->app))->toHaveCount(1);
 });
 
+it('keeps the batch when an environment token has no environment URL', function () {
+    putenv('EXCUBIA_APP_URL=');
+    $client = new FakeHttpClient([]);
+    runtimePushProject($this->app, $client, ['app' => ['url' => 'https://file.example.test'], 'runtime' => ['enabled' => true]]);
+    recordOneRequest($this);
+
+    $this->artisan('excubia:push-runtime')
+        ->expectsOutputToContain('Set EXCUBIA_APP_URL when using EXCUBIA_APP_TOKEN')
+        ->assertExitCode(2);
+
+    expect($client->calls)->toBe(0)
+        ->and(runtimeBatchFiles($this->app))->toHaveCount(1);
+});
+
 it('reads the app keys from excubia.json when the environment has none', function () {
     putenv('EXCUBIA_APP_URL');
     putenv('EXCUBIA_APP_TOKEN');
