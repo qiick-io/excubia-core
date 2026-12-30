@@ -11,9 +11,8 @@ src/Checks/LaravelSchedulerHeartbeatCheck.php	25	27
 src/Checks/NpmOutdatedCheck.php	41	46
 src/Checks/PhpOpcacheCheck.php	52	56
 src/Configuration/ExcubiaConfigurationLoader.php	496	672
-src/Console/CheckCommand.php	132	185
+src/Console/CheckCommand.php	135	185
 src/Console/ClearCacheCommand.php	17	21
-src/Console/PushCommand.php	37	41
 src/Data/EnvExampleSyncConfigurationData.php	20	95
 src/Data/ExceptionConfigurationData.php	23	27
 src/Data/ExcubiaConfigurationData.php	278	352
@@ -47,7 +46,6 @@ src/Parsers/PackageLockParser.php	115	122
 src/Parsers/PnpmLockParser.php	138	148
 src/Parsers/YarnLockParser.php	165	176
 src/Registries/HealthCheckRegistry.php	39	42
-src/Renderers/MarkdownReportRenderer.php	56	59
 src/Renderers/SarifRenderer.php	93	133
 src/Services/CalendarDateService.php	18	21
 src/Services/ComposerConstraintService.php	60	70
@@ -62,7 +60,7 @@ src/Services/PackagistApiService.php	93	107
 src/Services/PhpRuntimeService.php	72	88
 src/Services/ProjectSnapshotService.php	236	332
 src/Services/ReleaseService.php	160	182
-src/Services/ReportPushService.php	132	160
+src/Services/ReportPushService.php	144	160
 src/Services/ResponseCacheService.php	274	545
 src/Services/RuntimeBufferService.php	368	585
 src/Services/ServerMetricsService.php	70	78
