@@ -17,6 +17,8 @@ With the package already constrained to `^1.0@rc`, run `composer update qiick/ex
 - HTTP response bodies are limited to 8 MiB after decoding. GET redirects follow RFC 3986, apply the HTTPS requirement at each hop (plain HTTP is allowed for loopback hosts), and drop `Authorization`, `Proxy-Authorization` and `Cookie` on a change of scheme, host or effective port. Use the final HTTPS URL if a data source requires credentials at a different origin.
 - The [exit-code contract](docs/CONTRACTS.md#exit-codes) uses the same numeric values and precedence as rc.6. A rejected cache directory or project input can now yield `2`. An oversized HTTP response or refused redirect can now surface as an upstream failure. `check` or `push` in strict mode can return `3` for such a failure, and a failed delivery can return `3` from the push commands. A finding at or above `--fail-on` still takes precedence over a strict-mode check failure. CI can keep its existing exit-code mapping and should handle `2` and `3` for these inputs.
 
+When `EXCUBIA_APP_TOKEN` is set, configure a non-blank `EXCUBIA_APP_URL` in the same process environment. A push attempt exits with code `2` before sending if that environment URL is missing or blank, even when `app.url` is set in `excubia.json`. Set both variables wherever you run pushes, including CI jobs and the Laravel scheduler.
+
 ### Runtime and exception data
 
 - Runtime cache aggregates now group by the first segment of the key, split on `:`, `.`, `_`, `-` or `/`. For example, `laravel_sessions` now reports `laravel`. Update saved filters and dashboards that use the old prefixes.
