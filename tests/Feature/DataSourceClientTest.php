@@ -752,3 +752,68 @@ function stopPhpServer(array $server): void
     fclose($server['pipes'][2]);
     proc_close($server['process']);
 }
+
+it('returns the upstream advisory response and announces a single-attempt post', function () {
+    $url = 'https://example.test/api/advisories';
+    $headers = ['Accept' => 'application/json'];
+    $payload = ['packages' => ['example/package']];
+    $upstream = new FakeHttpClient([$url => ['advisories' => []]]);
+    $notices = [];
+    $client = new NotifyingHttpClientService($upstream, function (string $notice) use (&$notices): void {
+        $notices[] = $notice;
+    });
+
+    expect($client->getJson($url, ['limit' => 5], $headers))->toBe(['advisories' => []])
+        ->and($upstream->lastQuery)->toBe(['limit' => 5])
+        ->and($upstream->lastHeaders)->toBe($headers)
+        ->and($client->postJsonOnce($url, $payload, $headers))->toBe(['advisories' => []])
+        ->and($upstream->postedPayloads)->toBe([$payload])
+        ->and($upstream->lastPostUrl)->toBe($url)
+        ->and($upstream->lastHeaders)->toBe($headers)
+        ->and($notices)->toBe(['GET '.$url, 'POST '.$url])
+        ->and($upstream->calls)->toBe(2);
+});
+
+it('skips malformed lifecycle rows and preserves typed fields in the rows that follow', function () {
+    $url = 'https://endoflife.date/api/nodejs.json';
+    $client = new FakeHttpClient([$url => [
+        'invalid row',
+        ['cycle' => 22],
+        ['cycle' => '24', 'releaseDate' => '2025-05-06', 'eol' => '2028-04-30', 'support' => '2026-10-20'],
+        ['cycle' => '25', 'releaseDate' => false, 'eol' => true, 'support' => 2026, 'lts' => 'yes'],
+        ['cycle' => '26', 'lts' => true],
+    ]]);
+    $service = new EndOfLifeApiService($client, cacheIn(temporaryProject([])));
+    $cycles = $service->cycles('nodejs');
+
+    expect(array_column($cycles, 'cycle'))->toBe(['24', '25', '26'])
+        ->and($cycles[0]->releaseDate)->toBe('2025-05-06')
+        ->and($cycles[0]->securitySupportEndsOn)->toBe('2028-04-30')
+        ->and($cycles[0]->activeSupportEndsOn)->toBe('2026-10-20')
+        ->and($cycles[0]->isLongTermSupport)->toBeFalse()
+        ->and($cycles[1]->releaseDate)->toBeNull()
+        ->and($cycles[1]->securitySupportEndsOn)->toBeNull()
+        ->and($cycles[1]->activeSupportEndsOn)->toBeNull()
+        ->and($cycles[1]->isLongTermSupport)->toBeFalse()
+        ->and($cycles[2]->isLongTermSupport)->toBeTrue()
+        ->and($client->requests)->toBe(['GET '.$url.' []']);
+});
+
+it('falls back to the requested GitHub repository name for partial data without sending an empty token', function (bool $hasEmptyToken) {
+    $previousToken = getenv('GITHUB_TOKEN');
+    $url = 'https://api.github.com/repos/example/package';
+    $client = new FakeHttpClient([$url => ['full_name' => 123, 'pushed_at' => false]]);
+    $service = new GitHubRepositoryApiService($client, cacheIn(temporaryProject([])));
+
+    try {
+        putenv($hasEmptyToken ? 'GITHUB_TOKEN=' : 'GITHUB_TOKEN');
+        $repository = $service->repository('example', 'package');
+
+        expect($repository->fullName)->toBe('example/package')
+            ->and($repository->pushedAt)->toBeNull()
+            ->and($repository->isArchived)->toBeFalse()
+            ->and($client->lastHeaders)->toBe([]);
+    } finally {
+        putenv($previousToken === false ? 'GITHUB_TOKEN' : 'GITHUB_TOKEN='.$previousToken);
+    }
+})->with(['empty token' => true, 'absent token' => false]);

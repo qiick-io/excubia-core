@@ -212,3 +212,21 @@ it('names the file that declares the node version', function () {
     file_put_contents($project.'/.nvmrc', "20\n");
     expect($service->nodeVersionManifest($project))->toBe('.nvmrc');
 });
+
+it('emits a message without trailing whitespace when the finding has no fix', function () {
+    $finding = new FindingData(
+        'laravel-cache',
+        SeverityEnum::High,
+        FindingStatusEnum::Fail,
+        'cache',
+        'The cache did not respond.',
+        '',
+        null,
+    );
+    $report = new HealthReportData([CheckResultData::fromFindings('laravel-cache', 'Cache', [$finding])], []);
+
+    $result = (new SarifRenderer)->toArray($report)['runs'][0]['results'][0];
+
+    expect($result['message'])->toBe(['text' => 'cache: The cache did not respond.'])
+        ->and($result['locations'][0]['physicalLocation']['artifactLocation']['uri'])->toBe('config/cache.php');
+});

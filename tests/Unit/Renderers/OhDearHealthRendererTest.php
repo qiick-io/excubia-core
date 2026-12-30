@@ -115,3 +115,21 @@ it('renders a crashed run and a missing result as one entry', function (string $
     'crashed' => ['renderCrashed', 'crashed'],
     'not run yet' => ['renderNotRunYet', 'skipped'],
 ]);
+
+it('counts all problems and lists each affected subject once', function () use ($finishedAt) {
+    $report = new HealthReportData([
+        CheckResultData::fromFindings('composer-advisories', 'Advisories – example', [
+            healthFinding('composer-advisories', FindingStatusEnum::Pass, SeverityEnum::Info, 'example/passed'),
+            healthFinding('composer-advisories', FindingStatusEnum::Warn, SeverityEnum::Medium, 'example/package'),
+            healthFinding('composer-advisories', FindingStatusEnum::Fail, SeverityEnum::High, 'example/package'),
+            healthFinding('composer-advisories', FindingStatusEnum::Warn, SeverityEnum::Low, 'example/other'),
+        ]),
+    ], []);
+    $json = (new OhDearHealthRenderer($finishedAt))->render($report);
+    $result = ohDearPayload($json)['checkResults'][0];
+
+    expect($result['notificationMessage'])->toBe('3 findings (highest severity: high): example/package, example/other.')
+        ->and($result['shortSummary'])->toBe('3 findings')
+        ->and($result['meta'])->toBe(['findingCount' => 3, 'highestSeverity' => 'high'])
+        ->and($json)->toContain('Advisories – example', 'example/package');
+});

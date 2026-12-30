@@ -243,3 +243,49 @@ it('documents the runtime envelope in push-schema.json and the payload in runtim
         ->and($envelope['properties']['runtime']['$ref'])->toEndWith('docs/runtime-schema.json')
         ->and($documentedTypes)->toBe(array_map(fn (RuntimeTypeEnum $type): string => $type->value, RuntimeTypeEnum::cases()));
 });
+
+it('accepts inclusive runtime limits and preserves explicit overrides', function () {
+    $runtime = new RuntimeConfigurationData(
+        isEnabled: true,
+        enabledTypes: ['request' => false],
+        sampleRates: ['request' => 0.0, 'job' => 1.0],
+        slowQueryThresholdMs: 0,
+        bufferMaxBytes: 4096,
+        duplicateQueryThreshold: 2,
+        serverName: str_repeat('a', 64),
+        healthCheckIds: ['laravel-cache'],
+        healthCheckBudgetMs: 1,
+        healthTotalBudgetMs: 1,
+    );
+
+    expect($runtime->isTypeEnabled(RuntimeTypeEnum::Request))->toBeFalse()
+        ->and($runtime->isTypeEnabled(RuntimeTypeEnum::Job))->toBeTrue()
+        ->and($runtime->sampleRate(RuntimeTypeEnum::Request))->toBe(0.0)
+        ->and($runtime->sampleRate(RuntimeTypeEnum::Job))->toBe(1.0)
+        ->and($runtime->isServerNameVariableInvalid)->toBeFalse()
+        ->and($runtime->healthCheckIds)->toBe(['laravel-cache'])
+        ->and($runtime->healthCheckBudgetMs)->toBe(1)
+        ->and($runtime->healthTotalBudgetMs)->toBe(1);
+});
+
+it('provides the defaults for direct runtime configuration', function () {
+    $runtime = new RuntimeConfigurationData;
+
+    expect($runtime->slowQueryThresholdMs)->toBe(1000)
+        ->and($runtime->duplicateQueryThreshold)->toBe(5)
+        ->and($runtime->bufferMaxBytes)->toBe(8_388_608)
+        ->and($runtime->ignoredCommands)->toBe(['schedule:run', 'schedule:work', 'queue:work', 'queue:listen', 'horizon*', 'tinker'])
+        ->and($runtime->healthCheckBudgetMs)->toBe(3000)
+        ->and($runtime->healthTotalBudgetMs)->toBe(15000)
+        ->and($runtime->healthCheckIds)->toBe([
+            'laravel-database',
+            'laravel-cache',
+            'laravel-storage',
+            'laravel-disk-space',
+            'laravel-queue-backlog',
+            'laravel-queue-workers',
+            'laravel-scheduler-heartbeat',
+            'laravel-redis-memory',
+            'laravel-maintenance-mode',
+        ]);
+});

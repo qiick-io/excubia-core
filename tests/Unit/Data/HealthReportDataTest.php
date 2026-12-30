@@ -140,3 +140,9 @@ it('rolls a check up to fail when any finding failed', function () {
 
     expect($result->status)->toBe(FindingStatusEnum::Fail);
 });
+
+it('provides no fix hint for a skipped check', function () {
+    $result = CheckResultData::skipped('php-eol', 'PHP end of life', 'php', 'No PHP version was found.');
+
+    expect($result->findings[0]->fixHint)->toBe('');
+});

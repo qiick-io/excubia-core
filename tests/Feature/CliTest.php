@@ -158,8 +158,53 @@ it('skips when offline and clears the cache directory from config', function () 
 
     $clear = new CommandTester(new ClearCacheCommand);
     expect($clear->execute(['path' => $project]))->toBe(0)
+        ->and($clear->getDisplay())->toBe("Cache cleared.\n")
         ->and(glob($cache.'/*.json'))->toBe([]);
 });
+
+it('clears the cache selected by an explicit config in the working project', function (?string $argument) {
+    $cacheFile = str_repeat('b', 64).'.json';
+    $project = temporaryProject([
+        'excubia.json' => '{"cache":{"directory":"default-cache"}}',
+        'alternate.json' => '{"cache":{"directory":"alternate-cache"}}',
+        'default-cache/'.$cacheFile => '{}',
+        'alternate-cache/'.$cacheFile => '{}',
+    ]);
+    $originalDirectory = getcwd();
+    $pathArguments = $argument === null ? [] : ['path' => $argument];
+
+    try {
+        chdir($project);
+        $tester = new CommandTester(new ClearCacheCommand);
+
+        expect($tester->execute($pathArguments + ['--config' => $project.'/alternate.json']))->toBe(0)
+            ->and($tester->getDisplay())->toBe("Cache cleared.\n")
+            ->and(is_file($project.'/alternate-cache/'.$cacheFile))->toBeFalse()
+            ->and(is_file($project.'/default-cache/'.$cacheFile))->toBeTrue();
+    } finally {
+        chdir($originalDirectory);
+    }
+})->with(['omitted path' => [null], 'empty path' => ['']]);
+
+it('reports an invalid cache-clear config on the available output stream', function (bool $hasSeparateOutput) {
+    $project = temporaryProject([
+        'broken.json' => '{"cache":{"ttlHours":-1}}',
+    ]);
+    $tester = new CommandTester(new ClearCacheCommand);
+    $exitCode = $tester->execute(
+        ['path' => $project, '--config' => $project.'/broken.json'],
+        ['capture_stderr_separately' => $hasSeparateOutput],
+    );
+
+    expect($exitCode)->toBe(2);
+
+    if ($hasSeparateOutput) {
+        expect($tester->getDisplay())->toBe('')
+            ->and($tester->getErrorOutput())->toBe("cache ttlHours must be zero or greater.\n");
+    } else {
+        expect($tester->getDisplay())->toBe("cache ttlHours must be zero or greater.\n");
+    }
+})->with(['separate stderr' => true, 'single stream' => false]);
 
 it('names the artisan alias and prints the banner and version', function () {
     expect((new ExcubiaCheckCommand)->getName())->toBe('excubia:check');
@@ -219,4 +264,38 @@ it('registers check, push, and cache:clear in the standalone binary', function (
 
     expect($exitCode)->toBe(0)
         ->and($commandNames)->toContain('check', 'push', 'cache:clear');
+});
+
+it('uses an alternate configuration and reports expired ignore rules on stderr', function () {
+    $project = temporaryProject([
+        'composer.json' => file_get_contents(outdatedProject().'/composer.json'),
+        'composer.lock' => file_get_contents(outdatedProject().'/composer.lock'),
+        'excubia.json' => '{"failOn":"none"}',
+        'alternate.json' => json_encode([
+            'failOn' => 'high',
+            'ignore' => [[
+                'checkId' => 'php-eol',
+                'subject' => 'php',
+                'reason' => 'Upgrade planned',
+                'until' => '2026-10-30',
+            ]],
+        ], JSON_THROW_ON_ERROR),
+    ]);
+    $tester = cliCheck(new FakeHttpClient([
+        'https://endoflife.date/api/php.json' => [
+            ['cycle' => '8.1', 'eol' => '2025-12-31'],
+            ['cycle' => '8.4', 'eol' => '2028-12-31'],
+        ],
+    ]));
+    $exitCode = $tester->execute([
+        'path' => $project,
+        '--config' => $project.'/alternate.json',
+        '--only' => 'php-eol',
+        '--format' => 'json',
+        '--no-cache' => true,
+    ], ['capture_stderr_separately' => true]);
+
+    expect($exitCode)->toBe(1)
+        ->and(json_decode($tester->getDisplay(), true, 512, JSON_THROW_ON_ERROR)['checks'][0]['status'])->toBe('fail')
+        ->and($tester->getErrorOutput())->toBe("Ignore rule for php-eol on php expired on 2026-10-30. The finding is active again. Reason was: Upgrade planned\n");
 });

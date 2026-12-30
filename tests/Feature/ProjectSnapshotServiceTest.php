@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Qiick\Excubia\Data\ExcubiaConfigurationData;
+use Qiick\Excubia\Data\ProjectSnapshotData;
 use Qiick\Excubia\Exceptions\InvalidConfigurationException;
 use Qiick\Excubia\Exceptions\LockfileNotFoundException;
 use Qiick\Excubia\Services\ProjectSnapshotService;
@@ -157,4 +158,12 @@ it('falls through to the lock platform when composer.json has no php constraint'
     $snapshot = (new ProjectSnapshotService)->snapshot($root, ExcubiaConfigurationData::defaults());
 
     expect($snapshot->phpVersion)->toBe('8.2.26.0');
+});
+
+it('does not imply a JavaScript lockfile when a snapshot omits the lockfile flag', function () {
+    $snapshot = new ProjectSnapshotData('8.4', 'v13.0.0', [], [], '22');
+
+    expect($snapshot->hasNpmLockfile)->toBeFalse()
+        ->and($snapshot->javascriptLockfileName())->toBeNull()
+        ->and($snapshot->nextLaravelMajor())->toBe(14);
 });
