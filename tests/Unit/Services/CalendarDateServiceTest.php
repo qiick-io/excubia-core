@@ -6,11 +6,18 @@ use Qiick\Excubia\Data\EndOfLifeCycleData;
 use Qiick\Excubia\Services\CalendarDateService;
 
 it('parses a plain UTC calendar date at midnight', function () {
-    $date = (new CalendarDateService)->parseUtcDate('2025-12-31');
+    $previousTimezone = date_default_timezone_get();
 
-    expect($date)->not->toBeNull()
-        ->and($date->format('Y-m-d H:i:s'))->toBe('2025-12-31 00:00:00')
-        ->and($date->getTimezone()->getName())->toBe('UTC');
+    try {
+        date_default_timezone_set('Asia/Kolkata');
+        $date = (new CalendarDateService)->parseUtcDate('2025-12-31');
+
+        expect($date)->not->toBeNull()
+            ->and($date->format('Y-m-d H:i:s'))->toBe('2025-12-31 00:00:00')
+            ->and($date->getTimezone()->getName())->toBe('UTC');
+    } finally {
+        date_default_timezone_set($previousTimezone);
+    }
 });
 
 it('returns null for a missing or invalid calendar date', function () {

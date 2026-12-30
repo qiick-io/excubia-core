@@ -340,3 +340,21 @@ function planMessages(ProjectSnapshotData $snapshot, array $findings): array
         (new UpgradePlanService)->plan($snapshot, $findings),
     );
 }
+
+it('trims source hints, deduplicates matching messages and keeps later step numbers consecutive', function () {
+    $snapshot = new ProjectSnapshotData('8.1.0', 'v10.48.22', [], [], null);
+    $findings = [
+        planFinding('composer-advisories', FindingStatusEnum::Fail, '  Upgrade the library.  ', 'vendor/library', 'ADVISORY-1'),
+        planFinding('php-eol', FindingStatusEnum::Fail, '  Upgrade PHP.  ', 'php'),
+        planFinding('php-eol', FindingStatusEnum::Fail, 'Upgrade PHP.', 'php'),
+        planFinding('laravel-eol', FindingStatusEnum::Fail, 'Upgrade Laravel.', 'laravel/framework'),
+        planFinding('composer-abandoned', FindingStatusEnum::Warn, '  replace with vendor/replacement.  ', 'vendor/old'),
+    ];
+
+    expect(planMessages($snapshot, $findings))->toBe([
+        '1. Upgrade the library.',
+        '2. Upgrade PHP.',
+        '3. Upgrade Laravel.',
+        '4. vendor/old is abandoned. Replace with vendor/replacement.',
+    ]);
+});

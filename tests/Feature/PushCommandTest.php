@@ -7,6 +7,7 @@ use Qiick\Excubia\Console\PushCommand;
 use Qiick\Excubia\Exceptions\DataSourceUnavailableException;
 use Qiick\Excubia\Laravel\ExcubiaPushCommand;
 use Qiick\Excubia\Tests\Support\FakeHttpClient;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Tester\CommandTester;
 
@@ -254,4 +255,36 @@ it('uses the selected config file instead of the default when pushing', function
     expect($tester->execute($input + ['--config' => $config], ['capture_stderr_separately' => true]))->toBe(3)
         ->and($tester->getErrorOutput())->toContain('The report was not sent.')
         ->and($client->postedPayloads)->toBe([]);
+});
+
+it('pushes a deploy using an alternate config when the environment values are blank', function () {
+    $endpoint = 'https://file.example.test/api/v1/reports';
+    $client = new FakeHttpClient([$endpoint => ['stored' => true]]);
+    ['tester' => $tester, 'input' => $input] = pushTester($client, ['EXCUBIA_APP_URL' => '', 'EXCUBIA_APP_TOKEN' => '']);
+    $config = $input['path'].'/alternate.json';
+    file_put_contents($config, '{"app":{"url":"https://file.example.test","token":"example-token"},"cache":{"directory":"cache"},"release":"test-deploy"}');
+
+    $exitCode = $tester->execute($input + ['--config' => $config, '--deploy' => true], ['capture_stderr_separately' => true]);
+
+    expect($exitCode)->toBe(0)
+        ->and($client->lastPostUrl)->toBe($endpoint)
+        ->and($client->postedPayloads[0]['report']['release'])->toBe('test-deploy')
+        ->and($client->postedPayloads[0]['report']['deployedAt'])->toBe('2026-11-02T08:00:00Z')
+        ->and($tester->getDisplay())->toBe('Deploy marker and report sent to excubia-app (batch '.$client->postedPayloads[0]['batchId'].").\n");
+});
+
+it('uses ordinary non-strict pushes when the shared command receives no options', function () {
+    $project = temporaryProject([
+        'composer.json' => '{"require":{"php":"^8.1"}}',
+        'composer.lock' => '{"packages":[]}',
+        'excubia.json' => '{"cache":{"directory":"cache"},"release":"test-release"}',
+    ]);
+    $client = new FakeHttpClient([PUSH_ENDPOINT => ['stored' => true]]);
+    $command = new PushCommand($client, new DateTimeImmutable('2026-11-02T08:00:00Z'), appEnvironment());
+    $output = new BufferedOutput;
+
+    expect($command->runWithOptions($project, [], $output))->toBe(0)
+        ->and($client->postedPayloads[0]['report'])->not->toHaveKey('deployedAt')
+        ->and(array_column($client->postedPayloads[0]['report']['checks'], 'status', 'checkId')['php-eol'])->toBe('skipped')
+        ->and($output->fetch())->toBe('Report sent to excubia-app (batch '.$client->postedPayloads[0]['batchId'].").\n");
 });
