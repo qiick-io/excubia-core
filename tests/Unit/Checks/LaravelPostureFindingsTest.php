@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Qiick\Excubia\Checks\LaravelApiTokensCheck;
 use Qiick\Excubia\Checks\LaravelBackupsCheck;
 use Qiick\Excubia\Checks\LaravelCashierCheck;
 use Qiick\Excubia\Checks\LaravelDatabaseCheck;
@@ -494,3 +495,89 @@ it('names each Cashier provider with its own fixes and documentation', function 
         ['other.webhook-route', 'No route reaches the webhook controller of Cashier: renewals, cancellations and failed payments never update your app.', $routeFix, null],
     ]);
 });
+
+/**
+ * @param  array<string, mixed>  $overrides
+ * @return array<string, mixed>
+ */
+function postureFindingsSanctum(array $overrides = []): array
+{
+    return [
+        'provider' => 'sanctum',
+        'expirationMinutes' => 60,
+        'hasStatefulWildcard' => false,
+        'isStatefulEmpty' => false,
+        'tokenCount' => 4,
+        'nonExpiringTokenCount' => 0,
+        'staleTokenCount' => 0,
+        'neverUsedTokenCount' => 0,
+        ...$overrides,
+    ];
+}
+
+/**
+ * @param  array<string, mixed>  $overrides
+ * @return array<string, mixed>
+ */
+function postureFindingsPassport(array $overrides = []): array
+{
+    return [
+        'provider' => 'passport',
+        'hasKeys' => true,
+        'isPrivateKeyTooOpen' => false,
+        'accessTokenLifetimeMinutes' => 30 * 24 * 60,
+        'refreshTokenLifetimeMinutes' => 366 * 24 * 60,
+        'personalAccessTokenLifetimeMinutes' => 366 * 24 * 60,
+        'personalAccessClientCount' => 1,
+        ...$overrides,
+    ];
+}
+
+/**
+ * @param  list<array<string, mixed>>  $apiTokens
+ * @return list<string>
+ */
+function postureFindingsApiTokenMessages(array $apiTokens): array
+{
+    $result = (new LaravelApiTokensCheck)->run(postureFindingsSnapshot(['apiTokens' => $apiTokens]), ExcubiaConfigurationData::defaults());
+
+    return array_map(static fn (FindingData $finding): string => $finding->message, $result->findings);
+}
+
+it('counts the Sanctum tokens without an expiry and the stale ones', function () {
+    expect(postureFindingsApiTokenMessages([
+        postureFindingsSanctum(['expirationMinutes' => null, 'nonExpiringTokenCount' => 1, 'staleTokenCount' => 1]),
+        postureFindingsSanctum(['expirationMinutes' => null, 'nonExpiringTokenCount' => 2, 'staleTokenCount' => 2, 'neverUsedTokenCount' => 1]),
+        postureFindingsSanctum(['expirationMinutes' => null, 'nonExpiringTokenCount' => null]),
+    ]))->toBe([
+        'Sanctum tokens never expire: sanctum.expiration is null, and 1 token has no expires_at. A leaked token works until it is revoked.',
+        '1 Sanctum token has not been used for 90 days or more (0 never used): forgotten tokens are credentials nobody watches.',
+        'Sanctum tokens never expire: sanctum.expiration is null, and 2 tokens have no expires_at. A leaked token works until it is revoked.',
+        '2 Sanctum tokens have not been used for 90 days or more (1 never used): forgotten tokens are credentials nobody watches.',
+        'Sanctum tokens never expire: sanctum.expiration is null. A leaked token works until it is revoked.',
+    ]);
+});
+
+it('summarises healthy Sanctum and Passport setups without a fix', function () {
+    $result = (new LaravelApiTokensCheck)->run(postureFindingsSnapshot(['apiTokens' => [
+        postureFindingsSanctum(),
+        postureFindingsPassport(),
+        postureFindingsPassport(['personalAccessClientCount' => 2, 'keySource' => 'environment']),
+    ]]), ExcubiaConfigurationData::defaults());
+
+    expect(array_map(static fn (FindingData $finding): array => [$finding->message, $finding->fixHint], $result->findings))->toBe([
+        ['Sanctum tokens expire after 60 minutes; 4 active.', ''],
+        ['Passport keys are in place and token lifetimes are bounded; 1 personal access client.', ''],
+        ['Passport keys are in place and token lifetimes are bounded; 2 personal access clients. Passport loads its keys from environment.', ''],
+    ]);
+});
+
+it('flags each Passport token lifetime just past its limit', function (string $lifetime, string $label) {
+    expect(postureFindingsApiTokenMessages([postureFindingsPassport([$lifetime => postureFindingsPassport()[$lifetime] + 1])]))->toBe([
+        'Passport '.$label.' live very long (access tokens over 30 days, refresh and personal access tokens over a year): a leaked token stays valid.',
+    ]);
+})->with([
+    'access' => ['accessTokenLifetimeMinutes', 'access tokens'],
+    'refresh' => ['refreshTokenLifetimeMinutes', 'refresh tokens'],
+    'personal access' => ['personalAccessTokenLifetimeMinutes', 'personal access tokens'],
+]);
