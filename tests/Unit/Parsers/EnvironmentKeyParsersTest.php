@@ -121,3 +121,9 @@ it('tells how to add each missing key to .env.example', function () {
 
     expect($result->findings[0]->fixHint)->toBe('Add MAIL_HOST= to .env.example (empty or with a safe example value), or add it to checks.env-example-sync.ignoreKeys.');
 });
+
+it('follows quoted .env.example values that start after a space or close at once', function () {
+    $contents = "QUOTED= \"line one\nINSIDE=not a key\nline three\"\nEMPTY=\"\"\nAFTER=1\n";
+
+    expect((new EnvironmentExampleParser)->keyNames($contents))->toBe(['AFTER', 'EMPTY', 'QUOTED']);
+});
