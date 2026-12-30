@@ -64,7 +64,7 @@ it('posts the envelope with the bearer token and exits 0', function () {
         ->and($payload['report']['generatedAt'])->toBe('2026-11-02T08:00:00Z')
         ->and($payload['report']['project'])->toBe(['php' => ['version' => '8.1.0', 'cycle' => null, 'securitySupportEndsOn' => null, 'activeSupportEndsOn' => null], 'laravel' => ['version' => 'v10.48.22', 'cycle' => null, 'securitySupportEndsOn' => null, 'activeSupportEndsOn' => null], 'node' => null])
         ->and(json_encode($payload, JSON_THROW_ON_ERROR))->not->toContain(PUSH_TOKEN)
-        ->and($tester->getDisplay())->toContain($payload['batchId'])
+        ->and($tester->getDisplay())->toBe('Report sent to excubia-app (batch '.$payload['batchId'].').'.PHP_EOL)
         ->and($tester->getDisplay())->not->toContain(PUSH_TOKEN);
 });
 
@@ -111,6 +111,20 @@ it('prints no token warning when the token comes from the environment only', fun
     expect($tester->execute($input, ['capture_stderr_separately' => true]))->toBe(0)
         ->and($tester->getErrorOutput())->not->toContain(CheckCommand::APP_TOKEN_IN_FILE_WARNING);
 });
+
+it('requires an environment destination when the token comes from the environment', function (array $environment) {
+    $client = new FakeHttpClient([]);
+    ['tester' => $tester, 'input' => $input] = pushTester($client, [...$environment, 'EXCUBIA_APP_TOKEN' => PUSH_TOKEN], ['url' => 'https://file.example.test']);
+
+    expect($tester->execute($input, ['capture_stderr_separately' => true]))->toBe(2)
+        ->and($tester->getErrorOutput())->toContain('Set EXCUBIA_APP_URL when using EXCUBIA_APP_TOKEN')
+        ->and($tester->getErrorOutput())->not->toContain(PUSH_TOKEN)
+        ->and($client->postedPayloads)->toBe([]);
+})->with([
+    'missing URL' => [[]],
+    'empty URL' => [['EXCUBIA_APP_URL' => '']],
+    'blank URL' => [['EXCUBIA_APP_URL' => '  ']],
+]);
 
 it('warns about app.token in excubia.json on check too, keeping the JSON report clean', function () {
     $fixture = dirname(__DIR__).'/Fixtures/Projects/outdated-laravel-10';
@@ -229,4 +243,15 @@ it('does not send and exits 3 with --strict when a data source failure skipped a
     expect($tester->execute($input))->toBe(0)
         ->and($client->postedPayloads)->toHaveCount(1)
         ->and(json_encode($client->postedPayloads[0]['report'], JSON_THROW_ON_ERROR))->toContain('"skipReason":"data-source-failure"');
+});
+
+it('uses the selected config file instead of the default when pushing', function () {
+    $client = new FakeHttpClient([PUSH_ENDPOINT => ['stored' => true]]);
+    ['tester' => $tester, 'input' => $input] = pushTester($client, appEnvironment());
+    $config = $input['path'].'/strict.json';
+    file_put_contents($config, '{"strict":true,"cache":{"directory":"cache"}}');
+
+    expect($tester->execute($input + ['--config' => $config], ['capture_stderr_separately' => true]))->toBe(3)
+        ->and($tester->getErrorOutput())->toContain('The report was not sent.')
+        ->and($client->postedPayloads)->toBe([]);
 });

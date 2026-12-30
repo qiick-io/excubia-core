@@ -5,14 +5,13 @@ In a Laravel 12 or 13 app, Excubia can send runtime aggregates to your own `excu
 ## Prerequisites
 
 - The package installed without `--dev`: `composer require qiick/excubia-core`.
-- An `excubia-app` URL and project token, set up as in [Push to excubia-app](./excubia-app.md#2-configure) (`EXCUBIA_APP_URL` / `EXCUBIA_APP_TOKEN` or `app` in `excubia.json`).
+- An `excubia-app` URL and project token. Set `EXCUBIA_APP_URL` and `EXCUBIA_APP_TOKEN` together in the scheduler's environment for the example below. See [Push to excubia-app](./excubia-app.md#2-configure).
 - The Laravel scheduler running: `* * * * * php artisan schedule:run` from cron, or `php artisan schedule:work`.
 
 ## 1. Turn it on
 
 ```json
 {
-  "app": { "url": "https://excubia.example.com" },
   "runtime": { "enabled": true }
 }
 ```

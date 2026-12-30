@@ -39,8 +39,8 @@ use Qiick\Excubia\Services\SymfonyHttpClientService;
  *
  * Exit codes: 0 sent (or nothing to send, or both opt-ins disabled),
  * 2 configuration error, 3 the app rejected the token, answered an error or
- * could not be reached. `EXCUBIA_APP_URL` / `EXCUBIA_APP_TOKEN` win over the
- * `app` keys of `excubia.json`, as for `excubia:push`.
+ * could not be reached. `EXCUBIA_APP_TOKEN` requires a destination set with
+ * `EXCUBIA_APP_URL`, as for `excubia:push`.
  *
  * When `runtime.server` is on (#149), each run first appends one `server`
  * sample of this machine to the runtime buffer, so it goes out in the same
@@ -111,8 +111,7 @@ final class ExcubiaPushRuntimeCommand extends Command
         }
 
         $pushService = new ReportPushService($this->httpClient());
-        $appUrl = self::environmentValue('EXCUBIA_APP_URL') ?? $configuration->appUrl;
-        $appToken = self::environmentValue('EXCUBIA_APP_TOKEN') ?? $configuration->appToken;
+        ['url' => $appUrl, 'token' => $appToken] = ReportPushService::resolveDestination($configuration);
         $sentAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
         $release = (new ReleaseService)->resolve($configuration->release);
         $environment = $this->laravel->environment();
@@ -286,13 +285,5 @@ final class ExcubiaPushRuntimeCommand extends Command
         $instance = $this->laravel->make($contract);
 
         return $instance instanceof $contract ? $instance : null;
-    }
-
-    /** @internal */
-    private static function environmentValue(string $name): ?string
-    {
-        $value = getenv($name);
-
-        return is_string($value) && $value !== '' ? $value : null;
     }
 }

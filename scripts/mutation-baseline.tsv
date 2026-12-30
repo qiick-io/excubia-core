@@ -11,9 +11,9 @@ src/Checks/LaravelSchedulerHeartbeatCheck.php	25	27
 src/Checks/NpmOutdatedCheck.php	41	46
 src/Checks/PhpOpcacheCheck.php	52	56
 src/Configuration/ExcubiaConfigurationLoader.php	493	672
-src/Console/CheckCommand.php	127	184
+src/Console/CheckCommand.php	132	185
 src/Console/ClearCacheCommand.php	6	21
-src/Console/PushCommand.php	41	53
+src/Console/PushCommand.php	37	41
 src/Data/CheckResultData.php	11	12
 src/Data/ComposerAdvisoryData.php	4	6
 src/Data/EnvExampleSyncConfigurationData.php	20	95
@@ -32,10 +32,10 @@ src/Enums/SeverityEnum.php	10	12
 src/Exceptions/DataSourceUnavailableException.php	1	3
 src/Exceptions/LockfileNotFoundException.php	5	9
 src/Laravel/ExceptionCollectorService.php	76	95
-src/Laravel/ExceptionPayloadService.php	193	296
+src/Laravel/ExceptionPayloadService.php	241	356
 src/Laravel/ExcubiaCheckCommand.php	26	50
 src/Laravel/ExcubiaPushCommand.php	3	12
-src/Laravel/ExcubiaPushRuntimeCommand.php	147	161
+src/Laravel/ExcubiaPushRuntimeCommand.php	143	156
 src/Laravel/HealthEndpointService.php	42	56
 src/Laravel/LaravelPostureService.php	789	1148
 src/Laravel/LaravelReportService.php	2	3
@@ -54,7 +54,7 @@ src/Parsers/YarnLockParser.php	165	176
 src/Registries/HealthCheckRegistry.php	39	42
 src/Renderers/MarkdownReportRenderer.php	56	59
 src/Renderers/OhDearHealthRenderer.php	74	84
-src/Renderers/SarifRenderer.php	87	126
+src/Renderers/SarifRenderer.php	93	133
 src/Services/CalendarDateService.php	16	21
 src/Services/ComposerConstraintService.php	60	70
 src/Services/DatabaseStatisticsService.php	86	105
@@ -71,7 +71,7 @@ src/Services/PackagistApiService.php	85	107
 src/Services/PhpRuntimeService.php	72	88
 src/Services/ProjectSnapshotService.php	234	332
 src/Services/ReleaseService.php	160	182
-src/Services/ReportPushService.php	116	144
+src/Services/ReportPushService.php	132	160
 src/Services/ResponseCacheService.php	267	545
 src/Services/RuntimeBufferService.php	368	585
 src/Services/RuntimeSamplerService.php	2	3

@@ -9,8 +9,8 @@ use Throwable;
 
 /**
  * Turns a captured exception into one exception group of
- * `docs/exception-schema.json`, and merges groups. Pure functions: nothing
- * here touches the container, the buffer or the network.
+ * `docs/exception-schema.json`, and merges groups. Query masking reads the
+ * connection configuration to apply the driver's SQL quoting rules.
  *
  * Masking (D17) runs before anything is written to the buffer: the message
  * is scrubbed, stack frames keep only a project-relative file, a line and a
@@ -28,6 +28,9 @@ final class ExceptionPayloadService
 {
     /** @internal */
     public const MAX_MESSAGE_LENGTH = 1000;
+
+    /** @internal */
+    private const MAX_MASK_INPUT_BYTES = 8192;
 
     /** @internal */
     public const MAX_FRAMES = 50;
@@ -90,9 +93,7 @@ final class ExceptionPayloadService
     ];
 
     /**
-     * Mask a message: user patterns first (they see the original text), then
-     * absolute paths, URL credentials, hosts and query strings, then the built-in
-     * masks; quoted literals too when the message carries SQL.
+     * Mask free-form exception text before it reaches a telemetry buffer.
      *
      * @param  list<string>  $extraPatterns  validated by ExceptionConfigurationData
      *
@@ -100,8 +101,59 @@ final class ExceptionPayloadService
      */
     public static function mask(string $message, string $basePath, array $extraPatterns = []): string
     {
+        return mb_strimwidth(self::maskDiagnostic($message, $basePath, $extraPatterns), 0, self::MAX_MESSAGE_LENGTH, '…');
+    }
+
+    /**
+     * SQL embedded in diagnostic text can contain bindings without quotes.
+     * Only the SQL obtained directly from a QueryException may be retained.
+     *
+     * @param  list<string>  $extraPatterns
+     *
+     * @internal
+     */
+    private static function maskDiagnostic(string $message, string $basePath, array $extraPatterns, bool $isDriverDiagnostic = false): string
+    {
+        if (strlen($message) > self::MAX_MASK_INPUT_BYTES) {
+            return self::MASKED;
+        }
+
+        $hasEmbeddedSql = preg_match('/\bSQL:/i', $message, $markers, PREG_OFFSET_CAPTURE) === 1;
+        $diagnostic = $hasEmbeddedSql ? substr($message, 0, $markers[0][1]) : $message;
+        $isDatabaseDiagnostic = $isDriverDiagnostic || $hasEmbeddedSql || stripos($diagnostic, 'SQLSTATE') !== false;
+        $masked = self::maskText($diagnostic, $basePath, $extraPatterns, $isDatabaseDiagnostic);
+
+        return $hasEmbeddedSql ? ltrim(rtrim($masked).' SQL: '.self::MASKED) : $masked;
+    }
+
+    /**
+     * Bound regex work in the host's exception handler. Cutting an
+     * oversized input can break a redaction match, so discard it whole.
+     *
+     * @param  list<string>  $extraPatterns
+     *
+     * @internal
+     */
+    private static function maskText(string $message, string $basePath, array $extraPatterns, bool $isDatabaseDiagnostic = false): string
+    {
+        if (strlen($message) > self::MAX_MASK_INPUT_BYTES) {
+            return self::MASKED;
+        }
+
         foreach ($extraPatterns as $pattern) {
             $message = preg_replace($pattern, self::MASKED, $message) ?? self::MASKED;
+
+            if (strlen($message) > self::MAX_MASK_INPUT_BYTES) {
+                return self::MASKED;
+            }
+        }
+
+        if ($isDatabaseDiagnostic) {
+            // PostgreSQL DETAIL can contain entire rows and can span several lines.
+            $message = preg_replace('/\bDETAIL:.*\z/is', 'DETAIL: '.self::MASKED, $message) ?? self::MASKED;
+            // Drivers can include literal quotes inside a double-quoted value.
+            $message = preg_replace('/".*\z/s', '?', $message) ?? self::MASKED;
+            $message = RuntimeCollectorService::maskSqlQuotes($message);
         }
 
         $message = self::relativePaths($message, $basePath);
@@ -112,15 +164,11 @@ final class ExceptionPayloadService
             $message,
         ) ?? self::MASKED;
 
-        if (preg_match('/SQLSTATE|\bSQL:/', $message) === 1) {
-            $message = RuntimeCollectorService::maskSqlQuotes($message);
-        }
-
         foreach (self::MASKS as $pattern => $replacement) {
             $message = preg_replace($pattern, $replacement, $message) ?? self::MASKED;
         }
 
-        return mb_strimwidth($message, 0, self::MAX_MESSAGE_LENGTH, '…');
+        return $message;
     }
 
     /**
@@ -197,7 +245,7 @@ final class ExceptionPayloadService
         return [
             'class' => $class,
             'fingerprint' => self::fingerprint($class, $frames),
-            'message' => self::mask(self::rawMessage($throwable), $basePath, $extraPatterns),
+            'message' => self::maskedMessage($throwable, $basePath, $extraPatterns),
             'frames' => $frames,
             'previous' => $previous,
             'context' => ['kind' => $context['kind'], 'name' => self::mask($context['name'], $basePath, $extraPatterns)],
@@ -278,29 +326,50 @@ final class ExceptionPayloadService
     }
 
     /**
-     * Query errors carry the SQL with its bindings and the database host in
-     * their message; rebuild it from the driver message, the connection name
-     * and the SQL without bindings.
+     * Wrappers can copy all or part of the interpolated query and bindings.
+     * Scrub the driver diagnostic separately so its quote masks leave the
+     * identifiers in the parameterized SQL intact.
+     *
+     * @param  list<string>  $extraPatterns
      *
      * @internal
      */
-    private static function rawMessage(Throwable $throwable): string
+    private static function maskedMessage(Throwable $throwable, string $basePath, array $extraPatterns): string
     {
-        $message = $throwable->getMessage();
+        $queryException = null;
 
-        if (! $throwable instanceof QueryException) {
-            return $message;
+        for ($cause = $throwable; $cause !== null; $cause = $cause->getPrevious()) {
+            if ($cause instanceof QueryException) {
+                $queryException = $cause;
+            }
         }
 
-        $position = strpos($message, ' (Connection: ');
-        $driverMessage = $position === false ? '' : substr($message, 0, $position);
+        if ($queryException === null) {
+            return self::mask($throwable->getMessage(), $basePath, $extraPatterns);
+        }
 
-        $connectionConfiguration = config('database.connections.'.$throwable->getConnectionName());
+        $driverMessage = $queryException->getPrevious()?->getMessage() ?? '';
+        $connectionName = $queryException->getConnectionName();
+        $sql = $queryException->getSql();
+
+        if (strlen($driverMessage) + strlen($connectionName) + strlen($sql) > self::MAX_MASK_INPUT_BYTES) {
+            return self::MASKED;
+        }
+
+        $connectionConfiguration = config('database.connections.'.$connectionName);
         $connectionConfiguration = is_array($connectionConfiguration) ? $connectionConfiguration : [];
         $driver = $connectionConfiguration['driver'] ?? null;
-        $sql = RuntimeCollectorService::maskSql($throwable->getSql(), is_string($driver) ? $driver : null, RuntimeCollectorService::sqlModes($connectionConfiguration));
+        $isKnownDialect = in_array($driver, ['mysql', 'mariadb', 'pgsql', 'sqlite', 'sqlsrv'], true);
 
-        return $driverMessage.' (Connection: '.$throwable->getConnectionName().', SQL: '.$sql.')';
+        // A missing dialect cannot distinguish quoted identifiers from values.
+        $sql = ! $isKnownDialect && strpbrk($sql, '"`') !== false
+            ? self::MASKED
+            : RuntimeCollectorService::maskSql($sql, is_string($driver) ? $driver : null, RuntimeCollectorService::sqlModes($connectionConfiguration));
+        $driverMessage = self::maskDiagnostic($driverMessage, $basePath, $extraPatterns, isDriverDiagnostic: true);
+        $connectionName = self::maskText($connectionName, $basePath, $extraPatterns);
+        $sql = self::maskText($sql, $basePath, $extraPatterns);
+
+        return mb_strimwidth($driverMessage.' (Connection: '.$connectionName.', SQL: '.$sql.')', 0, self::MAX_MESSAGE_LENGTH, '…');
     }
 
     /**
