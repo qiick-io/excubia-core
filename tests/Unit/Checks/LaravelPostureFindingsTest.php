@@ -6,14 +6,18 @@ use Qiick\Excubia\Checks\LaravelDatabaseCheck;
 use Qiick\Excubia\Checks\LaravelDebugModeCheck;
 use Qiick\Excubia\Checks\LaravelDevPackagesCheck;
 use Qiick\Excubia\Checks\LaravelFailedJobsCheck;
+use Qiick\Excubia\Checks\LaravelOctaneConfigCheck;
 use Qiick\Excubia\Checks\LaravelPendingMigrationsCheck;
 use Qiick\Excubia\Checks\LaravelProductionCachesCheck;
 use Qiick\Excubia\Checks\LaravelProductionDriversCheck;
 use Qiick\Excubia\Checks\LaravelQueueBacklogCheck;
 use Qiick\Excubia\Checks\LaravelQueueWorkersCheck;
+use Qiick\Excubia\Checks\LaravelReverbCheck;
 use Qiick\Excubia\Checks\LaravelSchedulerHeartbeatCheck;
 use Qiick\Excubia\Checks\LaravelSessionSecurityCheck;
 use Qiick\Excubia\Checks\LaravelStorageCheck;
+use Qiick\Excubia\Checks\PhpOpcacheCheck;
+use Qiick\Excubia\Checks\PhpProductionIniCheck;
 use Qiick\Excubia\Data\ExcubiaConfigurationData;
 use Qiick\Excubia\Data\FindingData;
 use Qiick\Excubia\Data\LaravelPostureData;
@@ -278,3 +282,100 @@ it('tells how to bring a paused or an inactive Horizon back', function (string $
     'paused' => ['paused', 'Run php artisan horizon:continue.'],
     'inactive' => ['inactive', 'Start php artisan horizon and keep it running with Supervisor or your platform.'],
 ]);
+
+it('reports the Reverb connect latency with no fix to apply', function () {
+    $result = (new LaravelReverbCheck)->run(postureFindingsSnapshot([
+        'reverb' => ['isBroadcastDriver' => true, 'isReachable' => true, 'latencyMs' => 1.5],
+    ]), ExcubiaConfigurationData::defaults());
+
+    expect($result->findings[0]->message)->toBe('The Reverb server answers (1.5 ms to connect).')
+        ->and($result->findings[0]->fixHint)->toBe('');
+});
+
+it('reports the Octane server and a max_requests that never restarts workers', function (int $maxRequests, int $expectedFindings) {
+    $result = (new LaravelOctaneConfigCheck)->run(postureFindingsSnapshot([
+        'octane' => ['server' => 'swoole', 'maxRequests' => $maxRequests],
+    ]), ExcubiaConfigurationData::defaults());
+
+    expect($result->findings[0]->message)->toBe('Octane runs on swoole.')
+        ->and($result->findings[0]->fixHint)->toBe('')
+        ->and($result->findings)->toHaveCount($expectedFindings);
+
+    if ($expectedFindings === 2) {
+        expect($result->findings[1]->message)->toBe('octane.max_requests is '.$maxRequests.': Octane workers never restart, so a memory leak or stale state builds up until the worker crashes.');
+    }
+})->with([
+    'zero' => [0, 2],
+    'one' => [1, 1],
+]);
+
+/**
+ * @param  array<string, mixed>  $overrides
+ * @return array<string, mixed>
+ */
+function postureFindingsPhpRuntime(array $overrides = []): array
+{
+    return [
+        'sapi' => 'fpm-fcgi',
+        'ageMinutes' => 7,
+        'isOpcacheEnabled' => true,
+        'hitRate' => 99.0,
+        'memoryUsedPercent' => 50.0,
+        'cachedScripts' => 1200,
+        'isValidateTimestampsEnabled' => false,
+        'isDisplayErrorsEnabled' => false,
+        'isExposePhpEnabled' => false,
+        'isLogErrorsEnabled' => true,
+        ...$overrides,
+    ];
+}
+
+const POSTURE_FINDINGS_PHP_SOURCE = 'Checked on the web SAPI (health endpoint snapshot, 7 minutes old).';
+
+it('names the web SAPI snapshot in every OPcache finding', function () {
+    $disabled = (new PhpOpcacheCheck)->run(postureFindingsSnapshot(['phpRuntime' => postureFindingsPhpRuntime(['isOpcacheEnabled' => false])]), ExcubiaConfigurationData::defaults());
+    $strained = (new PhpOpcacheCheck)->run(postureFindingsSnapshot(['phpRuntime' => postureFindingsPhpRuntime([
+        'isValidateTimestampsEnabled' => true,
+        'hitRate' => 80.5,
+        'memoryUsedPercent' => 95.5,
+    ])]), ExcubiaConfigurationData::defaults());
+
+    expect($disabled->findings[0]->message)->toBe('OPcache is disabled in production. '.POSTURE_FINDINGS_PHP_SOURCE)
+        ->and(array_map(static fn (FindingData $finding): string => $finding->message, $strained->findings))->toBe([
+            'opcache.validate_timestamps is on in production, so PHP checks every script for changes. '.POSTURE_FINDINGS_PHP_SOURCE,
+            'The OPcache hit rate is 80.5 %, under 90 %. '.POSTURE_FINDINGS_PHP_SOURCE,
+            '95.5 % of the OPcache memory is used, over 90 %. '.POSTURE_FINDINGS_PHP_SOURCE,
+        ]);
+});
+
+it('warns about the OPcache hit rate under 90 % only', function (float $hitRate, array $expectedSubjects) {
+    $result = (new PhpOpcacheCheck)->run(postureFindingsSnapshot(['phpRuntime' => postureFindingsPhpRuntime(['hitRate' => $hitRate])]), ExcubiaConfigurationData::defaults());
+
+    expect(array_map(static fn (FindingData $finding): string => $finding->subject, $result->findings))->toBe($expectedSubjects);
+})->with([
+    '89.5' => [89.5, ['opcache-hit-rate']],
+    '90' => [90.0, []],
+    '90.5' => [90.5, []],
+]);
+
+it('warns about OPcache memory over 90 % only', function (float $memoryUsedPercent, array $expectedSubjects) {
+    $result = (new PhpOpcacheCheck)->run(postureFindingsSnapshot(['phpRuntime' => postureFindingsPhpRuntime(['memoryUsedPercent' => $memoryUsedPercent])]), ExcubiaConfigurationData::defaults());
+
+    expect(array_map(static fn (FindingData $finding): string => $finding->subject, $result->findings))->toBe($expectedSubjects);
+})->with([
+    '89.5' => [89.5, []],
+    '90' => [90.0, []],
+    '90.5' => [90.5, ['opcache-memory']],
+]);
+
+it('checks every production php.ini directive and names the snapshot', function () {
+    $result = (new PhpProductionIniCheck)->run(postureFindingsSnapshot(['phpRuntime' => postureFindingsPhpRuntime([
+        'isExposePhpEnabled' => true,
+        'isLogErrorsEnabled' => false,
+    ])]), ExcubiaConfigurationData::defaults());
+
+    expect(array_map(static fn (FindingData $finding): string => $finding->message, $result->findings))->toBe([
+        'expose_php is on in production, so responses carry the PHP version. '.POSTURE_FINDINGS_PHP_SOURCE,
+        'log_errors is off in production, so PHP errors are not logged. '.POSTURE_FINDINGS_PHP_SOURCE,
+    ]);
+});
