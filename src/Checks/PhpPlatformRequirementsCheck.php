@@ -27,14 +27,19 @@ use Qiick\Excubia\Services\ComposerConstraintService;
  *
  * ponytail: extension version constraints are not compared, only presence;
  * compare `phpversion($extension)` here if a project ever needs it.
+ *
+ * @internal
  */
 final class PhpPlatformRequirementsCheck implements HealthCheckContract
 {
+    /** @internal */
     private const EVIDENCE_URL = 'https://getcomposer.org/doc/03-cli.md#check-platform-reqs';
 
     /**
      * @param  string|null  $phpVersion  running PHP version; null reads `PHP_*_VERSION`
      * @param  list<string>|null  $loadedExtensionNames  loaded extensions; null reads `get_loaded_extensions()`
+     *
+     * @internal
      */
     public function __construct(
         private readonly ComposerConstraintService $composerConstraint = new ComposerConstraintService,
@@ -42,16 +47,19 @@ final class PhpPlatformRequirementsCheck implements HealthCheckContract
         private readonly ?array $loadedExtensionNames = null,
     ) {}
 
+    /** @internal */
     public function id(): string
     {
         return 'php-platform-requirements';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Platform requirements';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $phpVersion = $this->phpVersion ?? PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION.'.'.PHP_RELEASE_VERSION;
@@ -90,6 +98,8 @@ final class PhpPlatformRequirementsCheck implements HealthCheckContract
 
     /**
      * @param  array<string, true>  $loaded
+     *
+     * @internal
      */
     private function isUnmet(PlatformRequirementData $requirement, string $phpVersion, array $loaded): bool
     {
@@ -102,6 +112,8 @@ final class PhpPlatformRequirementsCheck implements HealthCheckContract
 
     /**
      * @param  array<string, string>  $constraintsByPackage  constraint per requiring package
+     *
+     * @internal
      */
     private function finding(string $name, array $constraintsByPackage, string $phpVersion, bool $isStandaloneCli, bool $isOverridden): FindingData
     {

@@ -16,21 +16,27 @@ use Qiick\Excubia\Enums\SeverityEnum;
 /**
  * Fails at high when `app.debug` is on outside the `local` and `testing`
  * environments: debug pages leak stack traces and configuration.
+ *
+ * @internal
  */
 final class LaravelDebugModeCheck implements HealthCheckContract
 {
+    /** @internal */
     private const DEBUG_ENVIRONMENTS = ['local', 'testing'];
 
+    /** @internal */
     public function id(): string
     {
         return 'laravel-debug-mode';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Debug mode';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $posture = $projectSnapshot->laravelPosture;

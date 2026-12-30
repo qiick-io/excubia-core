@@ -105,3 +105,166 @@ it('names the file and line of syntax it does not read', function (string $yaml,
     'bad indentation' => ["  a: 1\nb: 2\n", '2 has an unexpected indentation.'],
     'top-level sequence' => ["- a\n", '1 must be a mapping.'],
 ]);
+
+it('refuses YAML nested deeper than the cap', function () {
+    $yamlLines = [];
+
+    for ($level = 0; $level <= YamlSubsetParser::MAX_NESTING_DEPTH; $level++) {
+        $yamlLines[] = str_repeat('  ', $level).'a:';
+    }
+
+    expect(fn () => (new YamlSubsetParser)->parse(implode("\n", $yamlLines)."\n", 'test.yaml'))
+        ->toThrow(InvalidConfigurationException::class, 'nests deeper than '.YamlSubsetParser::MAX_NESTING_DEPTH.' levels');
+});
+
+it('counts flow nesting against the same depth cap as block nesting', function () {
+    $flow = 'a: '.str_repeat('{b: ', YamlSubsetParser::MAX_NESTING_DEPTH).'1'.str_repeat('}', YamlSubsetParser::MAX_NESTING_DEPTH);
+
+    expect(fn () => (new YamlSubsetParser)->parse($flow."\n", 'test.yaml'))
+        ->toThrow(InvalidConfigurationException::class, 'nests deeper than '.YamlSubsetParser::MAX_NESTING_DEPTH.' levels');
+});
+
+it('counts block and flow nesting together against the depth cap', function () {
+    $yamlLines = [];
+
+    for ($level = 0; $level < YamlSubsetParser::MAX_NESTING_DEPTH - 1; $level++) {
+        $yamlLines[] = str_repeat('  ', $level).'a:';
+    }
+
+    $yamlLines[] = str_repeat('  ', YamlSubsetParser::MAX_NESTING_DEPTH - 1).'a: {b: {c: 1}}';
+
+    expect(fn () => (new YamlSubsetParser)->parse(implode("\n", $yamlLines)."\n", 'test.yaml'))
+        ->toThrow(InvalidConfigurationException::class, 'nests deeper than '.YamlSubsetParser::MAX_NESTING_DEPTH.' levels');
+});
+
+it('counts only collections against the depth cap, whether the innermost one is empty or holds a scalar', function (string $innermost) {
+    $atCap = 'a: '.str_repeat('[', YamlSubsetParser::MAX_NESTING_DEPTH - 1).$innermost.str_repeat(']', YamlSubsetParser::MAX_NESTING_DEPTH - 1);
+    $pastCap = 'a: '.str_repeat('[', YamlSubsetParser::MAX_NESTING_DEPTH).$innermost.str_repeat(']', YamlSubsetParser::MAX_NESTING_DEPTH);
+
+    expect((new YamlSubsetParser)->parse($atCap."\n", 'test.yaml'))->toHaveKey('a')
+        ->and(fn () => (new YamlSubsetParser)->parse($pastCap."\n", 'test.yaml'))
+        ->toThrow(InvalidConfigurationException::class, 'nests deeper than '.YamlSubsetParser::MAX_NESTING_DEPTH.' levels');
+})->with([
+    'empty innermost sequence' => [''],
+    'scalar in the innermost sequence' => ['1'],
+]);
+
+it('counts an indentless sequence under a key against the depth cap', function () {
+    $yamlAt = function (int $mappingCount): string {
+        $yamlLines = [];
+
+        for ($level = 0; $level < $mappingCount; $level++) {
+            $yamlLines[] = str_repeat('  ', $level).'a:';
+        }
+
+        // The sequence sits at its key's own indentation, one container below the last mapping.
+        $yamlLines[] = str_repeat('  ', $mappingCount - 1).'- item';
+
+        return implode("\n", $yamlLines)."\n";
+    };
+
+    expect((new YamlSubsetParser)->parse($yamlAt(YamlSubsetParser::MAX_NESTING_DEPTH - 1), 'test.yaml'))->toHaveKey('a')
+        ->and(fn () => (new YamlSubsetParser)->parse($yamlAt(YamlSubsetParser::MAX_NESTING_DEPTH), 'test.yaml'))
+        ->toThrow(InvalidConfigurationException::class, 'nests deeper than '.YamlSubsetParser::MAX_NESTING_DEPTH.' levels');
+});
+
+/**
+ * Parses YAML and fails on any PHP warning, so reading past the end of a
+ * line or of the file shows up as an error instead of a silent null.
+ *
+ * @return array<int|string, mixed>
+ */
+function strictYaml(string $yaml): array
+{
+    set_error_handler(static function (int $severity, string $message): never {
+        throw new ErrorException($message, 0, $severity);
+    });
+
+    try {
+        return (new YamlSubsetParser)->parse($yaml, 'test.yaml');
+    } finally {
+        restore_error_handler();
+    }
+}
+
+it('reads keys with spaces before the colon and values after extra spaces', function () {
+    expect(strictYaml("plain : 1\nnested :\n  child: 2\n'quoted' : 3\n'tight':4\nliteral:  |\n  x\n'quoted literal': |\n  y\n"))->toBe([
+        'plain' => '1',
+        'nested' => ['child' => '2'],
+        'quoted' => '3',
+        'tight' => '4',
+        'literal' => 'x',
+        'quoted literal' => 'y',
+    ]);
+});
+
+it('keeps line breaks in a stripped literal block and reads documents with trailing spaces', function () {
+    expect(strictYaml("first: 1\n---   \nkept: |-\n  line one\n  line two\n---\n"))->toBe(['kept' => "line one\nline two"]);
+});
+
+it('reads sequence items that only look like mappings', function () {
+    expect(strictYaml("items:\n  - \"a: b\" # note\n  - 'c: d' # note\n  - {e: f} # note\n  - [g: h] # note\n"))->toBe([
+        'items' => ['a: b', 'c: d', ['e' => 'f'], ['g: h']],
+    ]);
+});
+
+it('reads comments, flow keys and flow values at their edges', function () {
+    expect(strictYaml(implode("\n", [
+        "quoted: 'b' # comment",
+        'hash: b# c',
+        'leading: [ #x]',
+        'trailing: [b, ]',
+        "spaced: ['x' , 'y']",
+        'double: {"k": v}',
+        'spaced key: {a b: c}',
+        'colon key: {a:b: c}',
+        'comma value: {a:,b: c}',
+        'closed value: {a:}',
+        'empty value: {a: }',
+        'padded key: {a : b}',
+        'padded quoted key: {"a" : b}',
+    ])."\n"))->toBe([
+        'quoted' => 'b',
+        'hash' => 'b# c',
+        'leading' => ['#x'],
+        'trailing' => ['b'],
+        'spaced' => ['x', 'y'],
+        'double' => ['k' => 'v'],
+        'spaced key' => ['a b' => 'c'],
+        'colon key' => ['a:b' => 'c'],
+        'comma value' => ['a' => null, 'b' => 'c'],
+        'closed value' => ['a' => null],
+        'empty value' => ['a' => null],
+        'padded key' => ['a' => 'b'],
+        'padded quoted key' => ['a' => 'b'],
+    ]);
+});
+
+it('decodes every supported escape sequence', function () {
+    expect(strictYaml('a: "\\"\\\\\\/\\n\\t\\r\\0\\ \\u00411\\uD800"'."\n"))->toBe(['a' => "\"\\/\n\t\r\0 A1"]);
+});
+
+it('reports errors at the end of a line without a PHP warning', function (string $yaml, string $message) {
+    expect(fn () => strictYaml($yaml))->toThrow(InvalidConfigurationException::class, 'test.yaml line '.$message);
+})->with([
+    'unclosed flow' => ["a: {b:\n", '1 has an unclosed flow collection.'],
+    'unclosed quote' => ["a: \"open\n", '1 has an unclosed quoted string.'],
+    'unknown escape before hex digits' => ["a: \"\\q0041\"\n", '1 has an unknown escape sequence.'],
+    'empty sequence item' => ["a:\n  -\n", '2 has a mapping inside a sequence item.'],
+    'key-only sequence item' => ["a:\n  - b:\n", '2 has a mapping inside a sequence item.'],
+]);
+
+it('allows exactly 64 levels of nesting', function () {
+    $blockAtCap = [];
+
+    for ($level = 0; $level < 64; $level++) {
+        $blockAtCap[] = str_repeat('  ', $level).'a:';
+    }
+
+    $flowAtCap = 'a: '.str_repeat('{b: ', 63).'1'.str_repeat('}', 63);
+
+    expect(strictYaml(implode("\n", $blockAtCap)."\n"))->toHaveKey('a')
+        ->and(strictYaml($flowAtCap."\n"))->toHaveKey('a')
+        ->and(fn () => strictYaml(implode("\n", [...$blockAtCap, str_repeat('  ', 64).'a:'])."\n"))
+        ->toThrow(InvalidConfigurationException::class, 'test.yaml line 65 nests deeper than 64 levels.');
+});

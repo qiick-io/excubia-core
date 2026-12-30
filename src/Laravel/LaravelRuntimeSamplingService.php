@@ -30,9 +30,14 @@ use Throwable;
  */
 final class LaravelRuntimeSamplingService
 {
+    /** @internal */
     public function __construct(private readonly Application $application) {}
 
-    /** Samples against the original run budget before any batches are claimed. */
+    /**
+     * Samples against the original run budget before any batches are claimed.
+     *
+     * @internal
+     */
     public function sample(ExcubiaConfigurationData $configuration, RuntimeConfigurationData $runtime, RuntimeBufferService $buffer, DateTimeImmutable $now, float $startedAtMs): void
     {
         $this->sampleServer($runtime, $buffer, $now->getTimestamp());
@@ -43,6 +48,8 @@ final class LaravelRuntimeSamplingService
      * Append one `server` sample when the type is on and sampled. The disk
      * is the one that holds `storage/`. A failure here never stops the push:
      * monitoring must not break the command.
+     *
+     * @internal
      */
     private function sampleServer(RuntimeConfigurationData $runtime, RuntimeBufferService $buffer, int $timestamp): void
     {
@@ -68,6 +75,8 @@ final class LaravelRuntimeSamplingService
      * on, sampled, and this minute has no sample yet. Each check gets a
      * posture with only its own probes, so the time of a slow probe is
      * charged to its check. A failure here never stops the push.
+     *
+     * @internal
      */
     private function sampleHealth(ExcubiaConfigurationData $configuration, RuntimeConfigurationData $runtime, RuntimeBufferService $buffer, DateTimeImmutable $now, float $startedAtMs): void
     {
@@ -101,6 +110,8 @@ final class LaravelRuntimeSamplingService
     /**
      * The server name of `server` and `health` aggregates: the configured
      * name, else a hash of the hostname and the app key, never the hostname.
+     *
+     * @internal
      */
     private function serverIdentity(RuntimeConfigurationData $runtime): string
     {
@@ -110,6 +121,7 @@ final class LaravelRuntimeSamplingService
         return ServerMetricsService::serverIdentity($runtime->serverName, is_string($hostname) ? $hostname : '', is_string($applicationKey) ? $applicationKey : '');
     }
 
+    /** @internal */
     private function diskSpace(): DiskSpaceContract
     {
         return $this->bound(DiskSpaceContract::class) ?? new DiskSpaceService;
@@ -118,6 +130,8 @@ final class LaravelRuntimeSamplingService
     /**
      * True for a run that takes the sample: always at rate 1, never at 0,
      * else the container's `RuntimeSamplerContract` draws.
+     *
+     * @internal
      */
     private function isSampled(float $sampleRate): bool
     {
@@ -128,6 +142,7 @@ final class LaravelRuntimeSamplingService
         return $sampleRate > 0.0 && $this->application->make(RuntimeSamplerContract::class)->isSampled($sampleRate);
     }
 
+    /** @internal */
     public static function clockMs(): float
     {
         return hrtime(true) / 1_000_000;
@@ -136,6 +151,8 @@ final class LaravelRuntimeSamplingService
     /**
      * The container binding when there is one (tests bind a fake), else the
      * Symfony client with the push timeouts and retries.
+     *
+     * @internal
      */
     private function httpClient(): HttpClientContract
     {
@@ -149,6 +166,8 @@ final class LaravelRuntimeSamplingService
      *
      * @param  class-string<TContract>  $contract
      * @return TContract|null
+     *
+     * @internal
      */
     private function bound(string $contract): ?object
     {

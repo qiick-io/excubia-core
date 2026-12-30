@@ -39,12 +39,16 @@ use Qiick\Excubia\Enums\UpgradeStepKindEnum;
  * fields from the same finding.
  *
  * @phpstan-type PlannedStep array{kind: UpgradeStepKindEnum, targetMajor: int|null, packages: list<UpgradeStepPackageData>, message: string}
+ *
+ * @internal
  */
 final class UpgradePlanService
 {
     /**
      * @param  list<FindingData>  $findings
      * @return list<UpgradeStepData>
+     *
+     * @internal
      */
     public function plan(ProjectSnapshotData $projectSnapshot, array $findings): array
     {
@@ -109,6 +113,8 @@ final class UpgradePlanService
 
     /**
      * Locked major plus one. `v10.48.22` is 11. There is no fixed target.
+     *
+     * @internal
      */
     public function nextLaravelMajor(?string $lockedVersion): ?int
     {
@@ -127,6 +133,8 @@ final class UpgradePlanService
      * @param  list<FindingData>  $findings
      * @param  list<string>  $checkIds
      * @return list<FindingData>
+     *
+     * @internal
      */
     private function findingsFor(array $findings, array $checkIds): array
     {
@@ -142,6 +150,8 @@ final class UpgradePlanService
      *
      * @param  list<FindingData>  $findings
      * @return list<PlannedStep>
+     *
+     * @internal
      */
     private function fixHintSteps(UpgradeStepKindEnum $kind, array $findings, UpgradeStepPackageData $package, ?int $targetMajor): array
     {
@@ -161,6 +171,8 @@ final class UpgradePlanService
      *
      * @param  list<FindingData>  $findings
      * @return list<PlannedStep>
+     *
+     * @internal
      */
     private function advisorySteps(array $findings): array
     {
@@ -197,6 +209,8 @@ final class UpgradePlanService
      *
      * @param  list<FindingData>  $findings
      * @return list<PlannedStep>
+     *
+     * @internal
      */
     private function blockerSteps(array $findings, ?int $nextLaravelMajor): array
     {
@@ -222,6 +236,8 @@ final class UpgradePlanService
      * @param  list<FindingData>  $abandonedFindings
      * @param  list<FindingData>  $staleFindings
      * @return list<PlannedStep>
+     *
+     * @internal
      */
     private function replacementSteps(array $abandonedFindings, array $staleFindings): array
     {
@@ -261,6 +277,8 @@ final class UpgradePlanService
      * @param  list<FindingData>  $outdatedFindings
      * @param  list<FindingData>  $advisoryFindings
      * @return list<PlannedStep>
+     *
+     * @internal
      */
     private function patchUpdateSteps(UpgradeStepKindEnum $kind, array $outdatedFindings, array $advisoryFindings): array
     {
@@ -299,6 +317,8 @@ final class UpgradePlanService
      *
      * @param  list<FindingData>  $findings
      * @return list<PlannedStep>
+     *
+     * @internal
      */
     private function licenseReviewSteps(array $findings): array
     {
@@ -335,6 +355,8 @@ final class UpgradePlanService
      *
      * @param  list<FindingData>  $findings
      * @return list<UpgradeStepPackageData>
+     *
+     * @internal
      */
     private function licensePackagesFor(array $findings): array
     {
@@ -353,6 +375,8 @@ final class UpgradePlanService
      * @param  list<FindingData>  $findings
      * @param  'composer'|'npm'  $ecosystem
      * @return list<UpgradeStepPackageData>
+     *
+     * @internal
      */
     private function packagesFor(array $findings, string $ecosystem): array
     {
@@ -366,6 +390,8 @@ final class UpgradePlanService
      * The finding subject at its locked version (`details.lockedVersion`).
      *
      * @param  'composer'|'npm'  $ecosystem
+     *
+     * @internal
      */
     private function packageFor(FindingData $finding, string $ecosystem, ?string $target = null): UpgradeStepPackageData
     {
@@ -380,6 +406,8 @@ final class UpgradePlanService
      *
      * @param  list<UpgradeStepPackageData>  $packages
      * @return list<UpgradeStepPackageData>
+     *
+     * @internal
      */
     private function uniquePackages(array $packages): array
     {
@@ -394,6 +422,8 @@ final class UpgradePlanService
 
     /**
      * @param  list<UpgradeStepPackageData>  $packages
+     *
+     * @internal
      */
     private function packageNames(array $packages): string
     {
@@ -403,6 +433,8 @@ final class UpgradePlanService
     /**
      * @param  list<UpgradeStepPackageData>  $packages
      * @return PlannedStep
+     *
+     * @internal
      */
     private function plannedStep(UpgradeStepKindEnum $kind, array $packages, string $message, ?int $targetMajor = null): array
     {

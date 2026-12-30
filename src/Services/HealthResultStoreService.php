@@ -12,9 +12,12 @@ use Qiick\Excubia\Exceptions\InvalidConfigurationException;
  *
  * The Laravel aliases write it after each run; the endpoint only reads it.
  * The file holds check ids, statuses and package names, never a secret.
+ *
+ * @internal
  */
 final class HealthResultStoreService
 {
+    /** @internal */
     public function __construct(private readonly string $path) {}
 
     /**
@@ -22,6 +25,8 @@ final class HealthResultStoreService
      * so a request never reads half a file.
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     public function write(string $payload): void
     {
@@ -45,6 +50,8 @@ final class HealthResultStoreService
     /**
      * The stored payload, or null when there is none or it is not a valid
      * Oh Dear document (`finishedAt` integer and a `checkResults` list).
+     *
+     * @internal
      */
     public function read(): ?string
     {

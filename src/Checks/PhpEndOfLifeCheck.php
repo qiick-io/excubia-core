@@ -20,25 +20,31 @@ use Qiick\Excubia\Services\EndOfLifeApiService;
 
 /**
  * Reports when the resolved PHP version is out of security support, or close to it.
+ *
+ * @internal
  */
 final class PhpEndOfLifeCheck implements HealthCheckContract
 {
+    /** @internal */
     public function __construct(
         private readonly EndOfLifeApiService $endOfLifeApi,
         private readonly DateTimeImmutable $today,
         private readonly CalendarDateService $calendarDate = new CalendarDateService,
     ) {}
 
+    /** @internal */
     public function id(): string
     {
         return 'php-eol';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'PHP end of life';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         if ($projectSnapshot->phpVersion === null) {
@@ -87,6 +93,8 @@ final class PhpEndOfLifeCheck implements HealthCheckContract
      * Critical failure when security support has already ended.
      *
      * @param  list<EndOfLifeCycleData>  $cycles
+     *
+     * @internal
      */
     private function failed(EndOfLifeCycleData $cycle, array $cycles, DateTimeImmutable $today): CheckResultData
     {
@@ -103,6 +111,7 @@ final class PhpEndOfLifeCheck implements HealthCheckContract
         ], $cycle);
     }
 
+    /** @internal */
     private function finding(EndOfLifeCycleData $cycle, FindingStatusEnum $status, SeverityEnum $severity, string $message, string $fixHint): FindingData
     {
         return new FindingData(
@@ -121,6 +130,8 @@ final class PhpEndOfLifeCheck implements HealthCheckContract
      * Match a resolved PHP version (e.g. `8.1.2`) to its `major.minor` cycle.
      *
      * @param  list<EndOfLifeCycleData>  $cycles
+     *
+     * @internal
      */
     private function matchingPhpCycle(string $phpVersion, array $cycles): ?EndOfLifeCycleData
     {
@@ -135,6 +146,8 @@ final class PhpEndOfLifeCheck implements HealthCheckContract
      * Prefer the newest cycle that still has security support on `$today`.
      *
      * @param  list<EndOfLifeCycleData>  $cycles
+     *
+     * @internal
      */
     private function fixHint(array $cycles, DateTimeImmutable $today): string
     {

@@ -63,6 +63,47 @@ it('returns zero when fail-on is none and writes json to a file', function () {
         ->and(file_get_contents($output))->toContain('"schemaVersion": 1');
 });
 
+it('renders lockfile names as text and preserves machine report bytes on stdout', function () {
+    $packageName = "acme/<info>kit</info>[docs]|\x1b\npre\u{202E}view\u{0085}edi\u{2069}tion";
+    $project = temporaryProject([
+        'composer.lock' => json_encode([
+            'packages' => [['name' => $packageName, 'version' => '1.0.0', 'require' => ['ext-excubia-fixture' => '*']]],
+        ], JSON_THROW_ON_ERROR),
+    ]);
+    $tester = cliCheck(new FakeHttpClient([]));
+    $options = [
+        'path' => $project,
+        '--only' => 'php-platform-requirements',
+        '--offline' => true,
+        '--no-banner' => true,
+        '--fail-on' => 'none',
+        '--no-cache' => true,
+    ];
+
+    expect($tester->execute($options + ['--format' => 'table'], ['decorated' => true]))->toBe(0);
+    $table = str_replace(["\x1b[33m", "\x1b[0m"], '', $tester->getDisplay());
+    expect($table)->toContain('acme/<info>kit</info>[docs]| preview edition')
+        ->not->toContain("\x1b", "\u{0085}", "\u{202E}", "\u{2069}", "\npreview");
+
+    expect($tester->execute($options + ['--format' => 'markdown']))->toBe(0)
+        ->and($tester->getDisplay())->toContain('acme/&lt;info&gt;kit&lt;/info&gt;\[docs\]\| preview edition')
+        ->not->toContain('<info>', "\x1b", "\u{0085}", "\u{202E}", "\u{2069}", "\npreview");
+
+    foreach (['json', 'sarif'] as $format) {
+        expect($tester->execute($options + ['--format' => $format], ['decorated' => true]))->toBe(0);
+        $stdout = $tester->getDisplay();
+        $output = $project.'/report.'.$format;
+
+        expect($tester->execute($options + ['--format' => $format, '--output' => $output]))->toBe(0)
+            ->and($stdout)->toBe(file_get_contents($output));
+    }
+
+    $sarif = json_decode($stdout, true, 512, JSON_THROW_ON_ERROR);
+    expect($sarif['runs'][0]['results'][0]['message']['text'])
+        ->toContain('acme/&lt;info&gt;kit&lt;/info&gt;\[docs\]| preview edition')
+        ->not->toContain('<info>', "\x1b", "\u{0085}", "\u{202E}", "\u{2069}", "\npreview");
+});
+
 it('shows the effective scan scope and oldest cached Packagist fetch in human reports', function () {
     $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
     $productionFetch = $now->modify('-1 hour');
@@ -79,15 +120,21 @@ it('shows the effective scan scope and oldest cached Packagist fetch in human re
         $lockedPackages[$packageName] = ['name' => $packageName, 'version' => '1.0.0', 'notification-url' => 'https://packagist.org/downloads/'];
     }
 
-    $project = temporaryProject([
+    $projectFiles = [
         '.git/HEAD' => str_repeat('a', 40),
         'composer.json' => '{"require": {"laravel/framework": "^13.0", "acme/widget": "^1.0"}, "require-dev": {"acme/test-helper": "^1.0"}}',
         'composer.lock' => json_encode([
             'packages' => [['name' => 'laravel/framework', 'version' => 'v13.44.1'], $lockedPackages['acme/widget']],
             'packages-dev' => [$lockedPackages['acme/test-helper']],
         ], JSON_THROW_ON_ERROR),
-        'excubia.json' => json_encode(['cache' => ['directory' => temporaryProject($cacheFiles)]], JSON_THROW_ON_ERROR),
-    ]);
+        'excubia.json' => json_encode(['cache' => ['directory' => 'cache']], JSON_THROW_ON_ERROR),
+    ];
+
+    foreach ($cacheFiles as $cacheFile => $contents) {
+        $projectFiles['cache/'.$cacheFile] = $contents;
+    }
+
+    $project = temporaryProject($projectFiles);
     $client = new FakeHttpClient([]);
     $tester = cliCheck($client);
     $options = ['path' => $project, '--only' => 'laravel-next-blocker', '--offline' => true, '--no-banner' => true];
@@ -130,14 +177,14 @@ it('exits 2 for a missing lock, an unknown check, and a bad format', function ()
 });
 
 it('skips when offline and clears the cache directory from config', function () {
-    $cache = sys_get_temp_dir().'/excubia-cache-'.bin2hex(random_bytes(4));
-    mkdir($cache);
-    file_put_contents($cache.'/'.hash('sha256', 'https://endoflife.date/api/php.json').'.json', '{}');
     $project = sys_get_temp_dir().'/excubia-project-'.bin2hex(random_bytes(4));
     mkdir($project);
+    $cache = $project.'/cache';
+    mkdir($cache);
+    file_put_contents($cache.'/'.hash('sha256', 'https://endoflife.date/api/php.json').'.json', '{}');
     copy(outdatedProject().'/composer.json', $project.'/composer.json');
     copy(outdatedProject().'/composer.lock', $project.'/composer.lock');
-    file_put_contents($project.'/excubia.json', json_encode(['cache' => ['directory' => $cache]], JSON_THROW_ON_ERROR));
+    file_put_contents($project.'/excubia.json', json_encode(['cache' => ['directory' => 'cache']], JSON_THROW_ON_ERROR));
 
     $check = cliCheck(new FakeHttpClient([]));
 
@@ -184,7 +231,7 @@ it('prints only the report on stdout of the standalone binary for every machine-
     $project = temporaryProject([
         'composer.json' => '{}',
         'composer.lock' => '{"packages": [], "packages-dev": []}',
-        'excubia.json' => json_encode(['cache' => ['directory' => temporaryProject([])]], JSON_THROW_ON_ERROR),
+        'excubia.json' => json_encode(['cache' => ['directory' => 'cache']], JSON_THROW_ON_ERROR),
     ]);
     $binary = dirname(__DIR__, 2).'/bin/excubia';
     exec('php '.escapeshellarg($binary).' check '.escapeshellarg($project).' --offline --fail-on=none --format='.$format->value.' 2>/dev/null', $output, $exitCode);

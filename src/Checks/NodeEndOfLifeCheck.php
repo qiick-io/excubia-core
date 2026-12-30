@@ -25,27 +25,34 @@ use Qiick\Excubia\Services\EndOfLifeApiService;
  * `package.json` `engines.node`. This check does not add another rule for
  * disagreements. 180 days is the warn window. The config file only has an
  * enabled flag for this check.
+ *
+ * @internal
  */
 final class NodeEndOfLifeCheck implements HealthCheckContract
 {
+    /** @internal */
     private const WARN_DAYS = 180;
 
+    /** @internal */
     public function __construct(
         private readonly EndOfLifeApiService $endOfLifeApi,
         private readonly DateTimeImmutable $today,
         private readonly CalendarDateService $calendarDate = new CalendarDateService,
     ) {}
 
+    /** @internal */
     public function id(): string
     {
         return 'node-eol';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Node end of life';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         if (! $configuration->isNodeEndOfLifeCheckEnabled) {
@@ -93,6 +100,8 @@ final class NodeEndOfLifeCheck implements HealthCheckContract
 
     /**
      * One finding for the `node` subject.
+     *
+     * @internal
      */
     private function singleFindingResult(EndOfLifeCycleData $cycle, FindingStatusEnum $status, SeverityEnum $severity, string $message, string $fixHint): CheckResultData
     {
@@ -103,6 +112,8 @@ final class NodeEndOfLifeCheck implements HealthCheckContract
 
     /**
      * First digit group in a Node declaration (`.nvmrc`, engines, etc.).
+     *
+     * @internal
      */
     private function majorVersion(string $declaration): ?string
     {
@@ -117,6 +128,8 @@ final class NodeEndOfLifeCheck implements HealthCheckContract
      * Newest LTS cycle that still has security support on `$today`.
      *
      * @param  list<EndOfLifeCycleData>  $cycles
+     *
+     * @internal
      */
     private function recommendedLts(array $cycles, DateTimeImmutable $today): string
     {

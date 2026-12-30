@@ -95,3 +95,37 @@ it('puts the package, locked version, affected range and fixed versions in detai
         'fixedVersions' => ['8.0.1', '10.48.23', '7.15.2'],
     ]);
 });
+
+it('matches every advisory of each package and normalises its severity', function () {
+    $result = composerAdvisoriesCheck([
+        'advisories' => [
+            'symfony/console' => [[
+                'advisoryId' => 'PKSA-console',
+                'packageName' => 'symfony/console',
+                'affectedVersions' => '<8.0.0',
+            ]],
+            'guzzlehttp/guzzle' => [
+                [
+                    'advisoryId' => 'PKSA-old',
+                    'packageName' => 'guzzlehttp/guzzle',
+                    'affectedVersions' => '<6.0.0',
+                    'severity' => 'low',
+                ],
+                [
+                    'advisoryId' => 'PKSA-current',
+                    'packageName' => 'guzzlehttp/guzzle',
+                    'affectedVersions' => '<7.15.2',
+                    'severity' => 'CRITICAL',
+                ],
+            ],
+        ],
+    ])->run(new ProjectSnapshotData(null, null, [
+        new LockedPackageData('guzzlehttp/guzzle', '7.9.0', true, false),
+        new LockedPackageData('symfony/console', '7.2.0', true, false),
+    ], [], null), ExcubiaConfigurationData::defaults());
+
+    expect(array_map(static fn ($finding): array => [$finding->advisoryId, $finding->severity], $result->findings))->toBe([
+        ['PKSA-current', SeverityEnum::Critical],
+        ['PKSA-console', SeverityEnum::Medium],
+    ]);
+});

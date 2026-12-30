@@ -121,3 +121,24 @@ it('runs in the standalone CLI and reports through the JSON report', function ()
     expect($report['checks'][0]['checkId'])->toBe('php-platform-requirements')
         ->and($subjects)->not->toContain('ext-xdebug', 'ext-pcov', 'ext-mbstring', 'lib-icu');
 });
+
+it('checks the running PHP by default and keeps numeric package names as text', function () {
+    $result = (new PhpPlatformRequirementsCheck)->run(new ProjectSnapshotData(null, null, [], [], null, platformRequirements: [
+        new PlatformRequirementData('php', '<5.0', '1234', false),
+    ]), ExcubiaConfigurationData::defaults());
+
+    expect($result->findings[0]->details['checkedPhpVersion'])->toBe(PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION.'.'.PHP_RELEASE_VERSION)
+        ->and($result->findings[0]->details['requiredBy'])->toBe(['1234']);
+});
+
+it('tells how to load a missing extension and names a config.platform override', function () {
+    $result = (new PhpPlatformRequirementsCheck(new ComposerConstraintService, '8.4.0', []))->run(new ProjectSnapshotData(null, null, [], [], null, platformRequirements: [
+        new PlatformRequirementData('ext-intl', '*', 'acme/needs-intl', false),
+        new PlatformRequirementData('ext-gd', '*', 'acme/images', false),
+    ], platformOverrideNames: ['ext-intl']), ExcubiaConfigurationData::defaults());
+
+    expect(array_map(static fn ($finding): string => $finding->fixHint, $result->findings))->toBe([
+        'Install and enable the PHP extension intl (php -m lists the loaded ones). composer.json config.platform declares ext-intl, so Composer did not catch it.',
+        'Install and enable the PHP extension gd (php -m lists the loaded ones).',
+    ]);
+});

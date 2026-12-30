@@ -110,6 +110,8 @@ final class LocalTelemetryService
      * Reads and validates the same inputs for preflight, registration and draining.
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     private function loadConfiguration(Application $application, LocalTelemetryOptionsData $options): ExcubiaConfigurationData
     {
@@ -130,6 +132,7 @@ final class LocalTelemetryService
         return $configuration;
     }
 
+    /** @internal */
     private function runtimeConfiguration(RuntimeConfigurationData $runtime, LocalTelemetryOptionsData $options): RuntimeConfigurationData
     {
         $selection = [];
@@ -157,6 +160,8 @@ final class LocalTelemetryService
     /**
      * @param  Closure(string): list<array<string, mixed>>  $read
      * @param  Closure(string, list<array<string, mixed>>): bool  $store
+     *
+     * @internal
      */
     private function drainBuffer(RuntimeBufferService $buffer, Closure $read, Closure $store): int
     {

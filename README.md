@@ -19,7 +19,7 @@ PHPStan at `max` and the existing CI checks cover PHP. CodeQL covers GitHub Acti
 
 **Excubia** is an open-source (MIT) health check for Laravel apps, part of the [qiick](https://qiick.io) suite. The Composer package [`qiick/excubia-core`](https://packagist.org/packages/qiick/excubia-core) reads your lockfiles and manifests and reports, in one place: PHP / Laravel / Node end of life, known vulnerabilities, abandoned and stale packages, blockers for the next Laravel major, and a suggested upgrade order. Run through Artisan, it also checks the posture of the booted app (debug mode, caches, migrations, failed jobs, scheduler, maintenance mode).
 
-Optional, and off by default: push the report to your own self-hosted [`excubia-app`](https://github.com/qiick-io/excubia-app), send runtime aggregates and masked exceptions to it, or serve an Oh Dear-compatible health endpoint. Nothing is sent to qiick or any third party.
+Optional, and off by default: push the report to your own self-hosted [`excubia-app`](https://github.com/qiick-io/excubia-app), send runtime aggregates and masked exceptions to it, or serve an Oh Dear-compatible health endpoint. Nothing is sent to qiick or any third party. See the [threat model](./docs/SECURITY-MODEL.md) for what leaves the machine during a scan or an opt-in push.
 
 | | |
 | --- | --- |
@@ -72,6 +72,8 @@ In an application with Laravel Boost, run `php artisan boost:install` and select
 ## In-process Laravel integration
 
 Use `LaravelReportService` to generate a health report from a booted Laravel app. Use `LocalTelemetryService` to discover runtime types, validate options, register collectors and deliver buffered runtime and exception batches to the app's own storage callbacks. Laravel tests can bind `DiskSpaceContract` and `ServerResourcesContract` to supply deterministic host readings. Install Excubia as a production dependency if the deployed app calls these methods. See the [public Laravel API](./docs/public-api.md) for configuration, container bindings and delivery guarantees.
+
+Use the declarations listed in that guide when calling Excubia from PHP. Declarations marked `@internal` can change in any release. For changes between release candidates, see the [upgrade notes](./UPGRADING.md).
 
 ## Checks
 
@@ -243,6 +245,8 @@ The Artisan commands take the same options, without `path` (they always scan the
 
 When several apply, `2` wins over `1`, and `1` wins over `3`, so CI sees real findings first.
 
+A rejected `cache.directory` or an oversized project input is a configuration error (`2`). A refused upstream response is a data-source failure, which can return `3` in strict mode. See the [rc.7 upgrade notes](./UPGRADING.md#100-rc6-to-100-rc7).
+
 Strict mode is `--strict` or `"strict": true`. A failed data source means the network was down with no cached response, or an API answered an error; the message on stderr names each check and data source. Without strict mode such checks are only marked `skipped` and the exit code ignores them. Deliberate skips never exit `3`: `--offline` without a cached response, `--only` / `--skip`, Laravel checks on a non-Laravel project, a disabled check, or a row removed by an ignore rule. `--strict` can only turn strict mode on: it wins over `"strict": false`, and nothing on the command line turns `"strict": true` off.
 
 ## Configuration
@@ -271,6 +275,8 @@ Excubia works without configuration. To change defaults, add `excubia.json` at t
 Unknown keys are a configuration error (exit `2`). Every key, type and default, and the environment variables (`EXCUBIA_APP_URL`, `EXCUBIA_APP_TOKEN`, `EXCUBIA_RELEASE`, `EXCUBIA_HEALTH_SECRET`, `EXCUBIA_SERVER_NAME`, `GITHUB_TOKEN`), are in the [configuration reference](./docs/guides/configuration.md). Put the push token in `EXCUBIA_APP_TOKEN`, not in `excubia.json`, which is normally committed; Excubia warns when `app.token` is set in the file. JSON Schema: [`excubia.schema.json`](./excubia.schema.json).
 
 ## Guides
+
+The [documentation index](./docs/README.md) groups tutorials, guides, reference and explanations.
 
 - [Configuration reference](./docs/guides/configuration.md): every `excubia.json` key and environment variable.
 - [CI](./docs/guides/ci.md): the GitHub Action with code scanning, and any other CI.

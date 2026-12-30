@@ -9,8 +9,8 @@ use Throwable;
 
 /**
  * Turns a captured exception into one exception group of
- * `docs/exception-schema.json`, and merges groups. Pure functions: nothing
- * here touches the container, the buffer or the network.
+ * `docs/exception-schema.json`, and merges groups. Query masking reads the
+ * connection configuration to apply the driver's SQL quoting rules.
  *
  * Masking (D17) runs before anything is written to the buffer: the message
  * is scrubbed, stack frames keep only a project-relative file, a line and a
@@ -21,15 +21,24 @@ use Throwable;
  * `file|function` lines, without line numbers, so an edit that only moves
  * code keeps the group. Vendor frames are ignored; with no in-app frame the
  * top frame is used.
+ *
+ * @internal
  */
 final class ExceptionPayloadService
 {
+    /** @internal */
     public const MAX_MESSAGE_LENGTH = 1000;
 
+    /** @internal */
+    private const MAX_MASK_INPUT_BYTES = 8192;
+
+    /** @internal */
     public const MAX_FRAMES = 50;
 
+    /** @internal */
     public const MAX_PREVIOUS = 5;
 
+    /** @internal */
     public const MASKED = '[masked]';
 
     /**
@@ -37,27 +46,45 @@ final class ExceptionPayloadService
      * rule never matches an earlier placeholder.
      *
      * @var array<string, string>
+     *
+     * @internal
      */
     private const MASKS = [
         // Database connection details that Laravel appends to query errors.
         '/\b(Host|Socket|Database|Port): [^,)]*/' => '$1: [masked]',
+        // PEM blocks, including ones that span several lines.
+        '/-----BEGIN [A-Z0-9 ]+-----.*?-----END [A-Z0-9 ]+-----/s' => self::MASKED,
         '/\beyJ[\w-]+\.[\w-]+\.[\w-]*/' => '[jwt]',
         '/\b(Bearer|Basic)\s+[^\s,;\'"]+/i' => '$1 [token]',
         // Any other scheme after an Authorization header (`Token`, `Digest`, `AWS4-HMAC-SHA256 …`): masked whole, to the closing quote or the end of the line.
         '/\b((?:Proxy-)?Authorization["\']?\s*+(?:=>|[:=])\s*+)(?:(["\'])(?!(?:Bearer|Basic)\s|\[)[^\n"\']*\2?|(?!(?:Bearer|Basic)\s|\[)[^\n]+)/i' => '$1$2[masked]$2',
-        // Host names in error phrases (`Could not resolve host: db.internal`, `getaddrinfo for db.internal`).
-        '/\b(resolve host\s*:?\s*|host(?:name)?\s*[:=]\s*|getaddrinfo for\s+)(["\']?)[a-z0-9][\w-]*(?:\.[\w-]+)*/i' => '$1$2[host]',
+        // Host names in error phrases (`Could not resolve host: db.internal`, `getaddrinfo for db.internal`, `server at "pg.internal"`).
+        '/\b(resolve host\s*:?\s*|host(?:name)?\s*[:=]\s*|getaddrinfo for\s+|translate host name\s+|server at\s+)(["\']?)[a-z0-9][\w-]*(?:\.[\w-]+)*/i' => '$1$2[host]',
+        // Quoted database user names (`password authentication failed for user "alice"`).
+        '/\b((?:database )?user(?: name)?\s+)(["\'])[^"\']+\2/i' => '$1$2[masked]$2',
+        // Bare dotted `host:port` forms that are not part of a URL.
+        '/(?<![:\w.\/])(?:[a-z0-9](?:[\w-]*[a-z0-9])?\.)+[a-z]{2,}:\d{2,5}\b/i' => '[host]',
+        // Single-label `host:port` only after a connection word (`dial tcp redis:6379`, `connect to db:5432`), so `command:42` and `offset:42` stay readable.
+        '/\b((?:tcp|udp|connect(?:ion|ing|ed)?(?:\s+(?:to|refused))?|server(?:\s+at)?|host|address|endpoint)\s+)(["\']?)[a-z][a-z0-9_-]*:\d{2,5}\b/i' => '$1$2[host]',
         // `key=value`, `key: value` and `'key' => 'value'`; a quoted value is masked whole, spaces included.
         '/\b([\w-]*(?:pass|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|auth|signature|credentials?|cookie|session|dsn)[\w-]*)(["\']?\s*(?:=>|[=:])\s*)(?:(["\'])(?![\[?])[^"\'\n]*\3?|(?!(?:Bearer|Basic)\b|\[|\?|>)[^\s"\',;&)]+)/i' => '$1$2$3[masked]$3',
-        '/[\w.%+-]+@[\w-]+(?:\.[\w-]+)+/' => '[email]',
+        // Compound credential names followed by whitespace: any value, letters only too (`client_secret hunter`), unless it is a diagnostic word.
+        '/\b((?:client|app|consumer|secret|api|access|private|auth|refresh|bearer)[_-]?(?:secret|key|token)\s+)(?!(?:is|was|are|not|missing|invalid|expired|required|must|cannot|has|have|for|and|or|the|of|in|on|to|from|with|without)\b)(?![\[=:])[^\s,;]+/i' => '$1[masked]',
+        // Plain key words followed by whitespace and a value that looks like a secret (has a digit).
+        // Letter-only diagnostics such as `unexpected token SELECT` and `password authentication failed` stay.
+        '/\b((?:password|passwd|secret|token)\s+)(?![\[=:])(?=[^\s,;]*\d)[^\s,;]+/i' => '$1[masked]',
+        '/[\w.%+\-\p{L}]+@[\w\-]+(?:\.[\w\-]+)+/u' => '[email]',
         '/(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])/' => '[ip]',
         '/(?<![\w:])(?:(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}:){0,6}[0-9a-f]{0,4}::(?:[0-9a-f]{1,4}:){0,6}[0-9a-f]{0,4})(?![\w:(])/i' => '[ip]',
         '/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i' => '[uuid]',
         '/\b[0-9a-f]{32,}\b/i' => '[token]',
-        // API-key-like: 20+ letters and digits mixed (Stripe, AWS, GitHub, base64 segments).
-        '/(?<![\w+-])(?=[\w+-]*\d)(?=[\w+-]*[a-z])[\w+-]{20,}={0,2}(?![\w+=-])/i' => '[token]',
-        // Phone-like: `+` and 8 or more digits with separators; US social security numbers.
+        // Stripe-style keys, including letter-only secrets after the prefix.
+        '/\b[sr]k_(?:live|test)_[A-Za-z0-9]+\b/' => '[token]',
+        // API-key-like: 20+ letters and digits mixed (Stripe, AWS, GitHub, base64 segments). `/` is allowed so AWS secrets stay covered.
+        '/(?<![\w+\-\/])(?=[\w+\-\/]*\d)(?=[\w+\-\/]*[a-z])[\w+\-\/]{20,}={0,2}(?![\w+\-\/=])/i' => '[token]',
+        // Phone-like: `+` and 8 or more digits with separators; US numbers without `+`; US social security numbers.
         '/(?<![\w+])\+\d(?:[ .()-]*\d){7,}/' => '[number]',
+        '/(?<![\w+])(?:\+?1[ .-]?)?\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}(?!\d)/' => '[number]',
         '/(?<![\w-])\d{3}-\d{2}-\d{4}(?![\w-])/' => '[number]',
         // Card-like: 13 to 19 digits, optionally grouped by spaces or dashes.
         '/(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)/' => '[number]',
@@ -66,34 +93,82 @@ final class ExceptionPayloadService
     ];
 
     /**
-     * Mask a message: user patterns first (they see the original text), then
-     * absolute paths, URL credentials, hosts and query strings, then the built-in
-     * masks; quoted literals too when the message carries SQL.
+     * Mask free-form exception text before it reaches a telemetry buffer.
      *
      * @param  list<string>  $extraPatterns  validated by ExceptionConfigurationData
+     *
+     * @internal
      */
     public static function mask(string $message, string $basePath, array $extraPatterns = []): string
     {
+        return mb_strimwidth(self::maskDiagnostic($message, $basePath, $extraPatterns), 0, self::MAX_MESSAGE_LENGTH, '…');
+    }
+
+    /**
+     * SQL embedded in diagnostic text can contain bindings without quotes.
+     * Only the SQL obtained directly from a QueryException may be retained.
+     *
+     * @param  list<string>  $extraPatterns
+     *
+     * @internal
+     */
+    private static function maskDiagnostic(string $message, string $basePath, array $extraPatterns, bool $isDriverDiagnostic = false): string
+    {
+        if (strlen($message) > self::MAX_MASK_INPUT_BYTES) {
+            return self::MASKED;
+        }
+
+        $hasEmbeddedSql = preg_match('/\bSQL:/i', $message, $markers, PREG_OFFSET_CAPTURE) === 1;
+        $diagnostic = $hasEmbeddedSql ? substr($message, 0, $markers[0][1]) : $message;
+        $isDatabaseDiagnostic = $isDriverDiagnostic || $hasEmbeddedSql || stripos($diagnostic, 'SQLSTATE') !== false;
+        $masked = self::maskText($diagnostic, $basePath, $extraPatterns, $isDatabaseDiagnostic);
+
+        return $hasEmbeddedSql ? ltrim(rtrim($masked).' SQL: '.self::MASKED) : $masked;
+    }
+
+    /**
+     * Bound regex work in the host's exception handler. Cutting an
+     * oversized input can break a redaction match, so discard it whole.
+     *
+     * @param  list<string>  $extraPatterns
+     *
+     * @internal
+     */
+    private static function maskText(string $message, string $basePath, array $extraPatterns, bool $isDatabaseDiagnostic = false): string
+    {
+        if (strlen($message) > self::MAX_MASK_INPUT_BYTES) {
+            return self::MASKED;
+        }
+
         foreach ($extraPatterns as $pattern) {
             $message = preg_replace($pattern, self::MASKED, $message) ?? self::MASKED;
+
+            if (strlen($message) > self::MAX_MASK_INPUT_BYTES) {
+                return self::MASKED;
+            }
+        }
+
+        if ($isDatabaseDiagnostic) {
+            // PostgreSQL DETAIL can contain entire rows and can span several lines.
+            $message = preg_replace('/\bDETAIL:.*\z/is', 'DETAIL: '.self::MASKED, $message) ?? self::MASKED;
+            // Drivers can include literal quotes inside a double-quoted value.
+            $message = preg_replace('/".*\z/s', '?', $message) ?? self::MASKED;
+            $message = RuntimeCollectorService::maskSqlQuotes($message);
         }
 
         $message = self::relativePaths($message, $basePath);
+        $message = str_ireplace(['%3D', '%40'], ['=', '@'], $message);
         $message = preg_replace_callback(
             '#\b([a-z][a-z0-9+.-]*://)(?:[^\s/@\'"]+@)?([^\s?\#\'"]*)([?\#][^\s\'"]*)?#i',
             static fn (array $matches): string => $matches[1].self::withoutHost($matches[2]).(isset($matches[3]) && $matches[3] !== '' ? '?[query]' : ''),
             $message,
         ) ?? self::MASKED;
 
-        if (preg_match('/SQLSTATE|\bSQL:/', $message) === 1) {
-            $message = preg_replace("/'(?:[^'\\\\]|\\\\.|'')*'/s", '?', $message) ?? self::MASKED;
-        }
-
         foreach (self::MASKS as $pattern => $replacement) {
             $message = preg_replace($pattern, $replacement, $message) ?? self::MASKED;
         }
 
-        return mb_strimwidth($message, 0, self::MAX_MESSAGE_LENGTH, '…');
+        return $message;
     }
 
     /**
@@ -102,6 +177,8 @@ final class ExceptionPayloadService
      * ran in; no arguments, no local variables.
      *
      * @return list<array{file: string|null, line: int|null, function: string|null, inApp: bool}>
+     *
+     * @internal
      */
     public static function frames(Throwable $throwable, string $basePath): array
     {
@@ -134,6 +211,8 @@ final class ExceptionPayloadService
 
     /**
      * @param  list<array{file: string|null, line: int|null, function: string|null, inApp: bool}>  $frames
+     *
+     * @internal
      */
     public static function fingerprint(string $class, array $frames): string
     {
@@ -150,6 +229,8 @@ final class ExceptionPayloadService
      * @param  list<string>  $extraPatterns
      * @param  array{kind: string, name: string}  $context
      * @return array<string, mixed>
+     *
+     * @internal
      */
     public static function group(Throwable $throwable, string $basePath, array $extraPatterns, array $context, string $environment, string $seenAt): array
     {
@@ -164,7 +245,7 @@ final class ExceptionPayloadService
         return [
             'class' => $class,
             'fingerprint' => self::fingerprint($class, $frames),
-            'message' => self::mask(self::rawMessage($throwable), $basePath, $extraPatterns),
+            'message' => self::maskedMessage($throwable, $basePath, $extraPatterns),
             'frames' => $frames,
             'previous' => $previous,
             'context' => ['kind' => $context['kind'], 'name' => self::mask($context['name'], $basePath, $extraPatterns)],
@@ -182,6 +263,8 @@ final class ExceptionPayloadService
      *
      * @param  list<array<string, mixed>>  $groups
      * @return list<array<string, mixed>>
+     *
+     * @internal
      */
     public static function merge(array $groups): array
     {
@@ -201,6 +284,8 @@ final class ExceptionPayloadService
 
     /**
      * @param  array<string, mixed>  $group
+     *
+     * @internal
      */
     public static function mergeKey(array $group): string
     {
@@ -211,6 +296,8 @@ final class ExceptionPayloadService
      * @param  array<string, mixed>  $into
      * @param  array<string, mixed>  $from
      * @return array<string, mixed>
+     *
+     * @internal
      */
     public static function combine(array $into, array $from): array
     {
@@ -223,6 +310,8 @@ final class ExceptionPayloadService
 
     /**
      * @param  array<string, mixed>  $group
+     *
+     * @internal
      */
     private static function isGroup(array $group): bool
     {
@@ -237,28 +326,58 @@ final class ExceptionPayloadService
     }
 
     /**
-     * Query errors carry the SQL with its bindings and the database host in
-     * their message; rebuild it from the driver message, the connection name
-     * and the SQL without bindings.
+     * Wrappers can copy all or part of the interpolated query and bindings.
+     * Scrub the driver diagnostic separately so its quote masks leave the
+     * identifiers in the parameterized SQL intact.
+     *
+     * @param  list<string>  $extraPatterns
+     *
+     * @internal
      */
-    private static function rawMessage(Throwable $throwable): string
+    private static function maskedMessage(Throwable $throwable, string $basePath, array $extraPatterns): string
     {
-        $message = $throwable->getMessage();
+        $queryException = null;
 
-        if (! $throwable instanceof QueryException) {
-            return $message;
+        for ($cause = $throwable; $cause !== null; $cause = $cause->getPrevious()) {
+            if ($cause instanceof QueryException) {
+                $queryException = $cause;
+            }
         }
 
-        $position = strpos($message, ' (Connection: ');
-        $driverMessage = $position === false ? '' : substr($message, 0, $position);
+        if ($queryException === null) {
+            return self::mask($throwable->getMessage(), $basePath, $extraPatterns);
+        }
 
-        return $driverMessage.' (Connection: '.$throwable->getConnectionName().', SQL: '.RuntimeCollectorService::maskSql($throwable->getSql()).')';
+        $driverMessage = $queryException->getPrevious()?->getMessage() ?? '';
+        $connectionName = $queryException->getConnectionName();
+        $sql = $queryException->getSql();
+
+        if (strlen($driverMessage) + strlen($connectionName) + strlen($sql) > self::MAX_MASK_INPUT_BYTES) {
+            return self::MASKED;
+        }
+
+        $connectionConfiguration = config('database.connections.'.$connectionName);
+        $connectionConfiguration = is_array($connectionConfiguration) ? $connectionConfiguration : [];
+        $driver = $connectionConfiguration['driver'] ?? null;
+        $isKnownDialect = in_array($driver, ['mysql', 'mariadb', 'pgsql', 'sqlite', 'sqlsrv'], true);
+
+        // A missing dialect cannot distinguish quoted identifiers from values.
+        $sql = ! $isKnownDialect && strpbrk($sql, '"`') !== false
+            ? self::MASKED
+            : RuntimeCollectorService::maskSql($sql, is_string($driver) ? $driver : null, RuntimeCollectorService::sqlModes($connectionConfiguration));
+        $driverMessage = self::maskDiagnostic($driverMessage, $basePath, $extraPatterns, isDriverDiagnostic: true);
+        $connectionName = self::maskText($connectionName, $basePath, $extraPatterns);
+        $sql = self::maskText($sql, $basePath, $extraPatterns);
+
+        return mb_strimwidth($driverMessage.' (Connection: '.$connectionName.', SQL: '.$sql.')', 0, self::MAX_MESSAGE_LENGTH, '…');
     }
 
     /**
      * Anonymous classes carry the absolute file path in their name; keep
      * only `Parent@anonymous`. Runtime aggregates use it for job, mailable
      * and notification classes.
+     *
+     * @internal
      */
     public static function className(string $class): string
     {
@@ -270,6 +389,8 @@ final class ExceptionPayloadService
     /**
      * PHP 8.4 closure names hold a file or method and a line
      * (`{closure:App\Foo::bar():12}`); the line goes, a path becomes relative.
+     *
+     * @internal
      */
     private static function functionName(string $function, string $basePath): string
     {
@@ -280,6 +401,7 @@ final class ExceptionPayloadService
         ) ?? $function;
     }
 
+    /** @internal */
     private static function relativeFile(string $file, string $basePath): string
     {
         $file = preg_replace("/\\(\\d+\\) : eval\\(\\)'d code$/", '', $file) ?? $file;
@@ -288,6 +410,7 @@ final class ExceptionPayloadService
         return str_starts_with($file, $prefix) ? substr($file, strlen($prefix)) : basename($file);
     }
 
+    /** @internal */
     private static function isInsideProject(string $file, string $basePath): bool
     {
         return str_starts_with($file, rtrim($basePath, '/\\').DIRECTORY_SEPARATOR);
@@ -297,6 +420,8 @@ final class ExceptionPayloadService
      * The host and port of a URL become `[host]`, so internal host names
      * never leave the project; the scheme and the path stay for debugging.
      * `file:///…` has no host and is left alone.
+     *
+     * @internal
      */
     private static function withoutHost(string $authorityAndPath): string
     {
@@ -311,6 +436,8 @@ final class ExceptionPayloadService
      * name: `/…` paths, Windows drive paths (`C:\…`, `C:/…`) and UNC paths
      * (`\\server\share\…`). Slashes after a scheme (`https://`) or a host are
      * left alone, and so are namespaces such as `App\Models\User`.
+     *
+     * @internal
      */
     private static function relativePaths(string $message, string $basePath): string
     {

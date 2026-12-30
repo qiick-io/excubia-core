@@ -27,23 +27,32 @@ use Throwable;
  *
  * ponytail: one key for the whole app, so with several web servers it is
  * whichever server answered last; key it per server if that ever matters.
+ *
+ * @internal
  */
 final class PhpWebRuntimeSnapshotService
 {
+    /** @internal */
     public const CACHE_KEY = 'excubia:php-runtime:web';
 
     /**
      * At most one write in this many seconds.
+     *
+     * @internal
      */
     public const REFRESH_SECONDS = 3600;
 
     /**
      * The snapshot expires after this many seconds.
+     *
+     * @internal
      */
     public const EXPIRE_SECONDS = 86400;
 
     /**
      * Stores the web values unless the stored snapshot is younger than an hour.
+     *
+     * @internal
      */
     public static function record(Application $application, int $now): void
     {
@@ -67,6 +76,8 @@ final class PhpWebRuntimeSnapshotService
      * the cache cannot be read.
      *
      * @return array{collectedAt: int, isOpcacheEnabled: bool, hitRate: float|null, memoryUsedPercent: float|null, cachedScripts: int|null, isValidateTimestampsEnabled: bool, isDisplayErrorsEnabled: bool, isExposePhpEnabled: bool, isLogErrorsEnabled: bool}|null
+     *
+     * @internal
      */
     public static function read(Application $application): ?array
     {

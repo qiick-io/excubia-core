@@ -21,13 +21,18 @@ use Qiick\Excubia\Enums\SkipReasonEnum;
  * error) is the single `excubia-run` entry with status `crashed`.
  * Messages are built from check ids, severities and package names only,
  * never from finding text, so no path, hostname or token reaches the output.
+ *
+ * @internal
  */
 final class OhDearHealthRenderer implements ReportRendererContract
 {
+    /** @internal */
     private const SUBJECTS_IN_MESSAGE = 5;
 
+    /** @internal */
     public function __construct(private readonly DateTimeImmutable $finishedAt) {}
 
+    /** @internal */
     public function render(HealthReportData $healthReport): string
     {
         $checkResults = [];
@@ -41,6 +46,8 @@ final class OhDearHealthRenderer implements ReportRendererContract
 
     /**
      * The last scheduled run did not produce a report.
+     *
+     * @internal
      */
     public function renderCrashed(): string
     {
@@ -56,6 +63,8 @@ final class OhDearHealthRenderer implements ReportRendererContract
 
     /**
      * No run has stored a result yet.
+     *
+     * @internal
      */
     public function renderNotRunYet(): string
     {
@@ -71,6 +80,8 @@ final class OhDearHealthRenderer implements ReportRendererContract
 
     /**
      * @return array{name: string, label: string, status: string, notificationMessage: string, shortSummary: string, meta: array<string, int|string>}
+     *
+     * @internal
      */
     private function checkResult(CheckResultData $checkResult): array
     {
@@ -89,6 +100,7 @@ final class OhDearHealthRenderer implements ReportRendererContract
         ];
     }
 
+    /** @internal */
     private static function status(FindingStatusEnum $status): string
     {
         return match ($status) {
@@ -101,6 +113,8 @@ final class OhDearHealthRenderer implements ReportRendererContract
 
     /**
      * @param  list<FindingData>  $problems
+     *
+     * @internal
      */
     private function notificationMessage(CheckResultData $checkResult, array $problems): string
     {
@@ -126,6 +140,7 @@ final class OhDearHealthRenderer implements ReportRendererContract
         );
     }
 
+    /** @internal */
     private function skipMessage(CheckResultData $checkResult): string
     {
         $skipReason = $checkResult->findings[0]->skipReason ?? SkipReasonEnum::NotApplicable;
@@ -137,6 +152,7 @@ final class OhDearHealthRenderer implements ReportRendererContract
         };
     }
 
+    /** @internal */
     private function shortSummary(FindingStatusEnum $status, int $problemCount): string
     {
         return match ($status) {
@@ -149,6 +165,8 @@ final class OhDearHealthRenderer implements ReportRendererContract
     /**
      * @param  list<FindingData>  $problems
      * @return array<string, int|string>
+     *
+     * @internal
      */
     private function meta(array $problems): array
     {
@@ -161,6 +179,8 @@ final class OhDearHealthRenderer implements ReportRendererContract
 
     /**
      * @param  non-empty-list<FindingData>  $problems
+     *
+     * @internal
      */
     private function highestSeverity(array $problems): string
     {
@@ -175,6 +195,7 @@ final class OhDearHealthRenderer implements ReportRendererContract
         return $highest->value;
     }
 
+    /** @internal */
     private function findingCount(int $count): string
     {
         return $count.($count === 1 ? ' finding' : ' findings');
@@ -182,6 +203,8 @@ final class OhDearHealthRenderer implements ReportRendererContract
 
     /**
      * @param  list<array<string, mixed>>  $checkResults
+     *
+     * @internal
      */
     private function encode(array $checkResults): string
     {

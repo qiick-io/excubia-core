@@ -12,12 +12,16 @@ namespace Qiick\Excubia\Data;
  *
  * `exampleKeys` is null when the project has no `.env.example`;
  * `configKeys` is null when it has no `config/` directory. Both are sorted.
+ *
+ * @internal
  */
 final readonly class EnvironmentKeysData
 {
     /**
      * @param  list<string>|null  $exampleKeys
      * @param  array<string, list<string>>|null  $configKeys  key name => project-relative config files that read it (`config/app.php`)
+     *
+     * @internal
      */
     public function __construct(
         public ?array $exampleKeys,

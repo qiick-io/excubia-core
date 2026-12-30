@@ -23,21 +23,27 @@ use Qiick\Excubia\Enums\SeverityEnum;
  * TCP connect to the configured host and port does not succeed within 2 s,
  * because every broadcast then fails. A boolean and milliseconds only:
  * never the host or the port.
+ *
+ * @internal
  */
 final class LaravelReverbCheck implements HealthCheckContract
 {
+    /** @internal */
     private const EVIDENCE_URL = 'https://laravel.com/docs/reverb#running-server';
 
+    /** @internal */
     public function id(): string
     {
         return 'laravel-reverb';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Reverb server';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $posture = $projectSnapshot->laravelPosture;
@@ -71,6 +77,8 @@ final class LaravelReverbCheck implements HealthCheckContract
 
     /**
      * @param  array{isReachable: bool, latencyMs: float|null}  $details
+     *
+     * @internal
      */
     private function finding(SeverityEnum $severity, FindingStatusEnum $status, string $message, string $fixHint, ?string $evidenceUrl, array $details): FindingData
     {

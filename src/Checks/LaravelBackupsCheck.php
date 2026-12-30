@@ -25,21 +25,27 @@ use Qiick\Excubia\Enums\SeverityEnum;
  * backup less than half the size of the previous one warns at medium.
  * Disk names, ages, sizes and counts only: never a path, bucket or
  * credential.
+ *
+ * @internal
  */
 final class LaravelBackupsCheck implements HealthCheckContract
 {
+    /** @internal */
     private const BYTES_PER_MEGABYTE = 1_048_576;
 
+    /** @internal */
     public function id(): string
     {
         return 'laravel-backups';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Backups';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $posture = $projectSnapshot->laravelPosture;
@@ -71,6 +77,8 @@ final class LaravelBackupsCheck implements HealthCheckContract
 
     /**
      * @param  array{disk: string, isReachable: bool, count: int, newestAt: DateTimeImmutable|null, newestSizeBytes: int|null, previousSizeBytes: int|null}  $destination
+     *
+     * @internal
      */
     private function finding(array $destination, LaravelPostureData $posture, int $maxAgeHours): ?FindingData
     {
@@ -108,6 +116,8 @@ final class LaravelBackupsCheck implements HealthCheckContract
 
     /**
      * @param  array{disk: string, ageHours: int|null, sizeMb: float|null, count: int|null}  $details
+     *
+     * @internal
      */
     private function backupFinding(SeverityEnum $severity, FindingStatusEnum $status, string $disk, string $message, string $fixHint, array $details): FindingData
     {

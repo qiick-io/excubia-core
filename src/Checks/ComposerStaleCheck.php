@@ -24,9 +24,12 @@ use Qiick\Excubia\Services\PackagistApiService;
 /**
  * Fails when the upstream GitHub repository is archived, and warns when the
  * newest release is older than the configured number of months.
+ *
+ * @internal
  */
 final class ComposerStaleCheck implements HealthCheckContract
 {
+    /** @internal */
     public function __construct(
         private readonly PackagistApiService $packagistApi,
         private readonly GitHubRepositoryApiService $gitHubRepositoryApi,
@@ -34,16 +37,19 @@ final class ComposerStaleCheck implements HealthCheckContract
         private readonly CalendarDateService $calendarDate = new CalendarDateService,
     ) {}
 
+    /** @internal */
     public function id(): string
     {
         return 'composer-stale';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Stale packages';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $findings = FindingData::privatePackagesSkipped($this->id(), $configuration->privatePackageNames($projectSnapshot->composerPackages), 'Packagist or GitHub');
@@ -79,6 +85,7 @@ final class ComposerStaleCheck implements HealthCheckContract
         return CheckResultData::fromFindings($this->id(), $this->name(), $findings);
     }
 
+    /** @internal */
     private function finding(LockedPackageData $package, FindingStatusEnum $status, SeverityEnum $severity, string $message): FindingData
     {
         return new FindingData(
@@ -100,6 +107,8 @@ final class ComposerStaleCheck implements HealthCheckContract
      * Newest non-dev Packagist version by semver, or null when none exist.
      *
      * @param  list<PackagistVersionData>  $versions
+     *
+     * @internal
      */
     private function latestRelease(array $versions): ?PackagistVersionData
     {
@@ -122,6 +131,8 @@ final class ComposerStaleCheck implements HealthCheckContract
      * Resolve the GitHub repository for a Packagist version's source URL.
      *
      * @return GitHubRepositoryData|null|false null when there is no GitHub repository, false when GitHub did not respond
+     *
+     * @internal
      */
     private function gitHubRepository(?PackagistVersionData $version): mixed
     {

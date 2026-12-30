@@ -9,6 +9,7 @@ use Qiick\Excubia\Data\FindingData;
 use Qiick\Excubia\Data\HealthReportData;
 use Qiick\Excubia\Enums\FindingStatusEnum;
 use Qiick\Excubia\Enums\SeverityEnum;
+use Qiick\Excubia\Services\ReportTextService;
 
 /**
  * SARIF 2.1.0 log for GitHub code scanning (D6).
@@ -17,13 +18,18 @@ use Qiick\Excubia\Enums\SeverityEnum;
  * skipped rows produce no result. Locations are manifest paths relative to
  * the scanned project, never absolute paths or hostnames (SPEC section 7).
  * The upgrade plan is not part of the log: it is advice, not a finding.
+ *
+ * @internal
  */
 final class SarifRenderer implements ReportRendererContract
 {
+    /** @internal */
     public const SCHEMA_URI = 'https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json';
 
+    /** @internal */
     private const HELP_URI = 'https://github.com/qiick-io/excubia-core#health-checks';
 
+    /** @internal */
     private const FINGERPRINT_KEY = 'excubiaFinding/v1';
 
     /**
@@ -33,6 +39,8 @@ final class SarifRenderer implements ReportRendererContract
      * `javascriptLockfile` (#21).
      * The `laravel-*` posture checks read the booted app, so they point at
      * the standard Laravel file where the fix usually starts.
+     *
+     * @internal
      */
     private const MANIFEST_BY_CHECK_ID = [
         'php-eol' => 'composer.json',
@@ -76,9 +84,12 @@ final class SarifRenderer implements ReportRendererContract
 
     /**
      * @param  string  $nodeVersionManifest  `.nvmrc`, `.node-version` or `package.json`, relative to the project
+     *
+     * @internal
      */
     public function __construct(private readonly string $nodeVersionManifest = 'package.json') {}
 
+    /** @internal */
     public function render(HealthReportData $healthReport): string
     {
         return json_encode(
@@ -98,6 +109,8 @@ final class SarifRenderer implements ReportRendererContract
      *         results: list<array<string, mixed>>
      *     }>
      * }
+     *
+     * @internal
      */
     public function toArray(HealthReportData $healthReport): array
     {
@@ -147,6 +160,8 @@ final class SarifRenderer implements ReportRendererContract
      *
      * @param  string  $javascriptLockfile  the lockfile the npm findings come from (#21)
      * @return array<string, mixed>
+     *
+     * @internal
      */
     private function result(FindingData $finding, ?int $ruleIndex, string $javascriptLockfile): array
     {
@@ -159,15 +174,19 @@ final class SarifRenderer implements ReportRendererContract
         $properties = [
             'severity' => $finding->severity->value,
             'status' => $finding->status->value,
-            'subject' => $finding->subject,
+            'subject' => ReportTextService::plain($finding->subject),
         ];
 
         if ($finding->advisoryId !== null) {
             $properties['advisoryId'] = $finding->advisoryId;
         }
 
-        if ($finding->evidenceUrl !== null) {
-            $properties['evidenceUrl'] = $finding->evidenceUrl;
+        $evidenceUrl = $finding->evidenceUrl;
+
+        // Some checks build their evidence URL from the locked package name.
+        if ($evidenceUrl !== null && filter_var($evidenceUrl, FILTER_VALIDATE_URL) !== false
+            && preg_match('~\Ahttps?://~i', $evidenceUrl) === 1 && strpbrk($evidenceUrl, '<>"{}|^`\\') === false) {
+            $properties['evidenceUrl'] = $evidenceUrl;
         }
 
         return $result + [
@@ -188,6 +207,8 @@ final class SarifRenderer implements ReportRendererContract
 
     /**
      * Critical and high are errors, medium is a warning, low and info are notes.
+     *
+     * @internal
      */
     private function level(SeverityEnum $severity): string
     {
@@ -198,21 +219,24 @@ final class SarifRenderer implements ReportRendererContract
         };
     }
 
+    /** @internal */
     private function messageText(FindingData $finding): string
     {
         $text = $finding->subject.': '.$finding->message;
 
-        if ($finding->fixHint === '') {
-            return $text;
+        if ($finding->fixHint !== '') {
+            $text .= ' '.$finding->fixHint;
         }
 
-        return $text.' '.$finding->fixHint;
+        return ReportTextService::sarifMessage($text);
     }
 
     /**
      * `npm-advisories` and `npm-outdated` point at the JavaScript lockfile the report read,
      * `dependency-licenses` at the lockfile of the finding's ecosystem;
      * every other check at its fixed manifest.
+     *
+     * @internal
      */
     private function manifest(FindingData $finding, string $javascriptLockfile): string
     {

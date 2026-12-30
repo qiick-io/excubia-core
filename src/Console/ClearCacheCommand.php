@@ -16,9 +16,12 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 /**
  * `excubia cache:clear`. Deletes cached data-source responses only.
+ *
+ * @internal
  */
 final class ClearCacheCommand extends Command
 {
+    /** @internal */
     protected function configure(): void
     {
         $this->setName('cache:clear')
@@ -27,6 +30,7 @@ final class ClearCacheCommand extends Command
             ->addOption('config', null, InputOption::VALUE_REQUIRED, 'Config file');
     }
 
+    /** @internal */
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         try {
@@ -45,6 +49,7 @@ final class ClearCacheCommand extends Command
         }
     }
 
+    /** @internal */
     private function writeError(OutputInterface $output, string $message): void
     {
         if ($output instanceof ConsoleOutputInterface) {
@@ -56,6 +61,7 @@ final class ClearCacheCommand extends Command
         $output->writeln($message);
     }
 
+    /** @internal */
     private function workingDirectory(): string
     {
         $cwd = getcwd();

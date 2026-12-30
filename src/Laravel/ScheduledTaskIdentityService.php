@@ -17,11 +17,15 @@ use Illuminate\Console\Application as ArtisanApplication;
  * mask recognises (`-pSECRET`, a positional token) and every distinct value
  * would be a new aggregate. The developer's description keeps its text,
  * with paths made relative and the exception message masks applied.
+ *
+ * @internal
  */
 final class ScheduledTaskIdentityService
 {
     /**
      * @param  object  $task  an `Illuminate\Console\Scheduling\Event`; read through its public properties
+     *
+     * @internal
      */
     public static function name(object $task, string $basePath): string
     {
@@ -52,6 +56,8 @@ final class ScheduledTaskIdentityService
     /**
      * `taskId`: `sha256(task + "\0" + expression)` as lowercase hex. Two
      * entries with the same name and cron expression share an id.
+     *
+     * @internal
      */
     public static function id(string $name, string $expression): string
     {
@@ -61,6 +67,8 @@ final class ScheduledTaskIdentityService
     /**
      * `$value` with the base path removed and any other absolute path cut
      * down to its file name.
+     *
+     * @internal
      */
     public static function relative(string $value, string $basePath): string
     {
@@ -72,6 +80,8 @@ final class ScheduledTaskIdentityService
     /**
      * The first shell word, without its quotes (`'/opt/my tools/run.sh' --x`
      * gives `/opt/my tools/run.sh`). An empty command gives `unknown`.
+     *
+     * @internal
      */
     private static function firstWord(string $command): string
     {

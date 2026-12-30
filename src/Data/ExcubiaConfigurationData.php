@@ -55,17 +55,29 @@ use Qiick\Excubia\Exceptions\InvalidConfigurationException;
  * `checks.laravel-redis-memory` thresholds on the share of `maxmemory` used
  * (default 80 and 90); `redisMemoryConnectionNames`, when not empty, replaces
  * the Redis connections found through the cache, queue and session config.
+ *
+ * @internal
  */
 final readonly class ExcubiaConfigurationData
 {
+    /** @internal */
     public const DEFAULT_HEALTH_ENDPOINT_PATH = 'excubia/health';
 
-    /** Minutes between two runs of `excubia:heartbeat` and `excubia:push-runtime`: low, so a database that suspends when idle can. */
+    /**
+     * Minutes between two runs of `excubia:heartbeat` and `excubia:push-runtime`: low, so a database that suspends when idle can.
+     *
+     * @internal
+     */
     public const DEFAULT_INTERVAL_MINUTES = 15;
 
-    /** A longer interval would leave less than two samples in the hour excubia-app judges health on. */
+    /**
+     * A longer interval would leave less than two samples in the hour excubia-app judges health on.
+     *
+     * @internal
+     */
     public const INTERVAL_MINUTES = [1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30];
 
+    /** @internal */
     private const PACKAGE_PATTERN_SYNTAX = '#^[A-Za-z0-9@/._~*?-]+$#';
 
     /**
@@ -80,6 +92,8 @@ final readonly class ExcubiaConfigurationData
      * @param  list<string>  $databaseConnectionNames
      * @param  list<string>  $queueBacklogQueueNames
      * @param  list<string>  $redisMemoryConnectionNames
+     *
+     * @internal
      */
     public function __construct(
         public ?SeverityEnum $failOnSeverity,
@@ -208,6 +222,7 @@ final readonly class ExcubiaConfigurationData
         }
     }
 
+    /** @internal */
     public static function defaults(): self
     {
         return new self(
@@ -227,6 +242,8 @@ final readonly class ExcubiaConfigurationData
      * True when the package must not reach a public data source: the
      * lockfile marks it private, or a `privacy.skipPackages` glob matches
      * its name (case-insensitive; `*` also matches `/`).
+     *
+     * @internal
      */
     public function isPrivatePackage(LockedPackageData $package): bool
     {
@@ -246,12 +263,25 @@ final readonly class ExcubiaConfigurationData
     /**
      * True when the glob matches the whole value, case-insensitive: `*` is
      * any characters (also `/`), `?` exactly one, everything else literal.
+     *
+     * @internal
      */
     public static function matchesGlob(string $pattern, string $value): bool
     {
-        $expression = '#^'.strtr(preg_quote($pattern, '#'), ['\*' => '.*', '\?' => '.']).'$#i';
+        $regex = '';
+        $length = strlen($pattern);
 
-        return preg_match($expression, $value) === 1;
+        for ($index = 0; $index < $length; $index++) {
+            $character = $pattern[$index];
+            $regex .= match ($character) {
+                '*' => '.*',
+                '?' => '.',
+                default => preg_quote($character, '/'),
+            };
+        }
+
+        // A glob that cannot be evaluated must skip the package, never send it.
+        return preg_match('/^'.$regex.'$/i', $value) !== 0;
     }
 
     /**
@@ -259,6 +289,8 @@ final readonly class ExcubiaConfigurationData
      *
      * @param  list<LockedPackageData>  $packages
      * @return list<LockedPackageData>
+     *
+     * @internal
      */
     public function publicPackages(array $packages): array
     {
@@ -271,6 +303,8 @@ final readonly class ExcubiaConfigurationData
      *
      * @param  list<LockedPackageData>  $packages
      * @return list<string>
+     *
+     * @internal
      */
     public function privatePackageNames(array $packages): array
     {
@@ -290,6 +324,8 @@ final readonly class ExcubiaConfigurationData
      *
      * `until` is inclusive. A rule whose date is before today does not match,
      * so the finding stays active. Comparison uses the UTC calendar date.
+     *
+     * @internal
      */
     public function isIgnored(FindingData $finding, DateTimeImmutable $today): bool
     {
@@ -317,6 +353,8 @@ final readonly class ExcubiaConfigurationData
      *
      * @param  list<FindingData>  $findings
      * @return list<string>
+     *
+     * @internal
      */
     public function expiredIgnoreWarnings(array $findings, DateTimeImmutable $today): array
     {
@@ -349,6 +387,8 @@ final readonly class ExcubiaConfigurationData
 
     /**
      * @param  array<string, mixed>  $ignoreRule
+     *
+     * @internal
      */
     private function assertIgnoreRule(array $ignoreRule): void
     {
@@ -387,6 +427,8 @@ final readonly class ExcubiaConfigurationData
 
     /**
      * @param  array{checkId: string, subject: string, advisoryId?: string|null, reason: string, until?: string|null}  $ignoreRule
+     *
+     * @internal
      */
     private function ruleMatchesFinding(array $ignoreRule, FindingData $finding): bool
     {
@@ -405,6 +447,8 @@ final readonly class ExcubiaConfigurationData
 
     /**
      * @param  array{until?: string|null}  $ignoreRule
+     *
+     * @internal
      */
     private function isRuleExpired(array $ignoreRule, DateTimeImmutable $today): bool
     {
@@ -417,6 +461,7 @@ final readonly class ExcubiaConfigurationData
         return $until < $today->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d');
     }
 
+    /** @internal */
     private function isCalendarDate(string $value): bool
     {
         $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $value, new DateTimeZone('UTC'));

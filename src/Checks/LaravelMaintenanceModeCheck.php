@@ -15,19 +15,24 @@ use Qiick\Excubia\Enums\SeverityEnum;
 
 /**
  * Warns at medium while the app is in maintenance mode (`php artisan down`).
+ *
+ * @internal
  */
 final class LaravelMaintenanceModeCheck implements HealthCheckContract
 {
+    /** @internal */
     public function id(): string
     {
         return 'laravel-maintenance-mode';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Maintenance mode';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $posture = $projectSnapshot->laravelPosture;

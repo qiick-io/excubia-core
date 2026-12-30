@@ -25,17 +25,23 @@ use Qiick\Excubia\Exceptions\InvalidConfigurationException;
  *
  * The static helpers hold the npm registry rules the Yarn and pnpm parsers
  * share with this one (#21).
+ *
+ * @internal
  */
 final class PackageLockParser
 {
     /**
      * Hosts of the public npm registry. `registry.yarnpkg.com` serves the
      * same packages, so a Yarn tarball from it is public as well.
+     *
+     * @internal
      */
     private const PUBLIC_REGISTRY_HOSTS = ['registry.npmjs.org', 'registry.yarnpkg.com'];
 
     /**
      * Scope key, in a private registry scope list, for the default registry.
+     *
+     * @internal
      */
     public const DEFAULT_REGISTRY_SCOPE = '*';
 
@@ -43,6 +49,8 @@ final class PackageLockParser
      * @param  array<string, mixed>  $document
      * @param  list<string>  $directPackageNames
      * @return list<LockedPackageData>
+     *
+     * @internal
      */
     public function parse(array $document, array $directPackageNames): array
     {
@@ -101,6 +109,8 @@ final class PackageLockParser
 
     /**
      * @param  array<mixed>  $package
+     *
+     * @internal
      */
     private function isPrivate(array $package): bool
     {
@@ -115,6 +125,8 @@ final class PackageLockParser
 
     /**
      * True when `$url` is an HTTPS URL on the public npm registry.
+     *
+     * @internal
      */
     public static function isPublicRegistryUrl(string $url): bool
     {
@@ -132,6 +144,8 @@ final class PackageLockParser
      * at the `@` after the name, or returns null when there is none.
      *
      * @return array{0: string, 1: string}|null
+     *
+     * @internal
      */
     public static function nameAndReference(string $specifier): ?array
     {
@@ -151,6 +165,8 @@ final class PackageLockParser
      * package private, even a scope pointed back at the public registry).
      *
      * @param  list<string>  $privateRegistryScopes
+     *
+     * @internal
      */
     public static function isServedByPrivateRegistry(string $name, array $privateRegistryScopes): bool
     {
@@ -163,6 +179,7 @@ final class PackageLockParser
         return in_array(self::DEFAULT_REGISTRY_SCOPE, $privateRegistryScopes, true);
     }
 
+    /** @internal */
     private function nameFromPath(string $path): ?string
     {
         $marker = 'node_modules/';

@@ -10,9 +10,12 @@ use Qiick\Excubia\Exceptions\DataSourceUnavailableException;
 
 /**
  * OSV batch query. One POST carries every npm package name and version.
+ *
+ * @internal
  */
 final class OsvApiService
 {
+    /** @internal */
     public function __construct(
         private readonly HttpClientContract $httpClient,
         private readonly ResponseCacheService $responseCache,
@@ -21,6 +24,8 @@ final class OsvApiService
     /**
      * @param  list<array{name: string, version: string}>  $packages
      * @return list<OsvVulnerabilityData>
+     *
+     * @internal
      */
     public function vulnerabilities(array $packages): array
     {
@@ -89,6 +94,8 @@ final class OsvApiService
      *
      * @param  list<array{name: string, version: string}>  $packages
      * @return list<OsvVulnerabilityData>|null
+     *
+     * @internal
      */
     public function vulnerabilitiesIfAvailable(array $packages): ?array
     {
@@ -101,6 +108,8 @@ final class OsvApiService
 
     /**
      * @param  array<mixed>  $vulnerability
+     *
+     * @internal
      */
     private function severity(array $vulnerability): ?string
     {

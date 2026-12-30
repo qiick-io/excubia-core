@@ -17,19 +17,24 @@ use Qiick\Excubia\Enums\SeverityEnum;
  * Warns when the failed job store holds jobs: medium, or high once the
  * oldest is at least `checks.laravel-failed-jobs.highSeverityAfterHours`
  * old (default 24). Only the count and the age are reported, never payloads.
+ *
+ * @internal
  */
 final class LaravelFailedJobsCheck implements HealthCheckContract
 {
+    /** @internal */
     public function id(): string
     {
         return 'laravel-failed-jobs';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Failed jobs';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $posture = $projectSnapshot->laravelPosture;

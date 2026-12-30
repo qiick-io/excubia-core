@@ -21,19 +21,24 @@ use Qiick\Excubia\Enums\SeverityEnum;
  * subject the directive name. Like `php-opcache` it reads only the web-SAPI
  * snapshot of the health endpoint and is skipped without one, because the
  * CLI's ini settings differ. Booleans only: never an ini file path or value.
+ *
+ * @internal
  */
 final class PhpProductionIniCheck implements HealthCheckContract
 {
+    /** @internal */
     public function id(): string
     {
         return 'php-production-ini';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Production php.ini';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $posture = $projectSnapshot->laravelPosture;

@@ -18,19 +18,24 @@ use Qiick\Excubia\Enums\SeverityEnum;
  * `cors.supports_credentials` fails at high (any site can send credentialed
  * requests); a `*` origin without credentials passes, as it is Laravel's stock
  * config. Skipped outside production.
+ *
+ * @internal
  */
 final class LaravelCorsWildcardCheck implements HealthCheckContract
 {
+    /** @internal */
     public function id(): string
     {
         return 'laravel-cors-wildcard';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'CORS wildcard origin';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $posture = $projectSnapshot->laravelPosture;

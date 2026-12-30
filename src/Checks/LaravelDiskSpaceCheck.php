@@ -17,19 +17,24 @@ use Qiick\Excubia\Enums\SeverityEnum;
  * Checks the disk holding `storage/`: warn at medium from
  * `checks.laravel-disk-space.warnAtPercentUsed` (default 80), fail at high
  * from `failAtPercentUsed` (default 90). Only the percentage is reported.
+ *
+ * @internal
  */
 final class LaravelDiskSpaceCheck implements HealthCheckContract
 {
+    /** @internal */
     public function id(): string
     {
         return 'laravel-disk-space';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Disk space';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $posture = $projectSnapshot->laravelPosture;

@@ -21,19 +21,24 @@ use Qiick\Excubia\Enums\SeverityEnum;
  * has never run it. Also warns at medium when an excubia-app URL is set but
  * the schedule does not run `excubia:push` at least once a day: the
  * app then only receives reports at deploys and shows them as stale.
+ *
+ * @internal
  */
 final class LaravelSchedulerHeartbeatCheck implements HealthCheckContract
 {
+    /** @internal */
     public function id(): string
     {
         return 'laravel-scheduler-heartbeat';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Scheduler heartbeat';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $posture = $projectSnapshot->laravelPosture;
@@ -75,6 +80,8 @@ final class LaravelSchedulerHeartbeatCheck implements HealthCheckContract
 
     /**
      * `$minutesSinceLastRun` is null when the heartbeat was never written.
+     *
+     * @internal
      */
     private function heartbeatFinding(string $message, ?int $minutesSinceLastRun): FindingData
     {

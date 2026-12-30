@@ -2,6 +2,32 @@
 
 See the [general 1.0 upgrade guide](docs/guides/upgrading.md) when moving from 0.x. The [changelog](CHANGELOG.md) records changes in earlier pre-releases.
 
+## 1.0.0-rc.6 to 1.0.0-rc.7
+
+With the package already constrained to `^1.0@rc`, run `composer update qiick/excubia-core`. This upgrade requires no database migration. The report, configuration, push, runtime and exception schemas retain their versions.
+
+### Cache and project inputs
+
+- `cache.directory` in `excubia.json` must resolve inside the scanned project, including through existing parent directories. Relative paths resolve from the project root. Point CI caches at an untracked directory inside the checkout. Excubia ignores and preserves tracked or symbolic-link cache entries, including during `cache:clear`. A split or sparse index makes Excubia treat cache entries as tracked. Entries dated in the future count as cache misses. Check CI cache paths and runner clocks if hit rates change.
+- Excubia refuses project inputs larger than 50 MiB and pnpm lockfile YAML nested deeper than 64 levels. Regenerate a lockfile that fails validation and check the file and error named on stderr.
+- Review `privacy.skipPackages` patterns if a package disappears from data-source checks. A pattern Excubia cannot evaluate excludes the package from the relevant lookup.
+
+### HTTP and command exit codes
+
+- HTTP response bodies are limited to 8 MiB after decoding. GET redirects follow RFC 3986, apply the HTTPS requirement at each hop (plain HTTP is allowed for loopback hosts), and drop `Authorization`, `Proxy-Authorization` and `Cookie` on a change of scheme, host or effective port. Use the final HTTPS URL if a data source requires credentials at a different origin.
+- The [exit-code contract](docs/CONTRACTS.md#exit-codes) uses the same numeric values and precedence as rc.6. A rejected cache directory or project input can now yield `2`. An oversized HTTP response or refused redirect can now surface as an upstream failure. `check` or `push` in strict mode can return `3` for such a failure, and a failed delivery can return `3` from the push commands. A finding at or above `--fail-on` still takes precedence over a strict-mode check failure. CI can keep its existing exit-code mapping and should handle `2` and `3` for these inputs.
+
+When `EXCUBIA_APP_TOKEN` is set, configure a non-blank `EXCUBIA_APP_URL` in the same process environment. A push attempt exits with code `2` before sending if that environment URL is missing or blank, even when `app.url` is set in `excubia.json`. Set both variables wherever you run pushes, including CI jobs and the Laravel scheduler.
+
+### Runtime and exception data
+
+- Runtime cache aggregates now group by the first segment of the key, split on `:`, `.`, `_`, `-` or `/`. For example, `laravel_sessions` now reports `laravel`. Update saved filters and dashboards that use the old prefixes.
+- Slow-query and duplicate-query SQL masking now follows the driver and its configured MySQL `modes`, including `ANSI_QUOTES` and `NO_BACKSLASH_ESCAPES`. Exception message masking also covers more credential, email and host formats. Saved searches that match the old text may need to match the masked text instead.
+
+### PHP integration
+
+Use the [public Laravel API](docs/public-api.md) for in-process reporting, local telemetry and host sampling. Replace direct calls to PHP declarations now marked `@internal`, including command classes or internal collectors and parsers, with the documented integration methods or CLI commands. PHP declarations marked `@internal` can change in any release. Applications reading the scheduler heartbeat can keep using `ExcubiaHeartbeatCommand::CACHE_KEY` in the default cache store. For shell automation, use the numeric exit codes even though the PHP `ExitCodeEnum` is internal.
+
 ## 1.0.0-rc.5 to 1.0.0-rc.6
 
 With the package already constrained to `^1.0@rc`, run `composer update qiick/excubia-core`. This upgrade requires no database migration or configuration changes. CLI and Artisan commands and report, push, runtime and exception payloads keep their existing formats.

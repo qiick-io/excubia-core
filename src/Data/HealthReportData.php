@@ -29,14 +29,19 @@ use Qiick\Excubia\Enums\SeverityEnum;
  * runner from the same posture, so it is null and omitted for the
  * standalone CLI too.
  * `comparison` records the context shown in human-readable reports.
+ *
+ * @internal
  */
 final readonly class HealthReportData
 {
+    /** @internal */
     public const SCHEMA_VERSION = 1;
 
     /**
      * A short environment name such as `production` or `staging` (#203).
      * No dot, so a hostname or URL never passes.
+     *
+     * @internal
      */
     public const ENVIRONMENT_PATTERN = '/^[A-Za-z0-9_-]{1,64}$/';
 
@@ -46,6 +51,8 @@ final readonly class HealthReportData
      * @param  list<CheckResultData>  $checkResults
      * @param  list<UpgradeStepData>  $upgradeSteps
      * @param  list<array{taskId: string, task: string, expression: string, timezone: string, withoutOverlapping: bool, onOneServer: bool, runsInMaintenanceMode: bool, environments: list<string>, lateAfterMinutes: int}>|null  $schedule
+     *
+     * @internal
      */
     public function __construct(
         public array $checkResults,
@@ -66,6 +73,8 @@ final readonly class HealthReportData
     /**
      * The environment name when it matches `ENVIRONMENT_PATTERN`, else null,
      * so an unexpected `app.env` is left out instead of sent.
+     *
+     * @internal
      */
     public static function environmentName(?string $environment): ?string
     {
@@ -75,6 +84,8 @@ final readonly class HealthReportData
     /**
      * The license inventory of `dependency-licenses`, or null when that
      * check did not run. Ignore rules drop findings, never inventory rows.
+     *
+     * @internal
      */
     public function licenses(): ?LicenseInventoryData
     {
@@ -89,6 +100,8 @@ final readonly class HealthReportData
 
     /**
      * The human summary from the spec. Counts fail and warn findings only.
+     *
+     * @internal
      */
     public function summaryLine(): string
     {
@@ -120,6 +133,8 @@ final readonly class HealthReportData
      * Every finding, in check order. Pass rows are included.
      *
      * @return list<FindingData>
+     *
+     * @internal
      */
     public function findings(): array
     {
@@ -141,6 +156,8 @@ final readonly class HealthReportData
      * `ExcubiaConfigurationData::expiredIgnoreWarnings` for that text.
      * Does not read the clock itself: `$today` is passed in so tests stay
      * deterministic.
+     *
+     * @internal
      */
     public function withoutIgnoredFindings(ExcubiaConfigurationData $configuration, DateTimeImmutable $today): self
     {
@@ -169,6 +186,7 @@ final readonly class HealthReportData
         return new self($checkResults, $this->upgradeSteps, $this->generatedAt, $this->excubiaVersion, $this->project, $this->release, $this->deployedAt, $this->javascriptLockfile, $this->schedule, $this->environment, $this->comparison);
     }
 
+    /** @internal */
     public function withRelease(?string $release): self
     {
         return new self($this->checkResults, $this->upgradeSteps, $this->generatedAt, $this->excubiaVersion, $this->project, $release, $this->deployedAt, $this->javascriptLockfile, $this->schedule, $this->environment, $this->comparison);
@@ -177,6 +195,8 @@ final readonly class HealthReportData
     /**
      * The report as a deploy marker: `excubia push --deploy` sends it with
      * the time of the deploy so the app can draw the marker.
+     *
+     * @internal
      */
     public function withDeployedAt(DateTimeImmutable $deployedAt): self
     {
@@ -191,6 +211,8 @@ final readonly class HealthReportData
      * findings must already have been removed. With `$isStrict`, a check
      * skipped because a data source failed returns 3, unless a finding
      * already returns 1 (CI sees real findings first).
+     *
+     * @internal
      */
     public function exitCodeFor(?SeverityEnum $failOnSeverity, bool $isStrict = false): ExitCodeEnum
     {
@@ -205,6 +227,7 @@ final readonly class HealthReportData
         return ExitCodeEnum::NoFindingsAtOrAboveFailOn;
     }
 
+    /** @internal */
     private function hasFindingAtOrAbove(SeverityEnum $failOnSeverity): bool
     {
         foreach ($this->findings() as $finding) {
@@ -225,6 +248,8 @@ final readonly class HealthReportData
      * a check that does not apply) are not included.
      *
      * @return list<FindingData>
+     *
+     * @internal
      */
     public function dataSourceFailures(): array
     {
@@ -242,6 +267,8 @@ final readonly class HealthReportData
     /**
      * The `--strict` error: one line per check that a data source failure
      * skipped, naming the source through the skip message.
+     *
+     * @internal
      */
     public function dataSourceFailureMessage(): string
     {

@@ -78,3 +78,23 @@ it('puts the package and locked version in details, with no fixed version from t
 
     expect($result->findings[0]->details)->toBe(['package' => 'lodash', 'lockedVersion' => '4.17.20', 'fixedVersions' => [], 'lockfile' => 'package-lock.json']);
 });
+
+it('maps CVSS scores on the severity boundaries and links each advisory', function () {
+    $scores = ['9.0' => SeverityEnum::Critical, '8.5' => SeverityEnum::High, '7.0' => SeverityEnum::High, '6.5' => SeverityEnum::Medium, '3.5' => SeverityEnum::Low];
+    $results = [];
+    $packages = [];
+
+    foreach (array_keys($scores) as $index => $score) {
+        $results[] = ['vulns' => [['id' => 'GHSA-'.$index, 'severity' => [['score' => (string) $score]]]]];
+        $packages[] = new LockedPackageData('package-'.$index, '1.0.0', true, false);
+    }
+
+    $result = npmAdvisoriesCheck(['results' => $results])->run(
+        new ProjectSnapshotData(null, null, [], $packages, null, true, javascriptLockfile: 'pnpm-lock.yaml'),
+        ExcubiaConfigurationData::defaults(),
+    );
+
+    expect(array_map(static fn ($finding): SeverityEnum => $finding->severity, $result->findings))->toBe(array_values($scores))
+        ->and($result->findings[0]->message)->toBe('Known vulnerability GHSA-0 (locked in pnpm-lock.yaml).')
+        ->and($result->findings[0]->evidenceUrl)->toBe('https://osv.dev/vulnerability/GHSA-0');
+});

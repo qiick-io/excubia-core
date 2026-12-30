@@ -22,23 +22,30 @@ use Qiick\Excubia\Enums\SeverityEnum;
  * `checks.env-example-sync.ignoreKeys` (and the documented defaults) are
  * left out. Key names only: `.env` is never read and no value is reported.
  * Skipped (`not-applicable`) without `.env.example` or `config/`.
+ *
+ * @internal
  */
 final class EnvExampleSyncCheck implements HealthCheckContract
 {
+    /** @internal */
     private const UNUSED_SUBJECT = 'unused keys';
 
+    /** @internal */
     private const EVIDENCE_URL = 'https://laravel.com/docs/configuration#environment-configuration';
 
+    /** @internal */
     public function id(): string
     {
         return 'env-example-sync';
     }
 
+    /** @internal */
     public function name(): string
     {
         return '.env.example sync';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $environmentKeys = $projectSnapshot->environmentKeys;

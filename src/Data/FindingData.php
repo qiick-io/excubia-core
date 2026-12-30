@@ -17,11 +17,15 @@ use Qiick\Excubia\Enums\SkipReasonEnum;
  * data-source failure apart from a deliberate skip. `details` holds the
  * check-specific values excubia-app reads instead of parsing the message
  * (keys per check id in `docs/report-schema.json`); empty means none.
+ *
+ * @internal
  */
 final readonly class FindingData
 {
     /**
      * @param  array<string, string|int|float|bool|list<string>|list<array<string, string|int|float>>|null>  $details  a float or a list of objects only where `docs/report-schema.json` says so (`laravel-database-size`)
+     *
+     * @internal
      */
     public function __construct(
         public string $checkId,
@@ -46,6 +50,8 @@ final readonly class FindingData
      *
      * @param  list<string>  $packageNames
      * @return list<self>
+     *
+     * @internal
      */
     public static function privatePackagesSkipped(string $checkId, array $packageNames, string $dataSource): array
     {
@@ -76,6 +82,8 @@ final readonly class FindingData
      * `latestMinor` or `latestMajor` set.
      *
      * @param  array{latestPatch: string|null, latestMinor: string|null, latestMajor: string|null}  $newer
+     *
+     * @internal
      */
     public static function outdatedPackage(string $checkId, string $packageName, string $lockedVersion, array $newer, string $evidenceUrl): self
     {
@@ -117,6 +125,8 @@ final readonly class FindingData
      * dates and recommended versions that move over time, so they are left
      * out. The JSON `fingerprint` and the SARIF `partialFingerprints` entry
      * both use this value.
+     *
+     * @internal
      */
     public function fingerprint(): string
     {
@@ -125,6 +135,8 @@ final readonly class FindingData
 
     /**
      * True when this row is a check skipped because a data source failed.
+     *
+     * @internal
      */
     public function isDataSourceFailure(): bool
     {

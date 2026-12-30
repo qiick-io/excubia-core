@@ -19,25 +19,35 @@ namespace Qiick\Excubia\Services;
  * names, or `packed-refs`, and keeps only the commit id. A `.git` file
  * (worktree, submodule) is followed through its `gitdir:` and `commondir`
  * pointers. No branch name, author or message is reported.
+ *
+ * @internal
  */
 final class ReleaseService
 {
+    /** @internal */
     public const MAX_LENGTH = 100;
 
+    /** @internal */
     public const PLATFORM_VARIABLES = ['GITHUB_SHA', 'CI_COMMIT_SHA', 'VERCEL_GIT_COMMIT_SHA', 'FORGE_DEPLOY_COMMIT', 'LARAVEL_CLOUD_COMMIT'];
 
+    /** @internal */
     private const SYNTAX = '#^[A-Za-z0-9._+/@-]{1,100}$#';
 
+    /** @internal */
     private const OBJECT_ID = '#^(?:[0-9a-f]{40}|[0-9a-f]{64})$#';
 
     /**
      * @param  array<string, string>|null  $environment  tests pass variables here; null reads getenv()
+     *
+     * @internal
      */
     public function __construct(private readonly ?array $environment = null) {}
 
     /**
      * @param  string|null  $configuredRelease  the `release` key of `excubia.json`
      * @param  string|null  $gitProjectRoot  the directory whose `.git` the fallback reads; null disables it
+     *
+     * @internal
      */
     public function resolve(?string $configuredRelease, ?string $gitProjectRoot = null): ?string
     {
@@ -58,11 +68,13 @@ final class ReleaseService
         return $candidate !== null && self::isValid($candidate) ? $candidate : null;
     }
 
+    /** @internal */
     public static function isValid(string $release): bool
     {
         return preg_match(self::SYNTAX, $release) === 1;
     }
 
+    /** @internal */
     private function environmentValue(string $name): ?string
     {
         $value = $this->environment !== null ? ($this->environment[$name] ?? null) : getenv($name);
@@ -77,6 +89,8 @@ final class ReleaseService
      * ponytail: only the project root is looked at, not its parents, so a
      * project in a subdirectory of a monorepo gets no git fallback; walk up
      * to the filesystem root if that case shows up (set EXCUBIA_RELEASE meanwhile).
+     *
+     * @internal
      */
     public function gitCommit(string $projectRoot): ?string
     {
@@ -95,6 +109,8 @@ final class ReleaseService
      * Follow `HEAD` to a commit id: a detached HEAD holds it directly, a
      * symbolic one names a ref looked up in the git directory, its common
      * directory (worktrees) and then `packed-refs`.
+     *
+     * @internal
      */
     private function commitIn(string $gitDirectory): ?string
     {
@@ -129,6 +145,7 @@ final class ReleaseService
         return $this->packedCommit($commonDirectory ?? $gitDirectory, $reference);
     }
 
+    /** @internal */
     private function packedCommit(string $gitDirectory, string $reference): ?string
     {
         $path = $gitDirectory.DIRECTORY_SEPARATOR.'packed-refs';
@@ -153,6 +170,8 @@ final class ReleaseService
      * The directory a pointer file names (`gitdir: <path>` in a `.git` file,
      * a bare path in `commondir`), resolved against the file's directory
      * when relative.
+     *
+     * @internal
      */
     private function pointedDirectory(string $pointerFile, string $prefix): ?string
     {
@@ -168,6 +187,7 @@ final class ReleaseService
         return $isAbsolute ? $target : dirname($pointerFile).DIRECTORY_SEPARATOR.$target;
     }
 
+    /** @internal */
     private function firstLine(string $path): ?string
     {
         $contents = is_file($path) ? file_get_contents($path, length: 4096) : false;

@@ -22,9 +22,12 @@ use Qiick\Excubia\Data\UpgradeStepPackageData;
  * per finding `fingerprint` always, `advisoryId` when the finding names
  * one, `skipReason` on skipped rows and `details` when the check set any;
  * per upgrade step `kind`, `targetMajor` and `packages` always (#276).
+ *
+ * @internal
  */
 final class JsonReportRenderer implements ReportRendererContract
 {
+    /** @internal */
     public function render(HealthReportData $healthReport): string
     {
         return json_encode(
@@ -38,6 +41,8 @@ final class JsonReportRenderer implements ReportRendererContract
      * sends this array inside the push envelope.
      *
      * @return array<string, mixed>
+     *
+     * @internal
      */
     public function toArray(HealthReportData $healthReport): array
     {
@@ -159,6 +164,8 @@ final class JsonReportRenderer implements ReportRendererContract
      *     byLicense: list<array{license: string, packageCount: int}>,
      *     byEcosystem: array<string, array{packageCount: int, byLicense: list<array{license: string, packageCount: int}>}>
      * }
+     *
+     * @internal
      */
     private function licenses(LicenseInventoryData $licenses): array
     {
@@ -181,6 +188,8 @@ final class JsonReportRenderer implements ReportRendererContract
     /**
      * @param  array<string, int>  $counts
      * @return list<array{license: string, packageCount: int}>
+     *
+     * @internal
      */
     private function licenseCounts(array $counts): array
     {
@@ -193,6 +202,7 @@ final class JsonReportRenderer implements ReportRendererContract
         return $rows;
     }
 
+    /** @internal */
     private static function timestamp(DateTimeImmutable $moment): string
     {
         return $moment->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z');
@@ -203,6 +213,8 @@ final class JsonReportRenderer implements ReportRendererContract
      * with its matched cycle and support end dates (null when unknown).
      *
      * @return array{version: string, cycle: string|null, securitySupportEndsOn: string|null, activeSupportEndsOn: string|null}|null
+     *
+     * @internal
      */
     private function runtime(?string $version, ?EndOfLifeCycleData $cycle): ?array
     {

@@ -8,6 +8,8 @@
     <testsuites>
         <testsuite name="Test Suite">
             <directory>tests</directory>
+            <!-- Sample projects are inputs to tests and must never be discovered as tests. -->
+            <exclude>tests/Fixtures/Projects</exclude>
         </testsuite>
     </testsuites>
     <groups>

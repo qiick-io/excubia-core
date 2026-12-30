@@ -20,6 +20,8 @@ use Qiick\Excubia\Exceptions\DataSourceUnavailableException;
  * (`composer-abandoned`, `composer-stale`, `laravel-next-blocker`,
  * `composer-outdated`) share one request per package even when the response
  * cache is bypassed.
+ *
+ * @internal
  */
 final class PackagistApiService
 {
@@ -28,6 +30,7 @@ final class PackagistApiService
 
     private ?DateTimeImmutable $oldestMetadataFetchedAt = null;
 
+    /** @internal */
     public function __construct(
         private readonly HttpClientContract $httpClient,
         private readonly ResponseCacheService $responseCache,
@@ -36,6 +39,8 @@ final class PackagistApiService
     /**
      * @param  list<string>  $packageNames
      * @return list<ComposerAdvisoryData>
+     *
+     * @internal
      */
     public function securityAdvisories(array $packageNames): array
     {
@@ -85,6 +90,8 @@ final class PackagistApiService
      *
      * @param  list<string>  $packageNames
      * @return list<ComposerAdvisoryData>|null
+     *
+     * @internal
      */
     public function securityAdvisoriesIfAvailable(array $packageNames): ?array
     {
@@ -97,6 +104,8 @@ final class PackagistApiService
 
     /**
      * @return list<PackagistVersionData>
+     *
+     * @internal
      */
     public function versions(string $packageName): array
     {
@@ -167,6 +176,8 @@ final class PackagistApiService
     /**
      * The earliest fetch time of any p2 response read during this run.
      * A cache hit contributes the original fetch time, including in offline mode.
+     *
+     * @internal
      */
     public function oldestMetadataFetchedAt(): ?DateTimeImmutable
     {
@@ -179,6 +190,8 @@ final class PackagistApiService
      *
      * @param  array<array-key, mixed>  $publishedVersions
      * @return Generator<int, array<array-key, mixed>>
+     *
+     * @internal
      */
     private function expandVersions(array $publishedVersions): Generator
     {
@@ -209,6 +222,8 @@ final class PackagistApiService
      * Same as `versions`, except a data-source outage returns null.
      *
      * @return list<PackagistVersionData>|null
+     *
+     * @internal
      */
     public function versionsIfAvailable(string $packageName): ?array
     {
@@ -222,6 +237,8 @@ final class PackagistApiService
     /**
      * @param  list<string>  $packageNames
      * @return list<string>
+     *
+     * @internal
      */
     private function packageNames(array $packageNames): array
     {

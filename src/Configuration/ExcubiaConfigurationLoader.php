@@ -24,19 +24,29 @@ use Qiick\Excubia\Exceptions\InvalidConfigurationException;
  * The one environment variable read here is `EXCUBIA_SERVER_NAME` (#162),
  * which wins over `runtime.server.name`. An invalid value is not an error:
  * the server falls back to its hashed id and the push command warns.
+ *
+ * @internal
  */
 final class ExcubiaConfigurationLoader
 {
-    /** The heartbeat staleness default is two intervals, but never less: a short interval must not flag one slow run. */
+    /**
+     * The heartbeat staleness default is two intervals, but never less: a short interval must not flag one slow run.
+     *
+     * @internal
+     */
     private const MINIMUM_HEARTBEAT_STALE_MINUTES = 10;
 
     /**
      * @param  array<string, string>|null  $environment  tests pass variables here; null reads getenv()
+     *
+     * @internal
      */
     public function __construct(private readonly ?array $environment = null) {}
 
     /**
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     public function load(?string $configuredPath, string $projectRoot): ExcubiaConfigurationData
     {
@@ -50,13 +60,15 @@ final class ExcubiaConfigurationLoader
             throw new InvalidConfigurationException('Config file ['.$path.'] was not found.');
         }
 
-        return $this->fromDocument($this->readObject($path));
+        return $this->fromDocument($this->readObject($path), $projectRoot);
     }
 
     /**
      * @param  array<string, mixed>  $document
+     *
+     * @internal
      */
-    private function fromDocument(array $document): ExcubiaConfigurationData
+    private function fromDocument(array $document, string $projectRoot): ExcubiaConfigurationData
     {
         $this->rejectUnknownKeys($document, ['$schema', 'failOn', 'includeDev', 'checks', 'ignore', 'cache', 'app', 'strict', 'healthEndpoint', 'runtime', 'exceptions', 'privacy', 'release', 'schedule'], 'excubia.json');
         $defaults = ExcubiaConfigurationData::defaults();
@@ -67,7 +79,7 @@ final class ExcubiaConfigurationLoader
 
         $schedule = $this->schedule($document['schedule'] ?? []);
         $checks = $this->checks($document['checks'] ?? [], $defaults, $schedule['heartbeatMinutes']);
-        $cache = $this->cache($document['cache'] ?? []);
+        $cache = $this->cache($document['cache'] ?? [], $projectRoot);
         $app = $this->app($document['app'] ?? []);
         $healthEndpoint = $this->healthEndpoint($document['healthEndpoint'] ?? []);
 
@@ -121,6 +133,8 @@ final class ExcubiaConfigurationLoader
      * @return array{heartbeatMinutes: int, pushRuntimeMinutes: int}
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     private function schedule(mixed $schedule): array
     {
@@ -143,6 +157,8 @@ final class ExcubiaConfigurationLoader
      * by the data object.
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     private function envExampleSync(mixed $checks): EnvExampleSyncConfigurationData
     {
@@ -167,6 +183,8 @@ final class ExcubiaConfigurationLoader
      * The glob syntax is checked by the data object.
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     private function dependencyLicenses(mixed $checks): DependencyLicensesConfigurationData
     {
@@ -193,6 +211,8 @@ final class ExcubiaConfigurationLoader
      * @param  array<string, mixed>  $document
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     private function release(array $document): ?string
     {
@@ -214,6 +234,8 @@ final class ExcubiaConfigurationLoader
      * @return list<string>
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     private function skippedPackagePatterns(mixed $privacy): array
     {
@@ -231,6 +253,8 @@ final class ExcubiaConfigurationLoader
      * `runtime`. The app URL and token are the shared `app` keys.
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     private function exceptions(mixed $exceptions): ExceptionConfigurationData
     {
@@ -250,6 +274,8 @@ final class ExcubiaConfigurationLoader
 
     /**
      * @return list<string>
+     *
+     * @internal
      */
     private function stringList(mixed $value, string $label): array
     {
@@ -270,6 +296,8 @@ final class ExcubiaConfigurationLoader
      * token are the `app` keys shared with `excubia push`.
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     private function runtime(mixed $runtime): RuntimeConfigurationData
     {
@@ -376,6 +404,8 @@ final class ExcubiaConfigurationLoader
 
     /**
      * A non-empty environment variable, else null.
+     *
+     * @internal
      */
     private function environmentValue(string $name): ?string
     {
@@ -390,6 +420,8 @@ final class ExcubiaConfigurationLoader
      * never committed with the file.
      *
      * @return array{enabled: bool, path: string}
+     *
+     * @internal
      */
     private function healthEndpoint(mixed $healthEndpoint): array
     {
@@ -412,6 +444,8 @@ final class ExcubiaConfigurationLoader
      * reports what is missing after the environment variables are applied.
      *
      * @return array{url: string|null, token: string|null}
+     *
+     * @internal
      */
     private function app(mixed $app): array
     {
@@ -451,6 +485,8 @@ final class ExcubiaConfigurationLoader
      *     redisMemoryFailAtPercentUsed: int,
      *     redisMemoryConnectionNames: list<string>
      * }
+     *
+     * @internal
      */
     private function checks(mixed $checks, ExcubiaConfigurationData $defaults, int $heartbeatIntervalMinutes): array
     {
@@ -501,6 +537,8 @@ final class ExcubiaConfigurationLoader
      * @return array<mixed>
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     private function checkObject(array $checks, string $checkId, array $allowedKeys): array
     {
@@ -517,6 +555,8 @@ final class ExcubiaConfigurationLoader
 
     /**
      * @param  array<mixed>  $checks
+     *
+     * @internal
      */
     private function integerSetting(array $checks, string $checkId, string $key, int $default): int
     {
@@ -541,6 +581,8 @@ final class ExcubiaConfigurationLoader
 
     /**
      * @param  array<mixed>  $checks
+     *
+     * @internal
      */
     private function booleanSetting(array $checks, string $checkId, string $key, bool $defaultValue): bool
     {
@@ -565,8 +607,10 @@ final class ExcubiaConfigurationLoader
 
     /**
      * @return array{directory: string|null, ttlHours: int}
+     *
+     * @internal
      */
-    private function cache(mixed $cache): array
+    private function cache(mixed $cache, string $projectRoot): array
     {
         $defaults = ExcubiaConfigurationData::defaults();
 
@@ -583,7 +627,7 @@ final class ExcubiaConfigurationLoader
                 throw new InvalidConfigurationException('cache.directory must be a string or null.');
             }
 
-            $directory = $cache['directory'];
+            $directory = $this->resolvedCacheDirectory($cache['directory'], $projectRoot);
         }
 
         return [
@@ -593,7 +637,94 @@ final class ExcubiaConfigurationLoader
     }
 
     /**
+     * A relative `cache.directory` is resolved against the project root and
+     * must stay inside it, including through every existing parent, so a
+     * scanned project cannot make Excubia write cache files at an arbitrary
+     * path or follow a symlink out of the project.
+     *
+     * @internal
+     */
+    private function resolvedCacheDirectory(?string $directory, string $projectRoot): ?string
+    {
+        if ($directory === null) {
+            return null;
+        }
+
+        if ($directory === '') {
+            throw new InvalidConfigurationException('cache.directory must be a string or null.');
+        }
+
+        $root = realpath($projectRoot);
+        $root = rtrim(str_replace('\\', '/', $root === false ? $projectRoot : $root), '/');
+        $isAbsolute = str_starts_with($directory, '/') || preg_match('#^[A-Za-z]:[\\\\/]#', $directory) === 1;
+        $combined = $isAbsolute ? $directory : $root.'/'.$directory;
+        $normalized = $this->normalizedPath($combined);
+
+        if ($normalized !== $root && ! str_starts_with($normalized, $root.'/')) {
+            throw new InvalidConfigurationException('cache.directory must stay inside the project.');
+        }
+
+        $existing = $normalized;
+
+        while ($existing !== $root && $existing !== '/' && $existing !== '' && ! file_exists($existing) && ! is_link($existing)) {
+            $parent = dirname($existing);
+
+            if ($parent === $existing) {
+                break;
+            }
+
+            $existing = $parent;
+        }
+
+        $resolvedExisting = realpath($existing);
+
+        if ($resolvedExisting === false) {
+            throw new InvalidConfigurationException('cache.directory must stay inside the project.');
+        }
+
+        $resolvedExisting = rtrim(str_replace('\\', '/', $resolvedExisting), '/');
+
+        if ($resolvedExisting !== $root && ! str_starts_with($resolvedExisting, $root.'/')) {
+            throw new InvalidConfigurationException('cache.directory must stay inside the project.');
+        }
+
+        if (file_exists($normalized) || is_link($normalized)) {
+            return $resolvedExisting;
+        }
+
+        $suffix = substr($normalized, strlen(rtrim(str_replace('\\', '/', $existing), '/')));
+
+        return $resolvedExisting.$suffix;
+    }
+
+    /** @internal */
+    private function normalizedPath(string $path): string
+    {
+        $path = str_replace('\\', '/', $path);
+        $isAbsolute = str_starts_with($path, '/');
+        $parts = [];
+
+        foreach (explode('/', $path) as $part) {
+            if ($part === '' || $part === '.') {
+                continue;
+            }
+
+            if ($part === '..') {
+                array_pop($parts);
+
+                continue;
+            }
+
+            $parts[] = $part;
+        }
+
+        return ($isAbsolute ? '/' : '').implode('/', $parts);
+    }
+
+    /**
      * @return list<array{checkId: string, subject: string, advisoryId: string|null, reason: string, until: string|null}>
+     *
+     * @internal
      */
     private function ignoreRules(mixed $ignore): array
     {
@@ -634,6 +765,7 @@ final class ExcubiaConfigurationLoader
         return $rules;
     }
 
+    /** @internal */
     private function failOn(mixed $value): ?SeverityEnum
     {
         if ($value === 'none') {
@@ -653,6 +785,7 @@ final class ExcubiaConfigurationLoader
         return $severity;
     }
 
+    /** @internal */
     private function boolean(mixed $value, string $label): bool
     {
         if (! is_bool($value)) {
@@ -662,6 +795,7 @@ final class ExcubiaConfigurationLoader
         return $value;
     }
 
+    /** @internal */
     private function integer(mixed $value, string $label): int
     {
         if (! is_int($value)) {
@@ -671,6 +805,7 @@ final class ExcubiaConfigurationLoader
         return $value;
     }
 
+    /** @internal */
     private function requiredString(mixed $value, string $label): string
     {
         if (! is_string($value) || $value === '') {
@@ -683,6 +818,8 @@ final class ExcubiaConfigurationLoader
     /**
      * @param  array<mixed>  $document
      * @param  list<string>  $allowedKeys
+     *
+     * @internal
      */
     private function rejectUnknownKeys(array $document, array $allowedKeys, string $label): void
     {
@@ -695,9 +832,21 @@ final class ExcubiaConfigurationLoader
 
     /**
      * @return array<string, mixed>
+     *
+     * @internal
      */
     private function readObject(string $path): array
     {
+        $size = filesize($path);
+
+        if ($size === false) {
+            throw new InvalidConfigurationException('Config file ['.$path.'] could not be read.');
+        }
+
+        if ($size > 50 * 1024 * 1024) {
+            throw new InvalidConfigurationException('Config file ['.$path.'] is larger than 52428800 bytes.');
+        }
+
         $contents = file_get_contents($path);
 
         if ($contents === false) {

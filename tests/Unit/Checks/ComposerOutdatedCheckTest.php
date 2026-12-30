@@ -200,3 +200,16 @@ it('fetches each p2 document once per run across the Composer checks, even with 
         ->and($outdated->findings[0]->details['latestMajor'])->toBe('3.8.1')
         ->and($planMessages)->toContain('Update to the latest patch: monolog/monolog 2.9.3.');
 });
+
+it('keeps checking after a dev branch and a package on its newest release', function () {
+    $result = outdatedRun([
+        MONOLOG_P2_URL => monologMetadata(),
+        'https://repo.packagist.org/p2/vendor/package.json' => versionsMetadata('vendor/package', ['3.2.1', '3.2.0']),
+    ], [
+        new LockedPackageData('acme/branch', 'dev-main', true, false),
+        new LockedPackageData('monolog/monolog', '3.8.1', true, false),
+        new LockedPackageData('vendor/package', '3.2.0', true, false),
+    ]);
+
+    expect(array_map(static fn ($finding): string => $finding->subject, $result->findings))->toBe(['vendor/package']);
+});

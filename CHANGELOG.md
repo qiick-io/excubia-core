@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-rc.7] - 2026-12-30
+
+### Changed
+
+- **Repository standards.** Document governance and the security release policy, index the docs, check REUSE licensing in CI, and publish build provenance and SBOM attestations with releases.
+
+- **PHP API.** Marked implementation classes, methods and constants as internal. The public Laravel API snapshot now includes the existing scheduler heartbeat cache constant.
+
+- **Mutation testing.** CI runs a per-class mutation gate across PHP source files and ratchets temporary floors toward 95%. Added targeted tests for checks, parsers and services (#354, #357). Stabilized tests for batch ordering and HTTP redirect boundaries and reported mutation timeouts separately from kills (#358).
+
+### Security
+
+- **Security hardening.** Validate push destinations, improve exception masking, and render report text safely. See the [security advisories](https://github.com/qiick-io/excubia-core/security/advisories).
+
+- **Development dependencies.** Updated the locked versions of Egulias EmailValidator, CommonMark, Carbon and Nette Utils to clear their Composer advisories.
+
+- **Masking and parsing hardening.** Exception messages mask PEM blocks, URL-encoded `=` and `@`, non-ASCII emails, quoted hosts, dotted `host:port` forms, and single-label `host:port` forms after a connection word such as `tcp` or `connect to`, so command names such as `command:42` stay distinct. A compound credential name such as `client_secret` or `api_key` followed by whitespace masks the value, letters only included; plain `password`, `secret` and `token` mask a following value only when it contains a digit, so diagnostic text such as `unexpected token SELECT` stays readable. SQL masking walks quotes left to right, masks `N'…'`, `E'…'`, `B'…'` and charset-introduced strings, follows the quote and backslash rules of the connection driver and its configured MySQL `modes` (MySQL and MariaDB escape unless `NO_BACKSLASH_ESCAPES` is set, PostgreSQL, SQLite and SQL Server do not, and MySQL double-quoted strings are masked unless `ANSI_QUOTES` is set), masks the rest of the statement from an ambiguous `\'` when the driver or its modes are not known, keeps identifiers such as `metric_0x10`, replaces nested comments and decimal exponents, and leaves driver prose such as `Can't find table` intact. Cache key prefixes keep only the first segment. A future cache timestamp is ignored. A configured cache directory must stay inside the project through every existing parent. A cache entry that is a symlink or listed in the git index is neither read nor written, and `cache:clear` leaves tracked files alone; an index in split or sparse form is treated as listing it. Oversized project files and HTTP bodies are refused; decoded HTTP bytes are counted as they arrive. YAML block and flow nesting share one depth cap. A `privacy.skipPackages` glob that cannot be evaluated skips the package. GET redirects are resolved as RFC 3986 describes, a redirect to an HTTP(S) URL without a host is refused, and followed only after each destination passes the HTTPS-only rule; `Authorization`, `Proxy-Authorization` and `Cookie`, in any spelling, are dropped when the scheme, host or effective port changes.
+
+### Upgrade notes
+
+- Set `EXCUBIA_APP_URL` in the same process environment as `EXCUBIA_APP_TOKEN`.
+
+- Run `composer update qiick/excubia-core` for an existing `^1.0@rc` install. See the [rc.6 to rc.7 upgrade guide](UPGRADING.md#100-rc6-to-100-rc7) for changes to input validation, strict-mode failures, telemetry and the PHP API boundary.
+
+- Keep `cache.directory` inside the project. Do not commit cache files: entries listed in the git index are ignored, while an untracked CI restore is still used. Runtime cache aggregates that used a whole key such as `laravel_sessions` now report the first segment (`laravel`).
+
 ## [1.0.0-rc.6] - 2026-12-29
 
 ### Added
@@ -265,7 +291,8 @@ First beta of 1.0. Every 1.0 feature is in, and the public contracts listed in [
 
 - Initial `qiick/excubia-core` release: standalone `vendor/bin/excubia check` CLI, optional Artisan alias `excubia:check`, nine health checks, `table` / `json` / `markdown` formats, `excubia.json` config, and local response cache.
 
-[Unreleased]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.6...HEAD
+[Unreleased]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.7...HEAD
+[1.0.0-rc.7]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.6...v1.0.0-rc.7
 [1.0.0-rc.6]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.5...v1.0.0-rc.6
 [1.0.0-rc.5]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.4...v1.0.0-rc.5
 [1.0.0-rc.4]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.3...v1.0.0-rc.4

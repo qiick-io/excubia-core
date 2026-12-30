@@ -15,11 +15,15 @@ use Qiick\Excubia\Enums\UpgradeStepKindEnum;
  * of a `next-major-blocked` or `laravel-eol` step, null for every other kind.
  * The plan is informational. It is not a finding and it never changes the
  * exit code.
+ *
+ * @internal
  */
 final readonly class UpgradeStepData
 {
     /**
      * @param  list<UpgradeStepPackageData>  $packages  in the order the message names them
+     *
+     * @internal
      */
     public function __construct(
         public int $stepNumber,

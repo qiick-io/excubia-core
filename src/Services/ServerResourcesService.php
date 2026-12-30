@@ -32,14 +32,19 @@ use Qiick\Excubia\Contracts\ServerResourcesContract;
  * the process's own one inside a container (cgroup namespace). A host
  * process in a limited systemd slice is not seen; resolving
  * `/proc/self/cgroup` would cover it if that is ever needed.
+ *
+ * @internal
  */
 final class ServerResourcesService implements ServerResourcesContract
 {
+    /** @internal */
     private const KIBIBYTE = 1024;
 
     /**
      * cgroup v1 writes a page-aligned `PHP_INT_MAX` for "no limit"; anything
      * at or above 2^60 bytes (1 EiB) is treated as that.
+     *
+     * @internal
      */
     private const CGROUP_UNLIMITED_BYTES = 1 << 60;
 
@@ -54,6 +59,8 @@ final class ServerResourcesService implements ServerResourcesContract
      * @param  string  $procDirectory  `/proc`; tests point it at fixtures
      * @param  string  $operatingSystemFamily  `PHP_OS_FAMILY`; tests pass another one
      * @param  string  $cgroupDirectory  `/sys/fs/cgroup`; tests point it at fixtures
+     *
+     * @internal
      */
     public function __construct(
         private readonly string $procDirectory = '/proc',
@@ -61,6 +68,7 @@ final class ServerResourcesService implements ServerResourcesContract
         private readonly string $cgroupDirectory = '/sys/fs/cgroup',
     ) {}
 
+    /** @internal */
     public function loadAverages(): ?array
     {
         if ($this->isLinux()) {
@@ -77,6 +85,7 @@ final class ServerResourcesService implements ServerResourcesContract
         return is_array($loadAverages) ? self::parseLoadAverages(implode(' ', $loadAverages)) : null;
     }
 
+    /** @internal */
     public function cpuCoreCount(): ?int
     {
         $contents = $this->isLinux() ? $this->procFile('cpuinfo') : null;
@@ -84,16 +93,19 @@ final class ServerResourcesService implements ServerResourcesContract
         return $contents === null ? null : self::parseCpuCoreCount($contents);
     }
 
+    /** @internal */
     public function memory(): ?array
     {
         return $this->cgroupLimits()['memory'] ?? $this->hostMemory();
     }
 
+    /** @internal */
     public function cpuLimit(): ?float
     {
         return $this->cgroupLimits()['cpuLimit'];
     }
 
+    /** @internal */
     public function isContainer(): bool
     {
         $limits = $this->cgroupLimits();
@@ -104,6 +116,8 @@ final class ServerResourcesService implements ServerResourcesContract
     /**
      * Cores from a CFS quota and period (`cpu.max` holds both, v1 has one
      * file each), 2 decimals; null for no quota (`max`, `-1`) or nonsense.
+     *
+     * @internal
      */
     public static function parseCpuLimit(string $quota, string $period): ?float
     {
@@ -124,6 +138,8 @@ final class ServerResourcesService implements ServerResourcesContract
      * limit: `max`, v1's unlimited value, or not below `$hostTotalBytes`.
      *
      * @return array{usedBytes: int, totalBytes: int}|null
+     *
+     * @internal
      */
     public static function parseCgroupMemory(string $limit, string $usage, ?string $statistics, ?int $hostTotalBytes): ?array
     {
@@ -157,6 +173,8 @@ final class ServerResourcesService implements ServerResourcesContract
      * The first three fields of `/proc/loadavg` (`0.52 0.58 0.59 1/389 12345`).
      *
      * @return array{0: float, 1: float, 2: float}|null
+     *
+     * @internal
      */
     public static function parseLoadAverages(string $contents): ?array
     {
@@ -169,6 +187,8 @@ final class ServerResourcesService implements ServerResourcesContract
 
     /**
      * The `processor` entries of `/proc/cpuinfo`, one per logical core.
+     *
+     * @internal
      */
     public static function parseCpuCoreCount(string $contents): ?int
     {
@@ -184,6 +204,8 @@ final class ServerResourcesService implements ServerResourcesContract
      * cache.
      *
      * @return array{usedBytes: int, totalBytes: int}|null
+     *
+     * @internal
      */
     public static function parseMemory(string $contents): ?array
     {
@@ -210,6 +232,8 @@ final class ServerResourcesService implements ServerResourcesContract
 
     /**
      * @return array{usedBytes: int, totalBytes: int}|null
+     *
+     * @internal
      */
     private function hostMemory(): ?array
     {
@@ -223,6 +247,8 @@ final class ServerResourcesService implements ServerResourcesContract
      * outside Linux or without a cgroup limit.
      *
      * @return array{memory: array{usedBytes: int, totalBytes: int}|null, cpuLimit: float|null}
+     *
+     * @internal
      */
     private function cgroupLimits(): array
     {
@@ -265,21 +291,25 @@ final class ServerResourcesService implements ServerResourcesContract
         return $this->cgroupLimits = ['memory' => $memory, 'cpuLimit' => $cpuLimit];
     }
 
+    /** @internal */
     private function cgroupFile(string $name): ?string
     {
         return self::readFile($this->cgroupDirectory.DIRECTORY_SEPARATOR.$name);
     }
 
+    /** @internal */
     private function isLinux(): bool
     {
         return $this->operatingSystemFamily === 'Linux';
     }
 
+    /** @internal */
     private function procFile(string $name): ?string
     {
         return self::readFile($this->procDirectory.DIRECTORY_SEPARATOR.$name);
     }
 
+    /** @internal */
     private static function readFile(string $path): ?string
     {
         $contents = is_readable($path) ? @file_get_contents($path) : false;

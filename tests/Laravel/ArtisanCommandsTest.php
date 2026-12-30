@@ -18,7 +18,7 @@ function cachedOutdatedProject(): string
     $project = temporaryProject([
         'composer.json' => (string) file_get_contents($fixture.'/composer.json'),
         'composer.lock' => (string) file_get_contents($fixture.'/composer.lock'),
-        'excubia.json' => json_encode(['cache' => ['directory' => temporaryProject([])]], JSON_THROW_ON_ERROR),
+        'excubia.json' => json_encode(['cache' => ['directory' => 'cache']], JSON_THROW_ON_ERROR),
     ]);
     $seed = new CommandTester(new CheckCommand(new FakeHttpClient([
         'https://endoflife.date/api/php.json' => phpCyclesWithRunningPhpEnded(),

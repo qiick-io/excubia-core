@@ -9,9 +9,12 @@ use DateTimeZone;
 
 /**
  * Collects the inputs needed to compare two human-readable reports.
+ *
+ * @internal
  */
 final readonly class ReportComparisonData
 {
+    /** @internal */
     public function __construct(
         public bool $shouldIncludeDevelopmentDependencies,
         public ?string $collectorRevision,
@@ -19,6 +22,7 @@ final readonly class ReportComparisonData
         public ?DateTimeImmutable $oldestPackagistFetch,
     ) {}
 
+    /** @internal */
     public function summaryLine(): string
     {
         $developmentScope = $this->shouldIncludeDevelopmentDependencies ? 'true' : 'false';

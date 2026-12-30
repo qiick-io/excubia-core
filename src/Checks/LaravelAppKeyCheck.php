@@ -17,19 +17,24 @@ use Qiick\Excubia\Enums\SeverityEnum;
  * Fails at critical when `app.key` is empty, in any environment: without a
  * key Laravel cannot encrypt cookies or sessions. Only the emptiness is
  * read, never the key.
+ *
+ * @internal
  */
 final class LaravelAppKeyCheck implements HealthCheckContract
 {
+    /** @internal */
     public function id(): string
     {
         return 'laravel-app-key';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Application key';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $posture = $projectSnapshot->laravelPosture;

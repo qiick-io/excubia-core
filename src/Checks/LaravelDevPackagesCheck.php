@@ -18,19 +18,24 @@ use Qiick\Excubia\Enums\SeverityEnum;
  * Debugbar, Ray, Pail, Clockwork) that `composer.json` lists in `require`
  * rather than `require-dev` and that the booted app has enabled. One row per
  * package, subject the package name. Skipped outside production.
+ *
+ * @internal
  */
 final class LaravelDevPackagesCheck implements HealthCheckContract
 {
+    /** @internal */
     public function id(): string
     {
         return 'laravel-dev-packages';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Development packages';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $posture = $projectSnapshot->laravelPosture;

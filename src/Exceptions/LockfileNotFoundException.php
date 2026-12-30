@@ -13,6 +13,7 @@ use RuntimeException;
  */
 final class LockfileNotFoundException extends RuntimeException
 {
+    /** @internal */
     public function __construct(string $projectRoot)
     {
         parent::__construct('composer.lock was not found in '.$projectRoot.'.', 2);

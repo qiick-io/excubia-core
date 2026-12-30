@@ -12,13 +12,18 @@ namespace Qiick\Excubia\Parsers;
  * documents optional keys that way). Blank lines and other comments are
  * skipped. A quoted value that spans several lines is skipped to its
  * closing quote, so its inner lines are never read as keys.
+ *
+ * @internal
  */
 final class EnvironmentExampleParser
 {
+    /** @internal */
     private const ASSIGNMENT = '/^(#\s*)?(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$/';
 
     /**
      * @return list<string> unique key names, sorted
+     *
+     * @internal
      */
     public function keyNames(string $contents): array
     {
@@ -54,6 +59,8 @@ final class EnvironmentExampleParser
     /**
      * The quote character when the value opens a quote it does not close
      * on the same line; null otherwise.
+     *
+     * @internal
      */
     private function unclosedQuote(string $value): ?string
     {
@@ -69,6 +76,8 @@ final class EnvironmentExampleParser
     /**
      * True when the text holds the closing quote. Double quotes can be
      * escaped with a backslash; single quotes cannot.
+     *
+     * @internal
      */
     private function closesQuote(string $text, string $quote): bool
     {

@@ -28,10 +28,11 @@ use Symfony\Component\Console\Output\OutputInterface;
  * Exit codes: 0 sent (whatever the findings), 2 configuration error,
  * 3 the app rejected the token or did not accept the report, or, with
  * `--strict`, a data source failure skipped a check (nothing is sent).
- * `EXCUBIA_APP_URL` / `EXCUBIA_APP_TOKEN` win over the `app` keys of
- * `excubia.json`, so CI can override a committed file.
+ * `EXCUBIA_APP_TOKEN` requires a destination set with `EXCUBIA_APP_URL`.
  * `--deploy` marks the report as a deploy: it carries `deployedAt` (the
  * push time) next to its `release`, so the app can draw a deploy marker.
+ *
+ * @internal
  */
 final class PushCommand extends Command
 {
@@ -39,6 +40,8 @@ final class PushCommand extends Command
      * @param  array<string, string>|null  $environment  tests pass variables here; null reads getenv()
      * @param  (Closure(HealthReportData): void)|null  $reportListener  passed to the scan (see CheckCommand)
      * @param  LaravelPostureData|null  $laravelPosture  set by `excubia:push` from the booted app
+     *
+     * @internal
      */
     public function __construct(
         private readonly ?HttpClientContract $httpClient = null,
@@ -50,6 +53,7 @@ final class PushCommand extends Command
         parent::__construct();
     }
 
+    /** @internal */
     protected function configure(): void
     {
         $this->setName('push')
@@ -60,6 +64,7 @@ final class PushCommand extends Command
             ->addOption('deploy', null, InputOption::VALUE_NONE, 'Mark the report as a deploy (adds deployedAt)');
     }
 
+    /** @internal */
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $path = $input->getArgument('path');
@@ -78,6 +83,8 @@ final class PushCommand extends Command
      * otherwise store an incomplete report as if it were the full picture.
      *
      * @param  array{config?: string|null, strict?: bool, deploy?: bool}  $options
+     *
+     * @internal
      */
     public function runWithOptions(?string $path, array $options, OutputInterface $output): int
     {
@@ -101,12 +108,8 @@ final class PushCommand extends Command
                 CheckCommand::writeError($output, 'No release identifier was found, so the deploy marker has none. Set EXCUBIA_RELEASE or release in excubia.json.');
             }
 
-            $batchId = (new ReportPushService($checkCommand->httpClient($output)))->push(
-                $report,
-                $this->environmentValue('EXCUBIA_APP_URL') ?? $scan['configuration']->appUrl,
-                $this->environmentValue('EXCUBIA_APP_TOKEN') ?? $scan['configuration']->appToken,
-                $now,
-            );
+            $destination = ReportPushService::resolveDestination($scan['configuration'], $this->environment);
+            $batchId = (new ReportPushService($checkCommand->httpClient($output)))->push($report, $destination['url'], $destination['token'], $now);
         } catch (InvalidConfigurationException|LockfileNotFoundException $exception) {
             CheckCommand::writeError($output, $exception->getMessage());
 
@@ -120,16 +123,5 @@ final class PushCommand extends Command
         $output->writeln(($isDeploy ? 'Deploy marker and report' : 'Report').' sent to excubia-app (batch '.$batchId.').');
 
         return self::SUCCESS;
-    }
-
-    private function environmentValue(string $name): ?string
-    {
-        $value = $this->environment !== null ? ($this->environment[$name] ?? null) : getenv($name);
-
-        if (! is_string($value) || $value === '') {
-            return null;
-        }
-
-        return $value;
     }
 }

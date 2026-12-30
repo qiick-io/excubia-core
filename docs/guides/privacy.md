@@ -33,7 +33,7 @@ There is no telemetry, no analytics and no phone-home to qiick or any third part
 - `laravel-cashier` (#217) reads, when Laravel Cashier or Cashier Paddle is installed, whether the webhook secret is set, whether the keys start with a test prefix (or Paddle's sandbox flag is on), and whether a route reaches Cashier's webhook controller. The report carries these booleans only: never a key, a secret or a prefix of either.
 - `laravel-api-tokens` (#219) reads, when Laravel Sanctum or Passport is installed, Sanctum's `expiration` (minutes) and whether a `stateful` domain has a wildcard or none is set, counts Sanctum tokens (valid, without expiry, unused for 90 days, never used) and Passport personal access clients with read-only aggregate queries, checks Passport signing key usability and the private key file's mode, and reads Passport's three token lifetimes. The report carries counts, minutes, booleans and the usable Passport key source: never a token, a token name or ability, a user id, a key, its path or a domain.
 - `npm-outdated` (#153) sends one request per public direct dependency of `package.json` to `https://registry.npmjs.org/<name>`: the package name only, never its version or your lockfile. Private packages are not sent.
-- The response cache stores public API responses only, in the system temporary directory unless `cache.directory` says otherwise.
+- The response cache stores public API responses only, in the system temporary directory unless `cache.directory` says otherwise. A path in `excubia.json` must stay inside the scanned project, including through existing parent directories. Cache files that the scanned repository tracks in git are ignored. An untracked restore is still used.
 
 ### Private packages
 
@@ -97,7 +97,7 @@ Added in 1.0.0-beta.2 and off until each one is switched on (each with `count`, 
 - Laravel Scout (`scout`, 1.0.0-beta.4, #221, only with `laravel/scout` installed): the model class, the engine (`scout.driver`), the operation (`index`, `remove`, `search`), counts of index jobs, failed index jobs, records they carried and searches started, and the index job time. Never the search query, record ids or keys, or record data.
 - Laravel Pennant (`pennant`, 1.0.0-beta.4, #225, only with `laravel/pennant` installed): the feature name (the first 12 hex characters of its sha256 unless it is 1 to 128 characters of `A-Z a-z 0-9 _ . : -` and backslash), counts of active and inactive checks, first resolutions and checks of undefined features. Never the scope (user, team or other model) or the value.
 
-Never sent, and never written to the local buffer: URLs and query strings, request or response bodies, headers, cookies, users, IP addresses, query bindings, exception messages, whole cache keys or values, mail recipients, notifiables, log messages or context, AI prompts, instructions, attachments, messages, response text, reasoning, tool arguments or results, conversation ids or users, Octane request or task data, worker ids or PIDs, Reverb message payloads, channel names, socket ids or origins, anything of a Cashier webhook but its event type (amounts, currencies, customer or subscription ids, emails, cards), the user, credentials, token or request of an authentication event (usernames, emails, user ids, passwords, IP addresses), Scout search queries, record ids or record data, the scope or value of a Pennant feature check, hostnames, `.env` values or absolute paths.
+Never sent, and never written to the local buffer: URLs and query strings, request or response bodies, headers, cookies, users, visitor or request IP addresses, query bindings, exception messages, whole cache keys or values, mail recipients, notifiables, log messages or context, AI prompts, instructions, attachments, messages, response text, reasoning, tool arguments or results, conversation ids or users, Octane request or task data, worker ids or PIDs, Reverb message payloads, channel names, socket ids or origins, anything of a Cashier webhook but its event type (amounts, currencies, customer or subscription ids, emails, cards), the user, credentials, token or request of an authentication event (usernames, emails, user ids, passwords, IP addresses), Scout search queries, record ids or record data, the scope or value of a Pennant feature check, `.env` values or absolute paths. The host of an outgoing HTTP call is sent to your own `excubia-app` by design. When that host is an IP address, the address is stored as the host.
 
 ## Exception capture
 
@@ -118,14 +118,16 @@ Masking, applied before anything is written to the local buffer, in this order:
 | URL credentials | removed |
 | URL hosts and ports | `[host]` (the scheme and path stay) |
 | URL query strings and fragments | `?[query]` |
-| Quoted SQL literals, when the message carries SQL | `?` |
+| Quoted SQL literals and comments, when the message carries SQL | `?` / `/*…*/` |
+| PEM private-key blocks | `[masked]` |
 | Database `Host`, `Socket`, `Port`, `Database` details | `[masked]` |
 | JWTs | `[jwt]` |
 | `Bearer` / `Basic` credentials | `[token]` |
 | Any other `Authorization` / `Proxy-Authorization` value (`Token`, `Digest`, `AWS4-HMAC-SHA256`…) | `[masked]` |
-| Host names after `host:`, `hostname=`, `resolve host` or `getaddrinfo for` | `[host]` |
-| `password=`, `secret:`, `token=`, `api_key=` and similar values | `[masked]` |
-| Emails | `[email]` |
+| Host names after `host:`, `hostname=`, `resolve host`, `getaddrinfo for`, `translate host name` or `server at`, dotted `host:port` forms, and single-label `host:port` forms after a connection word (`tcp`, `connect to`) | `[host]` |
+| Quoted database user names | `[masked]` |
+| `password=`, `secret:`, `token=`, `api_key=` and similar values, the value after a compound credential name and whitespace (`client_secret hunter`), and the value after `password`, `secret` or `token` and whitespace when it contains a digit | `[masked]` |
+| Emails, including non-ASCII local parts | `[email]` |
 | IPv4 and IPv6 addresses | `[ip]` |
 | UUIDs | `[uuid]` |
 | Hex strings of 32+ characters, 20+ character strings mixing letters and digits (API keys) | `[token]` |

@@ -12,6 +12,7 @@ use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Console\Events\ScheduledTaskFailed;
 use Illuminate\Console\Events\ScheduledTaskFinished;
 use Illuminate\Console\Events\ScheduledTaskSkipped;
+use Illuminate\Console\Events\ScheduledTaskStarting;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Console\Kernel as ConsoleKernelContract;
 use Illuminate\Contracts\Container\Container;
@@ -302,20 +303,82 @@ it('records slow queries without bindings or inline literals', function () {
         ->and($raw)->not->toContain('literal-secret');
 });
 
-it('ignores queries below the threshold', function () {
-    bootRuntimeProject($this->app, ['enabled' => true]);
+it('records queries at the slow query threshold and ignores queries below it', function () {
+    bootRuntimeProject($this->app, ['enabled' => true, 'slowQueries' => ['thresholdMs' => 50]]);
+    $connection = DB::connection();
 
-    DB::select('select 1');
+    event(new QueryExecuted('select 1', [], 49.0, $connection));
+    event(new QueryExecuted('select 1', [], 50.0, $connection));
     $this->app->terminate();
 
-    expect(collect(bufferedRuntime($this->app))->where('type', 'slowQuery'))->toBeEmpty();
+    $slowQueries = bufferedOfType($this->app, 'slowQuery');
+
+    expect($slowQueries)->toHaveCount(1)
+        ->and($slowQueries[0])->toMatchArray(['count' => 1, 'maxMs' => 50]);
 });
 
 it('masks quoted literals and truncates long SQL', function () {
-    expect(RuntimeCollectorService::maskSql("update users set name = 'O''Brien', note = 'a\\'b' where id = ?"))
+    expect(RuntimeCollectorService::maskSql("update users set name = 'O''Brien', note = 'a\\'b' where id = ?", 'mysql', []))
         ->toBe('update users set name = ?, note = ? where id = ?')
         ->and(mb_strlen(RuntimeCollectorService::maskSql(str_repeat('x', 5000))))->toBe(RuntimeCollectorService::MAX_SQL_LENGTH);
 });
+
+it('masks SQL comments, exponent numbers and quotes that used to pair wrongly', function (string $sql, string $expected) {
+    expect(RuntimeCollectorService::maskSql($sql))->toBe($expected);
+})->with([
+    'apostrophe inside a double-quoted identifier' => ['select "it\'s" as x from users where email = \'alice@x.com\'', 'select "it\'s" as x from users where email = ?'],
+    'PostgreSQL backslash path then email' => ["select * from files where path = 'C:\\' and email = 'alice@x.com'", 'select * from files where path = ?'],
+    'MySQL backslash-escaped quote' => ["select * from users where name = 'it\\'s-secret' and email = 'alice@x.com'", 'select * from users where name = ?'],
+    'line comment' => ["select 1 -- alice@x.com\nfrom users", "select ? /*…*/\nfrom users"],
+    'block comment' => ['select 1 /* user=alice */ from users', 'select ? /*…*/ from users'],
+    'nested block comment' => ['select 1 /* outer /* inner */ leak-secret */ from users', 'select ? /*…*/ from users'],
+    'exponent' => ['select 1e10, 1.5e-2 from dual', 'select ?, ? from dual'],
+    'leading and trailing decimal exponents' => ['select .5e2, 1.e2 from dual', 'select ?, ? from dual'],
+    'hex inside an identifier' => ['select metric_0x10 from samples', 'select metric_0x10 from samples'],
+    'MySQL national string' => ["select * from users where name = N'alice-secret'", 'select * from users where name = ?'],
+    'PostgreSQL escape string' => ["select * from users where name = E'alice\\'s-secret' and id = 1", 'select * from users where name = ? and id = ?'],
+    'charset introducer' => ["select _utf8mb4'alice-secret' from dual", 'select ? from dual'],
+    'MySQL escaped quote then a space' => ["select * from notes where body = 'it\\' s-secret' and email = 'alice@x.com'", 'select * from notes where body = ?'],
+    'PostgreSQL path then concatenation' => ["select 'C:\\'||'alice-secret' from files", 'select ?'],
+    'escaped quote then a comment with an apostrophe' => ["select 'it\\'s alice-secret' as a -- don't\nfrom t where b = 'bob-secret'", 'select ?'],
+]);
+
+it('masks SQL with the escaping rules of the connection driver', function (string $driver, string $sql, string $expected) {
+    expect(RuntimeCollectorService::maskSql($sql, $driver, []))->toBe($expected);
+})->with([
+    'MySQL escaped quote then a space' => ['mysql', "select 'it\\' s-secret', 'alice@x.com'", 'select ?, ?'],
+    'MySQL escaped backslash' => ['mysql', "select 'C:\\\\' and email = 'alice@x.com'", 'select ? and email = ?'],
+    'MySQL double-quoted string' => ['mariadb', 'select * from users where email = "alice@x.com"', 'select * from users where email = ?'],
+    'PostgreSQL path then concatenation' => ['pgsql', "select 'C:\\'||' s-secret' from files", 'select ?||? from files'],
+    'PostgreSQL escape string' => ['pgsql', "select E'it\\' s-secret', 'alice@x.com'", 'select ?, ?'],
+    'PostgreSQL identifier stays' => ['pgsql', 'select "it\'s" from users', 'select "it\'s" from users'],
+    'SQLite backslash is plain' => ['sqlite', "select 'a\\', 'alice@x.com'", 'select ?, ?'],
+]);
+
+it('masks MySQL SQL with the session modes of the connection', function (array $connectionConfiguration, string $sql, string $expected) {
+    expect(RuntimeCollectorService::maskSql($sql, 'mysql', RuntimeCollectorService::sqlModes($connectionConfiguration)))->toBe($expected);
+})->with([
+    'ANSI_QUOTES keeps double-quoted identifiers' => [['modes' => ['ANSI_QUOTES', 'STRICT_TRANS_TABLES']], 'select "users"."email" from "users" where name = \'alice-secret\'', 'select "users"."email" from "users" where name = ?'],
+    'ANSI keeps double-quoted identifiers' => [['modes' => ['ansi']], 'select "email" from users', 'select "email" from users'],
+    'NO_BACKSLASH_ESCAPES ends a path at its quote' => [['modes' => ['NO_BACKSLASH_ESCAPES']], "select 'C:\\' , ' alice-secret' from files", 'select ? , ? from files'],
+    'NO_BACKSLASH_ESCAPES path inside double quotes' => [['modes' => ['NO_BACKSLASH_ESCAPES']], 'select "C:\\" , " alice-secret" from files', 'select ? , ? from files'],
+    'strict mode escapes with backslashes' => [['strict' => true], "select 'it\\' s-secret', 'alice@x.com'", 'select ?, ?'],
+    'strict mode masks double-quoted strings' => [['strict' => true], 'select * from users where email = "alice@x.com"', 'select * from users where email = ?'],
+    'unknown modes mask the rest after an ambiguous quote' => [[], "select 'C:\\' , ' alice-secret' from files", 'select ?'],
+    'known default modes keep the comment boundary' => [['strict' => true], "select 'it\\'s alice-secret' as a -- don't\nfrom t", "select ? as a /*…*/\nfrom t"],
+    'comma-joined ANSI_QUOTES entry keeps identifiers' => [['modes' => ['STRICT_TRANS_TABLES,ANSI_QUOTES']], 'select "users"."email" from "users"', 'select "users"."email" from "users"'],
+    'comma-joined NO_BACKSLASH_ESCAPES entry' => [['modes' => ['STRICT_TRANS_TABLES, NO_BACKSLASH_ESCAPES']], "select 'C:\\' , ' alice-secret' from files", 'select ? , ? from files'],
+    'unknown modes mask double quotes' => [[], 'select "alice@x.com"', 'select ?'],
+]);
+
+it('reads the session modes from the connection configuration', function (array $connectionConfiguration, ?array $expected) {
+    expect(RuntimeCollectorService::sqlModes($connectionConfiguration))->toBe($expected);
+})->with([
+    'modes list' => [['modes' => ['ansi_quotes', ' NO_BACKSLASH_ESCAPES ']], ['ANSI_QUOTES', 'NO_BACKSLASH_ESCAPES']],
+    'comma-joined entry' => [['modes' => ['STRICT_TRANS_TABLES,ansi_quotes', '']], ['STRICT_TRANS_TABLES', 'ANSI_QUOTES']],
+    'strict only' => [['strict' => false], []],
+    'neither' => [['driver' => 'mysql'], null],
+]);
 
 it('masks inline numeric, hex and dollar-quoted literals', function (string $sql, string $expected) {
     expect(RuntimeCollectorService::maskSql($sql))->toBe($expected);
@@ -401,6 +464,29 @@ it('records a task as failed from the exit code its process wrote, when Laravel 
         ->and(glob($this->app->storagePath('excubia/tasks/*')))->toBe([]);
 });
 
+it('creates the exit code file for the first Laravel Cloud task in fresh storage', function () {
+    bootRuntimeProject($this->app, ['enabled' => true]);
+    $task = $this->app->make(Schedule::class)->command('inspire');
+    $directory = $this->app->storagePath('excubia/tasks');
+    $variable = RuntimeCollectorService::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE;
+    $_SERVER['LARAVEL_CLOUD'] = '1';
+
+    try {
+        // The first task has to create both levels before any command runs.
+        expect(is_dir(dirname($directory)))->toBeFalse();
+        event(new ScheduledTaskStarting($task));
+
+        $path = getenv($variable);
+        expect($path)->toBeString();
+        expect(dirname($path))->toBe(realpath($directory))
+            ->and(is_file($path))->toBeTrue();
+        unlink($path);
+    } finally {
+        unset($_SERVER['LARAVEL_CLOUD'], $_ENV[$variable]);
+        putenv($variable);
+    }
+});
+
 it('gives a task no exit code file off Laravel Cloud, where Laravel reads the real exit code', function () {
     bootRuntimeProject($this->app, ['enabled' => true]);
     $this->app->make(Schedule::class)->exec('sh -c \'test -z "$'.RuntimeCollectorService::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE.'"\'')->everyMinute();
@@ -428,6 +514,7 @@ it('puts back the exit code file a scheduler inherited after its own task, for a
             ->and(glob($this->app->storagePath('excubia/tasks/*')))->toBe([$inherited]);
     } finally {
         unset($_SERVER['LARAVEL_CLOUD']);
+        unset($_ENV[RuntimeCollectorService::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE]);
         putenv(RuntimeCollectorService::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE);
     }
 });
@@ -852,8 +939,9 @@ function waitingJob(Application $app, array $payload, int $attempts = 1): SyncJo
 }
 
 it('records the queue wait from the push time without the delay, first attempts only', function () {
+    $now = 1_700_000_000.0;
+    $this->app->instance(RuntimeCollectorService::CLOCK_BINDING, static fn (): float => $now);
     bootRuntimeProject($this->app, ['enabled' => true, 'queueWait' => ['enabled' => true]]);
-    $now = ($this->app->make(RuntimeCollectorService::CLOCK_BINDING))();
 
     event(new JobProcessing('redis', waitingJob($this->app, [RuntimeCollectorService::QUEUED_AT_PAYLOAD_KEY => $now - 2.5, 'delay' => 1])));
     event(new JobProcessing('redis', waitingJob($this->app, ['pushedAt' => (string) ($now - 0.5)])));
@@ -900,12 +988,13 @@ it('counts cache hits, misses, writes and deletes per store and masked key prefi
     $cache = bufferedOfType($this->app, 'cache')->keyBy('keyPrefix');
     $raw = rawBuffer($this->app);
 
-    expect($cache->keys()->all())->toEqualCanonicalizing(['users', 'reports', RuntimeCollectorService::MASKED_KEY_PREFIX])
+    expect($cache->keys()->all())->toEqualCanonicalizing(['users', 'reports', 'customer', RuntimeCollectorService::MASKED_KEY_PREFIX])
         ->and($cache['users'])->toMatchArray(['store' => config('cache.default'), 'count' => 3, 'errorCount' => 0, 'hits' => 1, 'misses' => 0, 'writes' => 1, 'deletes' => 1])
         ->and($cache['reports'])->toMatchArray(['count' => 1, 'hits' => 0, 'misses' => 1])
-        ->and($cache[RuntimeCollectorService::MASKED_KEY_PREFIX])->toMatchArray(['count' => 2, 'misses' => 2]);
+        ->and($cache['customer'])->toMatchArray(['count' => 1, 'misses' => 1])
+        ->and($cache[RuntimeCollectorService::MASKED_KEY_PREFIX])->toMatchArray(['count' => 1, 'misses' => 1]);
 
-    foreach (['48213', 'profile', 'cache-value-secret', 'daily', 'customer-email-secret', 'a1b2c3token'] as $secret) {
+    foreach (['48213', 'profile', 'cache-value-secret', 'daily', 'customer-email-secret', 'example.test', 'a1b2c3token'] as $secret) {
         expect($raw)->not->toContain($secret);
     }
 });
@@ -917,8 +1006,11 @@ it('masks cache key prefixes that look like ids, tokens or personal data', funct
 })->with([
     'plain prefix' => ['illuminate:queue:restart', 'illuminate'],
     'dotted prefix' => ['settings.site', 'settings'],
-    'whole key without separator' => ['laravel_sessions', 'laravel_sessions'],
-    'masked token kept as a placeholder' => ['framework/schedule-'.sha1('task'), 'framework/schedule-[token]'],
+    'first underscore segment' => ['laravel_sessions', 'laravel'],
+    'letter-only name after a separator' => ['password_reset_johndoe', 'password'],
+    'slash path keeps the first segment' => ['customer/jane-doe/cart', 'customer'],
+    'hyphenated name keeps the first segment' => ['alice-smith:profile', 'alice'],
+    'slash prefix' => ['framework/schedule-'.sha1('task'), 'framework'],
     'number' => ['48213', '[masked]'],
     'id with letters' => ['user42:profile', '[masked]'],
     'uuid' => ['9b2f6c1e-3d4a-4b5c-8d6e-7f8091a2b3c4', '[masked]'],

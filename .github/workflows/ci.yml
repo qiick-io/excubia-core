@@ -13,7 +13,7 @@ permissions:
 concurrency:
   # The event is part of the group: a push run and a pull-request run on the same SHA are
   # different evidence and must never cancel each other (externa-core#805).
-  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   # A `main` or `develop` run is the release evidence: let it finish.
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/develop' }}
 
@@ -227,6 +227,76 @@ jobs:
 
       - name: Pest (Laravel integration)
         run: vendor/bin/pest tests/Laravel
+
+  # Per-class Pest gate adapted from qiick-io/laravel-access and qiick-io/laravel-oidc.
+  mutation-shards:
+    name: Mutation (shard ${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result == 'success' || needs.changes.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+    env:
+      HAS_MUTATION_WORK: ${{ needs.changes.outputs.mode != 'docs' }}
+    steps:
+      - name: Checkout
+        if: env.HAS_MUTATION_WORK == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup PHP
+        if: env.HAS_MUTATION_WORK == 'true'
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          coverage: pcov
+          extensions: pcntl, pdo_sqlite
+          # A runaway mutant must fail inside PHP rather than exhaust its runner.
+          ini-values: memory_limit=512M
+          tools: composer:v2
+
+      - name: Install dependencies
+        if: env.HAS_MUTATION_WORK == 'true'
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Check mutation score ratchet
+        if: env.HAS_MUTATION_WORK == 'true' && matrix.shard == 1
+        run: bash scripts/test-mutation-scores.sh
+
+      - name: Pest mutate per class
+        if: env.HAS_MUTATION_WORK == 'true'
+        timeout-minutes: 40
+        env:
+          MUTATE_SCOPE: ${{ needs.changes.outputs.mode == 'lite' && 'changed' || 'all' }}
+          MUTATE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          MUTATE_SHARD: ${{ matrix.shard }}
+          MUTATE_SHARDS: ${{ strategy.job-total }}
+        run: bash scripts/mutate-per-class.sh
+
+      - name: Upload mutation scores and logs
+        if: always() && env.HAS_MUTATION_WORK == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-shard-${{ matrix.shard }}
+          path: build/mutation/
+          if-no-files-found: error
+
+  mutation:
+    name: Mutation (per-class ≥95%)
+    needs: mutation-shards
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every shard passed
+        env:
+          SHARDS_RESULT: ${{ needs.mutation-shards.result }}
+        run: test "${SHARDS_RESULT}" = success
 
   # The qiick standards pack (agent files, architecture test) must match app-ui.
   standards:

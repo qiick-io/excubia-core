@@ -30,9 +30,12 @@ use Qiick\Excubia\Exceptions\InvalidConfigurationException;
  * ponytail: version 9 dev-only packages could be found by walking
  * `snapshots` from the importers' `devDependencies`; nothing needs it yet,
  * because npm packages are kept under `--no-dev` and pnpm has no licenses.
+ *
+ * @internal
  */
 final class PnpmLockParser
 {
+    /** @internal */
     public function __construct(private readonly YamlSubsetParser $yamlParser = new YamlSubsetParser) {}
 
     /**
@@ -40,6 +43,8 @@ final class PnpmLockParser
      * @return list<LockedPackageData>
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     public function parse(string $contents, ?string $npmrcContents, array $directPackageNames): array
     {
@@ -82,6 +87,8 @@ final class PnpmLockParser
      * @param  array<int|string, mixed>  $entry
      * @param  list<string>  $privateRegistryScopes
      * @param  array<string, true>  $direct
+     *
+     * @internal
      */
     private function package(string $key, array $entry, int $major, array $privateRegistryScopes, array $direct): ?LockedPackageData
     {
@@ -123,6 +130,8 @@ final class PnpmLockParser
     /**
      * True for a plain registry `resolution` (`{integrity: …}`), or one
      * whose `tarball` is on the public registry.
+     *
+     * @internal
      */
     private function isRegistryResolution(mixed $resolution): bool
     {
@@ -152,6 +161,8 @@ final class PnpmLockParser
      * The URLs are only compared, never stored or reported.
      *
      * @return list<string>
+     *
+     * @internal
      */
     private function privateRegistryScopes(?string $npmrcContents): array
     {

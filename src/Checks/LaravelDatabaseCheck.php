@@ -18,19 +18,24 @@ use Qiick\Excubia\Enums\SeverityEnum;
  * `select 1`: the default connection and those listed in
  * `checks.laravel-database.connections`. Only the connection name is
  * reported, never the host, DSN or the driver's error.
+ *
+ * @internal
  */
 final class LaravelDatabaseCheck implements HealthCheckContract
 {
+    /** @internal */
     public function id(): string
     {
         return 'laravel-database';
     }
 
+    /** @internal */
     public function name(): string
     {
         return 'Database';
     }
 
+    /** @internal */
     public function run(ProjectSnapshotData $projectSnapshot, ExcubiaConfigurationData $configuration): CheckResultData
     {
         $posture = $projectSnapshot->laravelPosture;

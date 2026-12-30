@@ -32,34 +32,46 @@ use Qiick\Excubia\Exceptions\InvalidConfigurationException;
  * `healthTotalBudgetMs`, counted from the start of the push-runtime run.
  * `bufferMaxBytes` caps the local buffer under `storage/excubia/runtime/`;
  * the oldest entries are dropped first.
+ *
+ * @internal
  */
 final readonly class RuntimeConfigurationData
 {
+    /** @internal */
     public const DEFAULT_SLOW_QUERY_THRESHOLD_MS = 1000;
 
     /**
      * Executions of one query shape within one request or job from which
      * `duplicateQuery` records it (#148).
+     *
+     * @internal
      */
     public const DEFAULT_DUPLICATE_QUERY_THRESHOLD = 5;
 
+    /** @internal */
     public const MINIMUM_DUPLICATE_QUERY_THRESHOLD = 2;
 
     /**
      * Long-running or interactive commands that `command` skips by default
      * (#152): their duration says nothing, and the scheduler and queue have
      * their own types.
+     *
+     * @internal
      */
     public const DEFAULT_IGNORED_COMMANDS = ['schedule:run', 'schedule:work', 'queue:work', 'queue:listen', 'horizon*', 'tinker'];
 
     /**
      * A readable server name: letters, digits, `.`, `_` and `-`, at most 64.
+     *
+     * @internal
      */
     public const SERVER_NAME_PATTERN = '/^[A-Za-z0-9._-]{1,64}$/';
 
     /**
      * Environment variable that names this server; it wins over
      * `runtime.server.name` (#162).
+     *
+     * @internal
      */
     public const SERVER_NAME_VARIABLE = 'EXCUBIA_SERVER_NAME';
 
@@ -72,6 +84,8 @@ final readonly class RuntimeConfigurationData
      * ponytail: other posture checks (failed jobs, migrations, backups) are
      * not allowed yet; add them here, with their probes gated in
      * LaravelPostureService::collect(), when minute-level alerts need them.
+     *
+     * @internal
      */
     public const HEALTH_CHECK_IDS = [
         'laravel-database',
@@ -88,16 +102,22 @@ final readonly class RuntimeConfigurationData
     /**
      * Time reserved for one health check (#188): the database probe alone
      * may wait 3 s for a connect timeout.
+     *
+     * @internal
      */
     public const DEFAULT_HEALTH_CHECK_BUDGET_MS = 3000;
 
     /**
      * The push-runtime run time after which no further health check starts.
+     *
+     * @internal
      */
     public const DEFAULT_HEALTH_TOTAL_BUDGET_MS = 15000;
 
+    /** @internal */
     public const DEFAULT_BUFFER_MAX_BYTES = 8388608;
 
+    /** @internal */
     public const MINIMUM_BUFFER_MAX_BYTES = 4096;
 
     /**
@@ -107,6 +127,8 @@ final readonly class RuntimeConfigurationData
      * @param  list<string>  $healthCheckIds  check ids of HEALTH_CHECK_IDS that `health` runs
      *
      * @throws InvalidConfigurationException
+     *
+     * @internal
      */
     public function __construct(
         public bool $isEnabled = false,
@@ -162,12 +184,15 @@ final readonly class RuntimeConfigurationData
     /**
      * True when runtime monitoring is on and this type is switched on,
      * explicitly or by default (RuntimeTypeEnum::isEnabledByDefault()).
+     *
+     * @internal
      */
     public function isTypeEnabled(RuntimeTypeEnum $type): bool
     {
         return $this->isEnabled && ($this->enabledTypes[$type->value] ?? $type->isEnabledByDefault());
     }
 
+    /** @internal */
     public function sampleRate(RuntimeTypeEnum $type): float
     {
         return $this->sampleRates[$type->value] ?? 1.0;
