@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Qiick\Excubia\Checks\LaravelBackupsCheck;
+use Qiick\Excubia\Checks\LaravelCashierCheck;
 use Qiick\Excubia\Checks\LaravelDatabaseCheck;
 use Qiick\Excubia\Checks\LaravelDebugModeCheck;
 use Qiick\Excubia\Checks\LaravelDevPackagesCheck;
@@ -441,5 +442,55 @@ it('counts whole backup hours and fails a backup just past the age limit', funct
         ['past-limit', 'The newest backup on past-limit is 26 hours old; the limit is 26 hours.', 26, 10000.0],
         ['thirty-hours', 'The newest backup on thirty-hours is 30 hours old; the limit is 26 hours.', 30, 0.0],
         ['just-under-thirty', 'The newest backup on just-under-thirty is 29 hours old; the limit is 26 hours.', 29, 0.0],
+    ]);
+});
+
+/**
+ * @return array{provider: string, isWebhookSecretConfigured: bool, isWebhookRouteRegistered: bool, hasTestKeys: bool}
+ */
+function postureFindingsCashier(string $provider, bool $isHealthy): array
+{
+    return ['provider' => $provider, 'isWebhookSecretConfigured' => $isHealthy, 'isWebhookRouteRegistered' => $isHealthy, 'hasTestKeys' => ! $isHealthy];
+}
+
+/**
+ * @return list<array{string, string, string, string|null}>
+ */
+function postureFindingsCashierRows(string $environment, array $cashier): array
+{
+    $result = (new LaravelCashierCheck)->run(postureFindingsSnapshot(['environment' => $environment, 'cashier' => $cashier]), ExcubiaConfigurationData::defaults());
+
+    return array_map(static fn (FindingData $finding): array => [$finding->subject, $finding->message, $finding->fixHint, $finding->evidenceUrl], $result->findings);
+}
+
+it('names each Cashier provider with its own fixes and documentation', function () {
+    $stripeUrl = 'https://laravel.com/docs/billing#handling-stripe-webhooks';
+    $paddleUrl = 'https://laravel.com/docs/cashier-paddle#handling-paddle-webhooks';
+    $routeFix = 'Keep Cashier\'s routes (no Cashier::ignoreRoutes()), or route the webhook to a controller that extends Cashier\'s WebhookController.';
+
+    expect(postureFindingsCashierRows('production', [
+        postureFindingsCashier('stripe', false),
+        postureFindingsCashier('paddle', false),
+        postureFindingsCashier('other', false),
+    ]))->toBe([
+        ['stripe.webhook-secret', 'Cashier (Stripe) has no webhook secret: Cashier skips the signature check, so anyone who knows the URL can post a forged webhook.', 'Set STRIPE_WEBHOOK_SECRET to the signing secret of your Stripe webhook endpoint.', $stripeUrl],
+        ['stripe.keys', 'Cashier (Stripe) uses test keys in production: no real payment is taken.', 'Set STRIPE_KEY and STRIPE_SECRET to your live keys in production.', $stripeUrl],
+        ['stripe.webhook-route', 'No route reaches the webhook controller of Cashier (Stripe): renewals, cancellations and failed payments never update your app.', $routeFix, $stripeUrl],
+        ['paddle.webhook-secret', 'Cashier Paddle has no webhook secret: Cashier skips the signature check, so anyone who knows the URL can post a forged webhook.', 'Set PADDLE_WEBHOOK_SECRET to the secret key of your Paddle notification destination.', $paddleUrl],
+        ['paddle.keys', 'Cashier Paddle uses test keys in production: no real payment is taken.', 'Set PADDLE_SANDBOX=false and use your live API key and client-side token in production.', $paddleUrl],
+        ['paddle.webhook-route', 'No route reaches the webhook controller of Cashier Paddle: renewals, cancellations and failed payments never update your app.', $routeFix, $paddleUrl],
+        ['other.webhook-secret', 'Cashier has no webhook secret: Cashier skips the signature check, so anyone who knows the URL can post a forged webhook.', '', null],
+        ['other.keys', 'Cashier uses test keys in production: no real payment is taken.', '', null],
+        ['other.webhook-route', 'No route reaches the webhook controller of Cashier: renewals, cancellations and failed payments never update your app.', $routeFix, null],
+    ])->and(postureFindingsCashierRows('staging', [
+        postureFindingsCashier('stripe', false),
+        postureFindingsCashier('paddle', true),
+        postureFindingsCashier('other', false),
+    ]))->toBe([
+        ['stripe.webhook-secret', 'Cashier (Stripe) has no webhook secret: Cashier skips the signature check of incoming webhooks.', 'Set STRIPE_WEBHOOK_SECRET to the signing secret of your Stripe webhook endpoint.', $stripeUrl],
+        ['stripe.webhook-route', 'No route reaches the webhook controller of Cashier (Stripe): renewals, cancellations and failed payments never update your app.', $routeFix, $stripeUrl],
+        ['paddle', 'Cashier Paddle webhooks are signed and routed.', '', null],
+        ['other.webhook-secret', 'Cashier has no webhook secret: Cashier skips the signature check of incoming webhooks.', '', null],
+        ['other.webhook-route', 'No route reaches the webhook controller of Cashier: renewals, cancellations and failed payments never update your app.', $routeFix, null],
     ]);
 });
