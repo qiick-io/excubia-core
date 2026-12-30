@@ -23,7 +23,7 @@ src/Enums/LicenseVerdictEnum.php	0	8
 src/Enums/RuntimeTypeEnum.php	7	40
 src/Enums/SeverityEnum.php	10	12
 src/Laravel/ExceptionCollectorService.php	76	95
-src/Laravel/ExceptionPayloadService.php	266	356
+src/Laravel/ExceptionPayloadService.php	265	356
 src/Laravel/ExcubiaCheckCommand.php	26	50
 src/Laravel/ExcubiaPushCommand.php	11	12
 src/Laravel/ExcubiaPushRuntimeCommand.php	143	156
