@@ -208,15 +208,18 @@ describe('laravel-redis-memory', function () {
             ->and($result->findings[1]->details)->toBe(['connection' => 'sessions', 'usedMb' => 1.25, 'maxMb' => null, 'policy' => 'noeviction']);
     });
 
-    it('reports a positive one-byte maxmemory as a bounded connection', function () {
-        redisMemoryApp(['cache' => ['used_memory' => 1, 'maxmemory' => 1, 'maxmemory_policy' => 'allkeys-lru']]);
+    it('reports small and fractional maxmemory limits in megabytes to two decimal places', function (int $maxBytes, float $expectedMegabytes) {
+        redisMemoryApp(['cache' => ['used_memory' => $maxBytes, 'maxmemory' => $maxBytes, 'maxmemory_policy' => 'allkeys-lru']]);
         config(['queue.default' => 'sync', 'session.driver' => 'file']);
         $result = redisMemoryResult();
 
         expect($result->status->value)->toBe('fail')
             ->and($result->findings[0]->message)->toBe('Redis connection cache uses 100 % of its maxmemory.')
-            ->and($result->findings[0]->details)->toBe(['connection' => 'cache', 'usedMb' => 0.0, 'maxMb' => 0.0, 'policy' => 'allkeys-lru']);
-    });
+            ->and($result->findings[0]->details)->toBe(['connection' => 'cache', 'usedMb' => $expectedMegabytes, 'maxMb' => $expectedMegabytes, 'policy' => 'allkeys-lru']);
+    })->with([
+        'smallest positive limit' => [1, 0.0],
+        'fractional megabytes' => [1_296_000, 1.24],
+    ]);
 
     it('leaves out connections that are down or answer nothing, and skips when none answers', function () {
         redisMemoryApp(['cache' => 'throws', 'default' => false, 'sessions' => predisInfo('bounded')]);

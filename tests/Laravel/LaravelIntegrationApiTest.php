@@ -150,7 +150,28 @@ it('reports invalid configuration and missing lockfiles through the public excep
     $report = new LaravelReportService;
 
     expect(fn () => $report->report($this->app, $project.'/invalid.json'))->toThrow(InvalidConfigurationException::class)
-        ->and(fn () => $report->report($this->app))->toThrow(LockfileNotFoundException::class);
+        ->and(fn () => $report->report($this->app))->toThrow(function (LockfileNotFoundException $exception) use ($project): void {
+            expect($exception->getMessage())->toBe('composer.lock was not found in '.$project.'.')
+                ->and($exception->getCode())->toBe(2);
+        });
+});
+
+it('reuses the configured data-source cache between in-process reports', function () {
+    $project = temporaryProject([
+        'composer.json' => '{}',
+        'composer.lock' => '{"packages":[],"packages-dev":[]}',
+        'excubia.json' => '{"cache":{"directory":"source-cache"}}',
+    ]);
+    $this->app->setBasePath($project);
+    $transport = new MockHttpClient(static fn (): MockResponse => new MockResponse('[]'));
+    $service = new LaravelReportService($transport);
+    $at = new DateTimeImmutable('2026-12-28T12:34:56Z');
+
+    $service->report($this->app, at: $at);
+    expect($transport->getRequestsCount())->toBe(1);
+
+    $service->report($this->app, at: $at);
+    expect($transport->getRequestsCount())->toBe(1);
 });
 
 /** @param  array<string, mixed>  $document */

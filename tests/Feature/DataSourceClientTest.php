@@ -186,14 +186,11 @@ it('keeps the http status when a response is not successful', function () {
         new MockResponse('{"message":"Unauthenticated."}', ['http_code' => 401]),
     ]));
 
-    try {
-        $client->postJson('https://excubia.example.test/api/reports', ['protocolVersion' => 1]);
-        $status = null;
-    } catch (DataSourceUnavailableException $exception) {
-        $status = $exception->httpStatus;
-    }
-
-    expect($status)->toBe(401);
+    expect(fn () => $client->postJson('https://excubia.example.test/api/reports', ['protocolVersion' => 1]))
+        ->toThrow(function (DataSourceUnavailableException $exception): void {
+            expect($exception->httpStatus)->toBe(401)
+                ->and($exception->getCode())->toBe(0);
+        });
 });
 
 it('does not follow redirects when posting, so a 307 cannot resend the payload elsewhere', function () {
