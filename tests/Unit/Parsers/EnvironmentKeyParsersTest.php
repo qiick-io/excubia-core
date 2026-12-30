@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Qiick\Excubia\Checks\EnvExampleSyncCheck;
+use Qiick\Excubia\Data\EnvironmentKeysData;
 use Qiick\Excubia\Data\ExcubiaConfigurationData;
 use Qiick\Excubia\Data\ProjectSnapshotData;
 use Qiick\Excubia\Enums\FindingStatusEnum;
@@ -98,8 +99,25 @@ it('reads the key names of .env.example and drops the values', function () {
 });
 
 it('skips env-example-sync for a snapshot not read from a project directory', function () {
-    $result = (new EnvExampleSyncCheck)->run(new ProjectSnapshotData('8.3.0', null, [], [], null), ExcubiaConfigurationData::defaults());
+    set_error_handler(static function (int $severity, string $message): never {
+        throw new ErrorException($message, 0, $severity);
+    });
+
+    try {
+        $result = (new EnvExampleSyncCheck)->run(new ProjectSnapshotData('8.3.0', null, [], [], null), ExcubiaConfigurationData::defaults());
+    } finally {
+        restore_error_handler();
+    }
 
     expect($result->status)->toBe(FindingStatusEnum::Skipped)
         ->and($result->findings[0]->subject)->toBe('.env.example');
+});
+
+it('tells how to add each missing key to .env.example', function () {
+    $result = (new EnvExampleSyncCheck)->run(
+        new ProjectSnapshotData('8.3.0', null, [], [], null, environmentKeys: new EnvironmentKeysData(['APP_NAME'], ['APP_NAME' => ['app.php'], 'MAIL_HOST' => ['mail.php']])),
+        ExcubiaConfigurationData::defaults(),
+    );
+
+    expect($result->findings[0]->fixHint)->toBe('Add MAIL_HOST= to .env.example (empty or with a safe example value), or add it to checks.env-example-sync.ignoreKeys.');
 });
