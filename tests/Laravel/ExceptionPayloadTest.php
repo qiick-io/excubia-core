@@ -160,6 +160,7 @@ it('redacts absolute filesystem paths in exception payloads', function (string $
     expect(ExceptionPayloadService::mask($message, PAYLOAD_PROJECT_ROOT))->toBe($expected);
 })->with([
     'file URL outside the project' => ['Open file:///opt/example/orders.csv', 'Open orders.csv'],
+    'file URL appended to an error label' => ['Missing:file:///opt/example/orders.csv', 'Missing:orders.csv'],
     'file URL inside the project' => ['Open file:///var/www/shop/storage/orders.csv', 'Open storage/orders.csv'],
     'single slash file URL' => ['Open file:/opt/example/orders.csv', 'Open orders.csv'],
     'file URL with an authority and suffix' => ['Open FILE://files.example.test/opt/example/orders.csv?mode=read#top', 'Open orders.csv?[query]'],

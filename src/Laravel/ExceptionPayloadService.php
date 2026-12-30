@@ -160,7 +160,8 @@ final class ExceptionPayloadService
         // normalize separators before applying the ordinary path rules.
         $message = preg_replace_callback(
             '#\bfile:(?://[^\\\\/\s?\#\'"]*+)?+(?<path>(?:[a-z]:)?[\\\\/][^\s?\#\'"]*)(?<suffix>[?\#][^\s\'"]*)?#i',
-            static fn (array $matches): string => str_ireplace(['%2f', '%5c', '\\'], '/', $matches['path']).(isset($matches['suffix']) ? '?[query]' : ''),
+            static fn (array $matches): string => self::relativePaths(str_ireplace(['%2f', '%5c', '\\'], '/', $matches['path']), $basePath)
+                .(isset($matches['suffix']) ? '?[query]' : ''),
             $message,
         ) ?? self::MASKED;
         $message = self::relativePaths($message, $basePath);
