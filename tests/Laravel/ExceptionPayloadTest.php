@@ -156,6 +156,29 @@ it('bounds incoming and expanded exception diagnostics at 8192 bytes', function 
         ->and(ExceptionPayloadService::mask($expanded.'x', PAYLOAD_PROJECT_ROOT, ['/x/']))->toBe('[masked]');
 });
 
+it('redacts absolute filesystem paths in exception payloads', function (string $message, string $expected) {
+    expect(ExceptionPayloadService::mask($message, PAYLOAD_PROJECT_ROOT))->toBe($expected);
+})->with([
+    'file URL outside the project' => ['Open file:///opt/example/orders.csv', 'Open orders.csv'],
+    'file URL inside the project' => ['Open file:///var/www/shop/storage/orders.csv', 'Open storage/orders.csv'],
+    'single slash file URL' => ['Open file:/opt/example/orders.csv', 'Open orders.csv'],
+    'file URL with an authority and suffix' => ['Open FILE://files.example.test/opt/example/orders.csv?mode=read#top', 'Open orders.csv?[query]'],
+    'file URL with an authority only' => ['Open file://files.example.test', 'Open file://[host]'],
+    'file URL with a Windows drive' => ['Open file:///C:/Example/Storage/orders.csv', 'Open orders.csv'],
+    'file URL with a Windows path' => ['Open file:C:\\Example\\Storage\\orders.csv', 'Open orders.csv'],
+    'file URL with encoded separators' => ['Open file:///opt%2Fexample%5Corders.csv', 'Open orders.csv'],
+    'root-level file' => ['Open /orders.csv', 'Open orders.csv'],
+    'repeated leading slashes' => ['Open //opt/example/orders.csv', 'Open orders.csv'],
+    'web URL' => ['GET https://api.example.test/v1/orders', 'GET https://[host]/v1/orders'],
+    'web URL with an IPv6 host' => ['GET http://[::1]/orders', 'GET http://[host]/orders'],
+]);
+
+it('removes file URL directories from the message recorded for an exception group', function () {
+    $group = capturedGroup(new RuntimeException('Open file:///opt/example/orders.csv'));
+
+    expect($group['message'])->toBe('Open orders.csv');
+});
+
 it('truncates long messages', function () {
     expect(ExceptionPayloadService::mask(str_repeat('word ', 1000), PAYLOAD_PROJECT_ROOT))
         ->toBe(str_repeat('word ', 199).'word…');

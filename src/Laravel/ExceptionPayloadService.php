@@ -156,6 +156,13 @@ final class ExceptionPayloadService
             $message = RuntimeCollectorService::maskSqlQuotes($message);
         }
 
+        // A file URI carries a filesystem path. Remove its authority and
+        // normalize separators before applying the ordinary path rules.
+        $message = preg_replace_callback(
+            '#\bfile:(?://[^\\\\/\s?\#\'"]*+)?+(?<path>(?:[a-z]:)?[\\\\/][^\s?\#\'"]*)(?<suffix>[?\#][^\s\'"]*)?#i',
+            static fn (array $matches): string => str_ireplace(['%2f', '%5c', '\\'], '/', $matches['path']).(isset($matches['suffix']) ? '?[query]' : ''),
+            $message,
+        ) ?? self::MASKED;
         $message = self::relativePaths($message, $basePath);
         $message = str_ireplace(['%3D', '%40'], ['=', '@'], $message);
         $message = preg_replace_callback(
@@ -419,7 +426,6 @@ final class ExceptionPayloadService
     /**
      * The host and port of a URL become `[host]`, so internal host names
      * never leave the project; the scheme and the path stay for debugging.
-     * `file:///…` has no host and is left alone.
      *
      * @internal
      */
@@ -446,7 +452,7 @@ final class ExceptionPayloadService
 
         return preg_replace(
             [
-                '#(?<![\w.:/-])/(?:[^\s\'"/]+/)+([^\s\'"/]+)#',
+                '#(?<![\w.:\]/-])/+(?:[^\s\'"/]+/)*([^\s\'"/]+)#',
                 '#(?<![\w\\\\])[a-z]:[\\\\/](?:[^\s\'"\\\\/]+[\\\\/])*([^\s\'"\\\\/]+)#i',
                 '#(?<![\w\\\\])\\\\\\\\[^\s\'"\\\\/]+(?:\\\\[^\s\'"\\\\/]+)*\\\\([^\s\'"\\\\/]+)#',
             ],
