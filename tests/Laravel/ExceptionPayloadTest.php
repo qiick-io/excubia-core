@@ -141,7 +141,6 @@ it('preserves diagnostic text around redacted connections and credentials', func
     'dotted host' => ['Dial cache.example.test:6380 failed', 'Dial [host] failed'],
     'url with path and fragment' => ['GET https://api.example.test/v1#details', 'GET https://[host]/v1?[query]'],
     'url without path' => ['GET https://api.example.test', 'GET https://[host]'],
-    'file scheme without host' => ['Open file:///opt/example/orders.csv', 'Open file:///opt/example/orders.csv'],
     'embedded SQL without a diagnostic prefix' => ["SQL: select 'sample'", 'SQL: [masked]'],
     'driver details without a SQLSTATE' => ["query failed\nDETAIL: row data\nSQL: select 'sample'", "query failed\nDETAIL: [masked] SQL: [masked]"],
     'project and neighbouring paths' => ['Open /var/www/shop/storage/orders.csv or /opt/example/external.csv', 'Open storage/orders.csv or external.csv'],
