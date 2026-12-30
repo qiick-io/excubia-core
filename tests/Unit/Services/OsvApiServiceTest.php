@@ -84,16 +84,18 @@ it('treats results that are not a list as no vulnerabilities', function () {
     expect(osvVulnerabilities([['name' => 'lodash', 'version' => '4.17.20']], ['results' => 'unexpected']))->toBe([]);
 });
 
-it('caches the batch under the endpoint and the exact queries', function () {
+it('reuses a cached batch offline only for the same queries', function () {
     $directory = sys_get_temp_dir().'/excubia-osv-'.bin2hex(random_bytes(4));
-    $queries = [osvQuery('lodash', '4.17.20')];
-    (new ResponseCacheService($directory, 24, false, false))->remember(
-        OSV_QUERY_BATCH_URL.'?'.json_encode($queries, JSON_THROW_ON_ERROR),
-        static fn (): array => ['results' => [['vulns' => [['id' => 'GHSA-cached']]]]],
+    $online = new OsvApiService(
+        new FakeHttpClient([OSV_QUERY_BATCH_URL => ['results' => [['vulns' => [['id' => 'GHSA-cached']]]]]]),
+        new ResponseCacheService($directory, 24, false, false),
     );
-
     $offline = new OsvApiService(new FakeHttpClient([]), new ResponseCacheService($directory, 24, true, false));
+    $lodash = [['name' => 'lodash', 'version' => '4.17.20']];
+    $expected = [new OsvVulnerabilityData('lodash', '4.17.20', 'GHSA-cached', null)];
 
-    expect($offline->vulnerabilities([['name' => 'lodash', 'version' => '4.17.20']]))->toEqual([new OsvVulnerabilityData('lodash', '4.17.20', 'GHSA-cached', null)])
+    expect($online->vulnerabilities($lodash))->toEqual($expected)
+        ->and($offline->vulnerabilities($lodash))->toEqual($expected)
+        ->and($offline->vulnerabilitiesIfAvailable([['name' => 'lodash', 'version' => '4.17.21']]))->toBeNull()
         ->and($offline->vulnerabilitiesIfAvailable([['name' => 'left-pad', 'version' => '1.3.0']]))->toBeNull();
 });

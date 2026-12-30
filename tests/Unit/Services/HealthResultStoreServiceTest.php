@@ -40,6 +40,9 @@ final class HealthStoreRecordingStreamWrapper
     /** @var list<string> */
     public static array $openedPaths = [];
 
+    /** @var list<array{string, string}> */
+    public static array $renames = [];
+
     /** @var resource|null */
     public $context;
 
@@ -73,6 +76,8 @@ final class HealthStoreRecordingStreamWrapper
 
     public function rename(string $from, string $to): bool
     {
+        self::$renames[] = [$from, $to];
+
         return rename(self::realPath($from), self::realPath($to));
     }
 
@@ -111,25 +116,34 @@ function withoutHealthStoreWarnings(callable $callback): mixed
     }
 }
 
-it('writes through an eight byte temporary file next to the result', function () {
-    HealthStoreRecordingStreamWrapper::$root = temporaryProject([]);
+it('replaces the result atomically from a temporary file in the same directory', function () {
+    $target = 'health-store-recording:///excubia/health.json';
+    HealthStoreRecordingStreamWrapper::$root = temporaryProject(['excubia/health.json' => '{"finishedAt":1600000000,"checkResults":[]}']);
     HealthStoreRecordingStreamWrapper::$openedPaths = [];
+    HealthStoreRecordingStreamWrapper::$renames = [];
     stream_wrapper_register('health-store-recording', HealthStoreRecordingStreamWrapper::class);
 
     try {
-        (new HealthResultStoreService('health-store-recording:///excubia/health.json'))->write('{"finishedAt":1700000000,"checkResults":[]}');
+        (new HealthResultStoreService($target))->write('{"finishedAt":1700000000,"checkResults":[]}');
     } finally {
         stream_wrapper_unregister('health-store-recording');
     }
 
+    $temporaryPath = HealthStoreRecordingStreamWrapper::$openedPaths[0] ?? '';
+
+    // The old result is never opened for writing: readers see the old or the new file, never a partial one.
     expect(HealthStoreRecordingStreamWrapper::$openedPaths)->toHaveCount(1)
-        ->and(HealthStoreRecordingStreamWrapper::$openedPaths[0])->toMatch('#^health-store-recording:///excubia/health\.json\.[0-9a-f]{8}\.tmp$#')
-        ->and(file_get_contents(HealthStoreRecordingStreamWrapper::$root.'/excubia/health.json'))->toBe('{"finishedAt":1700000000,"checkResults":[]}');
+        ->and($temporaryPath)->not->toBe($target)
+        ->and(dirname($temporaryPath))->toBe(dirname($target))
+        ->and(HealthStoreRecordingStreamWrapper::$renames)->toBe([[$temporaryPath, $target]])
+        ->and(file_get_contents(HealthStoreRecordingStreamWrapper::$root.'/excubia/health.json'))->toBe('{"finishedAt":1700000000,"checkResults":[]}')
+        ->and(glob(HealthStoreRecordingStreamWrapper::$root.'/excubia/*'))->toBe([HealthStoreRecordingStreamWrapper::$root.'/excubia/health.json']);
 });
 
 it('creates missing parent directories with group write access', function () {
     $root = temporaryProject([]);
-    $previousUmask = umask(0022);
+    // With no umask the directory keeps the mode the service asks for, so losing group write shows.
+    $previousUmask = umask(0);
 
     try {
         (new HealthResultStoreService($root.'/storage/excubia/health.json'))->write('{"finishedAt":1700000000,"checkResults":[]}');
@@ -137,7 +151,8 @@ it('creates missing parent directories with group write access', function () {
         umask($previousUmask);
     }
 
-    expect(fileperms($root.'/storage/excubia') & 0777)->toBe(0755)
+    expect(fileperms($root.'/storage') & 0777)->toBe(0775)
+        ->and(fileperms($root.'/storage/excubia') & 0777)->toBe(0775)
         ->and(is_file($root.'/storage/excubia/health.json'))->toBeTrue();
 });
 
