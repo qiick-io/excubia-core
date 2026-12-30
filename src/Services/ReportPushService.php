@@ -77,7 +77,11 @@ final class ReportPushService
         ];
     }
 
-    /** @param array<string, string>|null $environment */
+    /**
+     * @param  array<string, string>|null  $environment
+     *
+     * @internal
+     */
     private static function environmentValue(string $name, #[\SensitiveParameter] ?array $environment): ?string
     {
         $value = $environment === null ? getenv($name) : ($environment[$name] ?? null);

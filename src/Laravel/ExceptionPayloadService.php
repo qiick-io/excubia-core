@@ -29,6 +29,7 @@ final class ExceptionPayloadService
     /** @internal */
     public const MAX_MESSAGE_LENGTH = 1000;
 
+    /** @internal */
     private const MAX_MASK_INPUT_BYTES = 8192;
 
     /** @internal */
@@ -108,6 +109,8 @@ final class ExceptionPayloadService
      * Only the SQL obtained directly from a QueryException may be retained.
      *
      * @param  list<string>  $extraPatterns
+     *
+     * @internal
      */
     private static function maskDiagnostic(string $message, string $basePath, array $extraPatterns, bool $isDriverDiagnostic = false): string
     {
@@ -128,6 +131,8 @@ final class ExceptionPayloadService
      * oversized input can break a redaction match, so discard it whole.
      *
      * @param  list<string>  $extraPatterns
+     *
+     * @internal
      */
     private static function maskText(string $message, string $basePath, array $extraPatterns, bool $isDatabaseDiagnostic = false): string
     {

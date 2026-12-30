@@ -11,7 +11,11 @@ namespace Qiick\Excubia\Services;
  */
 final class ReportTextService
 {
-    /** Remove characters that can change the line layout or display order. */
+    /**
+     * Remove characters that can change the line layout or display order.
+     *
+     * @internal
+     */
     public static function plain(string $text): string
     {
         $text = preg_replace('/[\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', '', $text) ?? '';
@@ -19,7 +23,11 @@ final class ReportTextService
         return trim(preg_replace('/[\p{Cc}\p{Zl}\p{Zp}]+/u', ' ', $text) ?? '');
     }
 
-    /** Render literal text inside a Markdown list item. */
+    /**
+     * Render literal text inside a Markdown list item.
+     *
+     * @internal
+     */
     public static function markdown(string $text): string
     {
         $text = strtr(self::plain($text), [
@@ -47,7 +55,11 @@ final class ReportTextService
         ) ?? '';
     }
 
-    /** Treat the input as literal SARIF message text, including link and argument delimiters. */
+    /**
+     * Treat the input as literal SARIF message text, including link and argument delimiters.
+     *
+     * @internal
+     */
     public static function sarifMessage(string $text): string
     {
         return strtr(self::plain($text), [
