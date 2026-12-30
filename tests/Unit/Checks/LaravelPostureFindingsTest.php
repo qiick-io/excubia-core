@@ -7,6 +7,10 @@ use Qiick\Excubia\Checks\LaravelDebugModeCheck;
 use Qiick\Excubia\Checks\LaravelDevPackagesCheck;
 use Qiick\Excubia\Checks\LaravelFailedJobsCheck;
 use Qiick\Excubia\Checks\LaravelPendingMigrationsCheck;
+use Qiick\Excubia\Checks\LaravelProductionCachesCheck;
+use Qiick\Excubia\Checks\LaravelProductionDriversCheck;
+use Qiick\Excubia\Checks\LaravelQueueBacklogCheck;
+use Qiick\Excubia\Checks\LaravelQueueWorkersCheck;
 use Qiick\Excubia\Checks\LaravelSchedulerHeartbeatCheck;
 use Qiick\Excubia\Checks\LaravelSessionSecurityCheck;
 use Qiick\Excubia\Checks\LaravelStorageCheck;
@@ -167,3 +171,110 @@ it('reports each unwritable directory with its own fix', function () {
         details: ['directory' => 'bootstrap/cache'],
     ));
 });
+
+it('names the missing production cache and its artisan command', function () {
+    $result = (new LaravelProductionCachesCheck)->run(postureFindingsSnapshot([
+        'isConfigurationCached' => false,
+        'areRoutesCached' => false,
+        'areEventsCached' => false,
+    ]), ExcubiaConfigurationData::defaults());
+
+    expect(array_map(static fn (FindingData $finding): array => [$finding->subject, $finding->message, $finding->fixHint], $result->findings))->toBe([
+        ['config-cache', 'Configuration cache is missing in production.', 'Run php artisan config:cache (or php artisan optimize) on deploy.'],
+        ['route-cache', 'Route cache is missing in production.', 'Run php artisan route:cache (or php artisan optimize) on deploy.'],
+        ['event-cache', 'Event cache is missing in production.', 'Run php artisan event:cache (or php artisan optimize) on deploy.'],
+    ]);
+});
+
+it('warns about each development driver in production', function (string $component, string $driver, string $variable, string $documentation) {
+    $result = (new LaravelProductionDriversCheck)->run(
+        postureFindingsSnapshot(['driverNames' => [$component => $driver]]),
+        ExcubiaConfigurationData::defaults(),
+    );
+
+    expect($result->findings)->toEqual([new FindingData(
+        checkId: 'laravel-production-drivers',
+        severity: SeverityEnum::Medium,
+        status: FindingStatusEnum::Warn,
+        subject: $component.'-driver',
+        message: 'The '.$component.' driver is '.$driver.' in production.',
+        fixHint: 'Set '.$variable.' to a production driver, then run php artisan config:cache.',
+        evidenceUrl: $documentation,
+        details: ['component' => $component, 'driver' => $driver],
+    )]);
+})->with([
+    'sync queue' => ['queue', 'sync', 'QUEUE_CONNECTION', 'https://laravel.com/docs/queues#driver-prerequisites'],
+    'array cache' => ['cache', 'array', 'CACHE_STORE', 'https://laravel.com/docs/cache#configuration'],
+    'null cache' => ['cache', 'null', 'CACHE_STORE', 'https://laravel.com/docs/cache#configuration'],
+    'array session' => ['session', 'array', 'SESSION_DRIVER', 'https://laravel.com/docs/session#configuration'],
+    'log mail' => ['mail', 'log', 'MAIL_MAILER', 'https://laravel.com/docs/mail#configuration'],
+    'array mail' => ['mail', 'array', 'MAIL_MAILER', 'https://laravel.com/docs/mail#configuration'],
+]);
+
+it('accepts production drivers for every component', function () {
+    $result = (new LaravelProductionDriversCheck)->run(
+        postureFindingsSnapshot(['driverNames' => ['queue' => 'redis', 'cache' => 'redis', 'session' => 'database', 'mail' => 'smtp']]),
+        ExcubiaConfigurationData::defaults(),
+    );
+
+    expect($result->findings)->toBe([]);
+});
+
+it('reads the backlog of database and redis queues and reports only queues past a limit', function (string $driver) {
+    $configuration = ExcubiaConfigurationData::defaults();
+    $result = (new LaravelQueueBacklogCheck)->run(postureFindingsSnapshot([
+        'driverNames' => ['queue' => $driver],
+        'queueBacklogs' => [
+            ['queue' => 'default', 'pendingCount' => 1, 'oldestAgeMinutes' => $configuration->queueBacklogMaxOldestAgeMinutes],
+            ['queue' => 'mail', 'pendingCount' => 1, 'oldestAgeMinutes' => $configuration->queueBacklogMaxOldestAgeMinutes + 1],
+        ],
+    ]), $configuration);
+
+    expect($result->status)->toBe(FindingStatusEnum::Warn)
+        ->and(array_map(static fn (FindingData $finding): string => $finding->message, $result->findings))->toBe([
+            'Queue mail holds 1 pending job. The oldest has waited '.($configuration->queueBacklogMaxOldestAgeMinutes + 1).' minutes.',
+        ]);
+})->with(['database', 'redis']);
+
+it('reports a silent worker only for a queue with pending jobs', function (string $driver) {
+    $configuration = ExcubiaConfigurationData::defaults();
+    $threshold = $configuration->queueWorkersStaleAfterMinutes;
+    $staleSeenAt = postureFindingsCollectedAt()->modify('-'.(($threshold + 1) * 60).' seconds');
+    $result = (new LaravelQueueWorkersCheck)->run(postureFindingsSnapshot([
+        'driverNames' => ['queue' => $driver],
+        'queueBacklogs' => [
+            ['queue' => 'idle', 'pendingCount' => 0, 'oldestAgeMinutes' => null],
+            ['queue' => 'fresh', 'pendingCount' => 3, 'oldestAgeMinutes' => 1],
+            ['queue' => 'mail', 'pendingCount' => 2, 'oldestAgeMinutes' => 1],
+        ],
+        'queueWorkerHeartbeats' => [
+            ['connection' => $driver, 'queue' => 'idle', 'lastSeenAt' => $staleSeenAt],
+            ['connection' => $driver, 'queue' => 'unlisted', 'lastSeenAt' => $staleSeenAt],
+            ['connection' => $driver, 'queue' => 'fresh', 'lastSeenAt' => postureFindingsCollectedAt()->modify('-'.(($threshold + 1) * 60 - 1).' seconds')],
+            ['connection' => $driver, 'queue' => 'mail', 'lastSeenAt' => $staleSeenAt],
+        ],
+    ]), $configuration);
+
+    expect($result->findings)->toEqual([new FindingData(
+        checkId: 'laravel-queue-workers',
+        severity: SeverityEnum::Medium,
+        status: FindingStatusEnum::Warn,
+        subject: 'mail',
+        message: 'Queue mail has pending jobs and no worker has reported on it for '.($threshold + 1).' minutes.',
+        fixHint: 'Start or restart a worker for this queue (php artisan queue:work '.$driver.' --queue=mail) and keep it running with Supervisor or your platform.',
+        evidenceUrl: 'https://laravel.com/docs/queues#supervisor-configuration',
+        details: ['connection' => $driver, 'queue' => 'mail', 'minutesSinceLastSeen' => $threshold + 1],
+    )]);
+})->with(['database', 'redis']);
+
+it('tells how to bring a paused or an inactive Horizon back', function (string $status, string $fixHint) {
+    $result = (new LaravelQueueWorkersCheck)->run(postureFindingsSnapshot([
+        'isHorizonInstalled' => true,
+        'horizonStatus' => ['status' => $status, 'processes' => 0, 'supervisors' => []],
+    ]), ExcubiaConfigurationData::defaults());
+
+    expect($result->findings[0]->fixHint)->toBe($fixHint);
+})->with([
+    'paused' => ['paused', 'Run php artisan horizon:continue.'],
+    'inactive' => ['inactive', 'Start php artisan horizon and keep it running with Supervisor or your platform.'],
+]);
