@@ -230,6 +230,17 @@ it('drops Authorization when a GET redirect leaves the original host', function 
         ->and($authorizationByUrl['https://example.test/data'] ?? 'missing')->not->toContain('secret-token');
 });
 
+it('follows a GET redirect at the HTTP 300 boundary', function () {
+    $mock = new MockHttpClient([
+        new MockResponse('', ['http_code' => 300, 'response_headers' => ['Location' => '/choices']]),
+        new MockResponse('{"ok":true}', ['http_code' => 200]),
+    ]);
+    $client = new SymfonyHttpClientService($mock);
+
+    expect($client->getJson('https://registry.example.test/api'))->toBe(['ok' => true])
+        ->and($mock->getRequestsCount())->toBe(2);
+});
+
 it('resolves relative GET redirects as RFC 3986 does', function (string $location, string $expectedUrl) {
     $requestedUrls = [];
     $client = new SymfonyHttpClientService(new MockHttpClient(function (string $method, string $url) use (&$requestedUrls, $location): MockResponse {

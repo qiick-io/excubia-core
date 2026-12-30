@@ -112,20 +112,21 @@ while IFS= read -r file; do
       counts[outcome] += $(field - 1)
     }
     print counts["tested"] + 0, counts["tested"] + counts["untested"] + counts["timeout"],
-      counts["tested"] + counts["untested"] + counts["timeout"] + counts["uncovered"], counts["pending"] + 0
+      counts["tested"] + counts["untested"] + counts["timeout"] + counts["uncovered"],
+      counts["pending"] + 0, counts["timeout"] + 0
   }' <<< "$plain")
   started=$(grep -c '^started$' "$run_log" || true)
   empty=$(grep -c '^empty$' "$run_log" || true)
 
   if (( status != 0 )) || [[ $(list_shared_app_files) != "$shared_app_files" ]]; then
     echo "::error file=$file::Pest failed or a mutant left files in the shared Testbench app."
-  elif [[ $counts == '0 0 0 0' ]] && grep -q 'No mutations created\.' <<< "$plain"; then
-    printf '%s\t0\t0\n' "$file" >> "$scores"
+  elif [[ $counts == '0 0 0 0 0' ]] && grep -q 'No mutations created\.' <<< "$plain"; then
+    printf '%s\t0\t0\t0\n' "$file" >> "$scores"
     continue
   elif [[ -n $counts && $counts != *$'\n'* ]]; then
-    read -r killed attempted total pending <<< "$counts"
+    read -r killed attempted total pending timeouts <<< "$counts"
     if (( total > 0 && pending == 0 && empty == 0 && started == attempted )); then
-      printf '%s\t%s\t%s\n' "$file" "$killed" "$total" >> "$scores"
+      printf '%s\t%s\t%s\t%s\n' "$file" "$killed" "$total" "$timeouts" >> "$scores"
       continue
     fi
     echo "::error file=$file::Invalid mutation result ($started started, $attempted expected, $empty empty, $pending pending)."

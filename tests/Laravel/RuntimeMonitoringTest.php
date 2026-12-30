@@ -12,6 +12,7 @@ use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Console\Events\ScheduledTaskFailed;
 use Illuminate\Console\Events\ScheduledTaskFinished;
 use Illuminate\Console\Events\ScheduledTaskSkipped;
+use Illuminate\Console\Events\ScheduledTaskStarting;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Console\Kernel as ConsoleKernelContract;
 use Illuminate\Contracts\Container\Container;
@@ -461,6 +462,29 @@ it('records a task as failed from the exit code its process wrote, when Laravel 
     expect($task)->toMatchArray(['task' => 'sh', 'outcome' => 'failed', 'count' => 1, 'errorCount' => 1])
         ->and(getenv(RuntimeCollectorService::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE))->toBeFalse()
         ->and(glob($this->app->storagePath('excubia/tasks/*')))->toBe([]);
+});
+
+it('creates the exit code file for the first Laravel Cloud task in fresh storage', function () {
+    bootRuntimeProject($this->app, ['enabled' => true]);
+    $task = $this->app->make(Schedule::class)->command('inspire');
+    $directory = $this->app->storagePath('excubia/tasks');
+    $variable = RuntimeCollectorService::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE;
+    $_SERVER['LARAVEL_CLOUD'] = '1';
+
+    try {
+        // The first task has to create both levels before any command runs.
+        expect(is_dir(dirname($directory)))->toBeFalse();
+        event(new ScheduledTaskStarting($task));
+
+        $path = getenv($variable);
+        expect($path)->toBeString();
+        expect(dirname($path))->toBe(realpath($directory))
+            ->and(is_file($path))->toBeTrue();
+        unlink($path);
+    } finally {
+        unset($_SERVER['LARAVEL_CLOUD'], $_ENV[$variable]);
+        putenv($variable);
+    }
 });
 
 it('gives a task no exit code file off Laravel Cloud, where Laravel reads the real exit code', function () {
