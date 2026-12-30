@@ -127,3 +127,43 @@ it('follows quoted .env.example values that start after a space or close at once
 
     expect((new EnvironmentExampleParser)->keyNames($contents))->toBe(['AFTER', 'EMPTY', 'QUOTED']);
 });
+
+it('reads every Env class spelling and method across comments', function () {
+    $source = <<<'PHP'
+        <?php
+
+        return [
+            'a' => env::get('LOWER_CLASS'),
+            'b' => \Env::get('ROOT_CLASS'),
+            'c' => Illuminate\Support\Env::getOrFail('QUALIFIED_CLASS'),
+            'd' => \Illuminate\Support\Env::get('FULLY_QUALIFIED_CLASS'),
+            'e' => env /* why */ ('AFTER_A_COMMENT'),
+            'f' => env /** why */ ('AFTER_A_DOC_COMMENT'),
+        ];
+        PHP;
+
+    expect((new ConfigEnvironmentCallParser)->keyNames($source))->toBe([
+        'LOWER_CLASS',
+        'ROOT_CLASS',
+        'QUALIFIED_CLASS',
+        'FULLY_QUALIFIED_CLASS',
+        'AFTER_A_COMMENT',
+        'AFTER_A_DOC_COMMENT',
+    ]);
+});
+
+it('ignores env look-alikes that are not the helper or the Env class', function (string $code) {
+    expect((new ConfigEnvironmentCallParser)->keyNames("<?php\n".$code))->toBe([]);
+})->with([
+    'a bare string literal' => ["'BARE_LITERAL');"],
+    'another fully qualified function' => ["\\strtoupper('OTHER_FUNCTION');"],
+    'another class' => ["Config::get('OTHER_CLASS');"],
+    'an Env object call' => ["Env->get('ENV_OBJECT');"],
+    'Env without a call' => ['Env::get;'],
+    'a static env method' => ["Other::env('STATIC_METHOD');"],
+    'a function declaration' => ["function env('DECLARED') {}"],
+    'a constructor' => ["new env('CONSTRUCTED');"],
+    'a constant' => ["const env('CONSTANT');"],
+    'a method call' => ["\$object->env('METHOD');"],
+    'a null-safe method call' => ["\$object?->env('NULLSAFE');"],
+]);
