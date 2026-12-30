@@ -29,6 +29,8 @@ final class ExceptionPayloadService
     /** @internal */
     public const MAX_MESSAGE_LENGTH = 1000;
 
+    private const MAX_MASK_INPUT_BYTES = 8192;
+
     /** @internal */
     public const MAX_FRAMES = 50;
 
@@ -90,9 +92,8 @@ final class ExceptionPayloadService
     ];
 
     /**
-     * Mask a message: user patterns first (they see the original text), then
-     * absolute paths, URL credentials, hosts and query strings, then the built-in
-     * masks; quoted literals too when the message carries SQL.
+     * Bound regex work in the host's exception handler. Oversized messages
+     * are discarded because cutting the input can break a redaction match.
      *
      * @param  list<string>  $extraPatterns  validated by ExceptionConfigurationData
      *
@@ -100,8 +101,24 @@ final class ExceptionPayloadService
      */
     public static function mask(string $message, string $basePath, array $extraPatterns = []): string
     {
+        if (strlen($message) > self::MAX_MASK_INPUT_BYTES) {
+            return self::MASKED;
+        }
+
         foreach ($extraPatterns as $pattern) {
             $message = preg_replace($pattern, self::MASKED, $message) ?? self::MASKED;
+
+            if (strlen($message) > self::MAX_MASK_INPUT_BYTES) {
+                return self::MASKED;
+            }
+        }
+
+        if (preg_match('/SQLSTATE|\bSQL:/', $message) === 1) {
+            // PostgreSQL DETAIL can contain entire rows and can span several lines.
+            $message = preg_replace('/\bDETAIL:.*\z/is', 'DETAIL: '.self::MASKED, $message) ?? self::MASKED;
+            // Drivers can include literal quotes inside a double-quoted value.
+            $message = preg_replace('/".*\z/s', '?', $message) ?? self::MASKED;
+            $message = RuntimeCollectorService::maskSqlQuotes($message);
         }
 
         $message = self::relativePaths($message, $basePath);
@@ -111,10 +128,6 @@ final class ExceptionPayloadService
             static fn (array $matches): string => $matches[1].self::withoutHost($matches[2]).(isset($matches[3]) && $matches[3] !== '' ? '?[query]' : ''),
             $message,
         ) ?? self::MASKED;
-
-        if (preg_match('/SQLSTATE|\bSQL:/', $message) === 1) {
-            $message = RuntimeCollectorService::maskSqlQuotes($message);
-        }
 
         foreach (self::MASKS as $pattern => $replacement) {
             $message = preg_replace($pattern, $replacement, $message) ?? self::MASKED;
@@ -278,29 +291,39 @@ final class ExceptionPayloadService
     }
 
     /**
-     * Query errors carry the SQL with its bindings and the database host in
-     * their message; rebuild it from the driver message, the connection name
-     * and the SQL without bindings.
+     * Wrappers can copy all or part of the interpolated query and bindings.
+     * When a query failed, use the underlying driver diagnostic and parameterized
+     * SQL even when the reported exception wraps the query error.
      *
      * @internal
      */
     private static function rawMessage(Throwable $throwable): string
     {
-        $message = $throwable->getMessage();
+        $queryException = null;
 
-        if (! $throwable instanceof QueryException) {
-            return $message;
+        for ($cause = $throwable; $cause !== null; $cause = $cause->getPrevious()) {
+            if ($cause instanceof QueryException) {
+                $queryException = $cause;
+            }
         }
 
-        $position = strpos($message, ' (Connection: ');
-        $driverMessage = $position === false ? '' : substr($message, 0, $position);
+        if ($queryException === null) {
+            return $throwable->getMessage();
+        }
 
-        $connectionConfiguration = config('database.connections.'.$throwable->getConnectionName());
+        $driverMessage = $queryException->getPrevious()?->getMessage() ?? '';
+        $sql = $queryException->getSql();
+
+        if (strlen($driverMessage) + strlen($sql) > self::MAX_MASK_INPUT_BYTES) {
+            return self::MASKED;
+        }
+
+        $connectionConfiguration = config('database.connections.'.$queryException->getConnectionName());
         $connectionConfiguration = is_array($connectionConfiguration) ? $connectionConfiguration : [];
         $driver = $connectionConfiguration['driver'] ?? null;
-        $sql = RuntimeCollectorService::maskSql($throwable->getSql(), is_string($driver) ? $driver : null, RuntimeCollectorService::sqlModes($connectionConfiguration));
+        $sql = RuntimeCollectorService::maskSql($sql, is_string($driver) ? $driver : null, RuntimeCollectorService::sqlModes($connectionConfiguration));
 
-        return $driverMessage.' (Connection: '.$throwable->getConnectionName().', SQL: '.$sql.')';
+        return $driverMessage.' (Connection: '.$queryException->getConnectionName().', SQL: '.$sql.')';
     }
 
     /**

@@ -112,6 +112,20 @@ it('prints no token warning when the token comes from the environment only', fun
         ->and($tester->getErrorOutput())->not->toContain(CheckCommand::APP_TOKEN_IN_FILE_WARNING);
 });
 
+it('requires an environment destination when the token comes from the environment', function (array $environment) {
+    $client = new FakeHttpClient([]);
+    ['tester' => $tester, 'input' => $input] = pushTester($client, [...$environment, 'EXCUBIA_APP_TOKEN' => PUSH_TOKEN], ['url' => 'https://file.example.test']);
+
+    expect($tester->execute($input, ['capture_stderr_separately' => true]))->toBe(2)
+        ->and($tester->getErrorOutput())->toContain('Set EXCUBIA_APP_URL when using EXCUBIA_APP_TOKEN')
+        ->and($tester->getErrorOutput())->not->toContain(PUSH_TOKEN)
+        ->and($client->postedPayloads)->toBe([]);
+})->with([
+    'missing URL' => [[]],
+    'empty URL' => [['EXCUBIA_APP_URL' => '']],
+    'blank URL' => [['EXCUBIA_APP_URL' => '  ']],
+]);
+
 it('warns about app.token in excubia.json on check too, keeping the JSON report clean', function () {
     $fixture = dirname(__DIR__).'/Fixtures/Projects/outdated-laravel-10';
     $project = temporaryProject([

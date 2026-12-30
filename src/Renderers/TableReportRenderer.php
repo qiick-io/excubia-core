@@ -9,6 +9,7 @@ use Qiick\Excubia\Data\FindingData;
 use Qiick\Excubia\Data\HealthReportData;
 use Qiick\Excubia\Enums\FindingStatusEnum;
 use Qiick\Excubia\Enums\SeverityEnum;
+use Qiick\Excubia\Services\ReportTextService;
 
 /**
  * Human table. Colour is the caller's choice: pass false when stdout is not
@@ -43,9 +44,9 @@ final class TableReportRenderer implements ReportRendererContract
             $lines[] = '';
 
             foreach ($findings as $finding) {
-                $lines[] = $finding->subject;
-                $lines[] = '  '.$finding->message;
-                $lines[] = '  '.$finding->fixHint;
+                $lines[] = ReportTextService::plain($finding->subject);
+                $lines[] = '  '.ReportTextService::plain($finding->message);
+                $lines[] = '  '.ReportTextService::plain($finding->fixHint);
                 $lines[] = '';
             }
         }
@@ -57,7 +58,7 @@ final class TableReportRenderer implements ReportRendererContract
         }
 
         foreach ($healthReport->upgradeSteps as $upgradeStep) {
-            $lines[] = $upgradeStep->stepNumber.'. '.$upgradeStep->message;
+            $lines[] = $upgradeStep->stepNumber.'. '.ReportTextService::plain($upgradeStep->message);
         }
 
         return implode("\n", $lines)."\n";

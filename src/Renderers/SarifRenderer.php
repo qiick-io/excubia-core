@@ -9,6 +9,7 @@ use Qiick\Excubia\Data\FindingData;
 use Qiick\Excubia\Data\HealthReportData;
 use Qiick\Excubia\Enums\FindingStatusEnum;
 use Qiick\Excubia\Enums\SeverityEnum;
+use Qiick\Excubia\Services\ReportTextService;
 
 /**
  * SARIF 2.1.0 log for GitHub code scanning (D6).
@@ -173,15 +174,19 @@ final class SarifRenderer implements ReportRendererContract
         $properties = [
             'severity' => $finding->severity->value,
             'status' => $finding->status->value,
-            'subject' => $finding->subject,
+            'subject' => ReportTextService::plain($finding->subject),
         ];
 
         if ($finding->advisoryId !== null) {
             $properties['advisoryId'] = $finding->advisoryId;
         }
 
-        if ($finding->evidenceUrl !== null) {
-            $properties['evidenceUrl'] = $finding->evidenceUrl;
+        $evidenceUrl = $finding->evidenceUrl;
+
+        // Some checks build their evidence URL from the locked package name.
+        if ($evidenceUrl !== null && filter_var($evidenceUrl, FILTER_VALIDATE_URL) !== false
+            && preg_match('~\Ahttps?://~i', $evidenceUrl) === 1 && strpbrk($evidenceUrl, '<>"{}|^`\\') === false) {
+            $properties['evidenceUrl'] = $evidenceUrl;
         }
 
         return $result + [
@@ -219,11 +224,11 @@ final class SarifRenderer implements ReportRendererContract
     {
         $text = $finding->subject.': '.$finding->message;
 
-        if ($finding->fixHint === '') {
-            return $text;
+        if ($finding->fixHint !== '') {
+            $text .= ' '.$finding->fixHint;
         }
 
-        return $text.' '.$finding->fixHint;
+        return ReportTextService::sarifMessage($text);
     }
 
     /**

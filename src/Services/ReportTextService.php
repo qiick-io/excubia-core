@@ -1,0 +1,62 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Qiick\Excubia\Services;
+
+/**
+ * Keep project text on one line and escape it for the renderer that owns the layout.
+ *
+ * @internal
+ */
+final class ReportTextService
+{
+    /** Strip terminal control characters and Unicode line separators. */
+    public static function plain(string $text): string
+    {
+        return trim(preg_replace('/[\p{Cc}\p{Zl}\p{Zp}]+/u', ' ', $text) ?? '');
+    }
+
+    /** Render literal text inside a Markdown list item. */
+    public static function markdown(string $text): string
+    {
+        $text = strtr(self::plain($text), [
+            '\\' => '\\\\',
+            '*' => '\*',
+            '_' => '\_',
+            '`' => '\`',
+            '~' => '\~',
+            '[' => '\[',
+            ']' => '\]',
+            '|' => '\|',
+            '#' => '\#',
+            '&' => '&amp;',
+            '<' => '&lt;',
+            '>' => '&gt;',
+            ':' => '&#58;',
+            '@' => '&#64;',
+        ]);
+
+        // GFM can turn www. into a link and leading markers into nested lists.
+        return preg_replace_callback(
+            '/\bwww\K\.|^(?:[+-]|\d{1,9}\K[.)])/i',
+            static fn (array $matches): string => '&#'.ord($matches[0]).';',
+            $text,
+        ) ?? '';
+    }
+
+    /** Treat the input as literal SARIF message text, including link and argument delimiters. */
+    public static function sarifMessage(string $text): string
+    {
+        return strtr(self::plain($text), [
+            '\\' => '\\\\',
+            '[' => '\[',
+            ']' => '\]',
+            '{' => '{{',
+            '}' => '}}',
+            '&' => '&amp;',
+            '<' => '&lt;',
+            '>' => '&gt;',
+        ]);
+    }
+}

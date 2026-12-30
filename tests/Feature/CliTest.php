@@ -63,6 +63,47 @@ it('returns zero when fail-on is none and writes json to a file', function () {
         ->and(file_get_contents($output))->toContain('"schemaVersion": 1');
 });
 
+it('renders lockfile names as text and preserves machine report bytes on stdout', function () {
+    $packageName = "acme/<info>kit</info>[docs]|\x1b\npreview\u{0085}edition";
+    $project = temporaryProject([
+        'composer.lock' => json_encode([
+            'packages' => [['name' => $packageName, 'version' => '1.0.0', 'require' => ['ext-excubia-fixture' => '*']]],
+        ], JSON_THROW_ON_ERROR),
+    ]);
+    $tester = cliCheck(new FakeHttpClient([]));
+    $options = [
+        'path' => $project,
+        '--only' => 'php-platform-requirements',
+        '--offline' => true,
+        '--no-banner' => true,
+        '--fail-on' => 'none',
+        '--no-cache' => true,
+    ];
+
+    expect($tester->execute($options + ['--format' => 'table'], ['decorated' => true]))->toBe(0);
+    $table = str_replace(["\x1b[33m", "\x1b[0m"], '', $tester->getDisplay());
+    expect($table)->toContain('acme/<info>kit</info>[docs]| preview edition')
+        ->not->toContain("\x1b", "\u{0085}", "\npreview");
+
+    expect($tester->execute($options + ['--format' => 'markdown']))->toBe(0)
+        ->and($tester->getDisplay())->toContain('acme/&lt;info&gt;kit&lt;/info&gt;\[docs\]\| preview edition')
+        ->not->toContain('<info>', "\x1b", "\u{0085}", "\npreview");
+
+    foreach (['json', 'sarif'] as $format) {
+        expect($tester->execute($options + ['--format' => $format], ['decorated' => true]))->toBe(0);
+        $stdout = $tester->getDisplay();
+        $output = $project.'/report.'.$format;
+
+        expect($tester->execute($options + ['--format' => $format, '--output' => $output]))->toBe(0)
+            ->and($stdout)->toBe(file_get_contents($output));
+    }
+
+    $sarif = json_decode($stdout, true, 512, JSON_THROW_ON_ERROR);
+    expect($sarif['runs'][0]['results'][0]['message']['text'])
+        ->toContain('acme/&lt;info&gt;kit&lt;/info&gt;\[docs\]| preview edition')
+        ->not->toContain('<info>', "\x1b", "\u{0085}", "\npreview");
+});
+
 it('shows the effective scan scope and oldest cached Packagist fetch in human reports', function () {
     $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
     $productionFetch = $now->modify('-1 hour');

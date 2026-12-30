@@ -7,6 +7,7 @@ namespace Qiick\Excubia\Services;
 use DateTimeImmutable;
 use DateTimeZone;
 use Qiick\Excubia\Contracts\HttpClientContract;
+use Qiick\Excubia\Data\ExcubiaConfigurationData;
 use Qiick\Excubia\Data\HealthReportData;
 use Qiick\Excubia\Exceptions\DataSourceUnavailableException;
 use Qiick\Excubia\Exceptions\InvalidConfigurationException;
@@ -55,6 +56,34 @@ final class ReportPushService
 
     /** @internal */
     public function __construct(private readonly HttpClientContract $httpClient) {}
+
+    /**
+     * A token from the process environment can only be sent to a destination
+     * from that environment. The scanned project controls its config file.
+     *
+     * @param  array<string, string>|null  $environment  null reads the process environment
+     * @return array{url: string|null, token: string|null}
+     *
+     * @internal
+     */
+    public static function resolveDestination(ExcubiaConfigurationData $configuration, #[\SensitiveParameter] ?array $environment = null): array
+    {
+        $url = self::environmentValue('EXCUBIA_APP_URL', $environment);
+        $token = self::environmentValue('EXCUBIA_APP_TOKEN', $environment);
+
+        return [
+            'url' => $url ?? ($token === null ? $configuration->appUrl : null),
+            'token' => $token ?? $configuration->appToken,
+        ];
+    }
+
+    /** @param array<string, string>|null $environment */
+    private static function environmentValue(string $name, #[\SensitiveParameter] ?array $environment): ?string
+    {
+        $value = $environment === null ? getenv($name) : ($environment[$name] ?? null);
+
+        return is_string($value) && trim($value) !== '' ? $value : null;
+    }
 
     /**
      * @return string the batch id that was sent
@@ -230,7 +259,7 @@ final class ReportPushService
         ?string $appToken,
     ): void {
         if ($appUrl === null || $appUrl === '') {
-            throw new InvalidConfigurationException('No excubia-app URL. Set EXCUBIA_APP_URL or app.url in excubia.json.');
+            throw new InvalidConfigurationException('No excubia-app URL. Set EXCUBIA_APP_URL when using EXCUBIA_APP_TOKEN, or configure both app.url and app.token in excubia.json.');
         }
 
         if ($appToken === null || $appToken === '') {

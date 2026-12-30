@@ -373,7 +373,7 @@ Excubia reads these from the process environment (`getenv()`), never from Larave
 | Variable | Used by | Meaning |
 | --- | --- | --- |
 | `EXCUBIA_APP_URL` | `push`, `excubia:push`, `excubia:push-runtime` | Base URL of your `excubia-app`. Wins over `app.url`. |
-| `EXCUBIA_APP_TOKEN` | `push`, `excubia:push`, `excubia:push-runtime` | Project push token. Wins over `app.token`. Never printed, cached or written to a report. |
+| `EXCUBIA_APP_TOKEN` | `push`, `excubia:push`, `excubia:push-runtime` | Project push token. Wins over `app.token` and requires `EXCUBIA_APP_URL` in the same process environment. Never printed, cached or written to a report. |
 | `EXCUBIA_RELEASE` | `check`, `push`, their Artisan aliases, `excubia:push-runtime` | Release identifier. `release` in `excubia.json` wins; it wins over `GITHUB_SHA`, `CI_COMMIT_SHA`, `VERCEL_GIT_COMMIT_SHA`, `FORGE_DEPLOY_COMMIT`, `LARAVEL_CLOUD_COMMIT` ([release identifier](#release-identifier)). |
 | `EXCUBIA_SERVER_NAME` | `excubia:push-runtime` | Readable name of this server in `server` runtime aggregates (#162): 1 to 64 letters, digits, `.`, `_` or `-`. Wins over `runtime.server.name`. An invalid value is not an error: the server is sent as its hashed id and the command warns on stderr. |
 | `EXCUBIA_HEALTH_SECRET` | health endpoint | Secret expected in the `oh-dear-health-check-secret` header, at least 32 characters. Without it, or when it is shorter, the route is not registered. |

@@ -86,6 +86,9 @@ it('masks a corpus of real-looking messages so no secret survives', function (st
     'any Authorization scheme' => ["Rejected Authorization: Token abc123xyz\nProxy-Authorization: Digest username=\"luca\", response=\"6629fae49393a05397450978507c4ef1\"\nheaders ['Authorization' => 'AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20261103/eu/s3, Signature=fe5f80f7']", ['abc123xyz', 'luca', '6629fae4', 'AKIDEXAMPLE', 'fe5f80f7', 'Token', 'Digest'], ['Authorization: [masked]', 'Proxy-Authorization: [masked]', "'Authorization' => '[masked]'"]],
     'phone and social security numbers' => ['Call +39 333 123 4567 or +1 (555) 010-9999 for SSN 123-45-6789', ['333 123 4567', '555', '010-9999', '123-45-6789'], ['Call [number] or [number] for SSN [number]']],
     'SQL with values' => ["SQLSTATE[23000]: Integrity constraint violation: 1062 Duplicate entry 'luigi@example.test' for key 'users_email_unique' (Connection: mysql, Host: db.internal, Port: 3306, Database: shop_prod, SQL: insert into users (name) values ('Luigi Verdi'))", ['luigi', 'Luigi Verdi', 'db.internal', 'shop_prod', '3306'], ['SQLSTATE[23000]', 'Duplicate entry ? for key ?', 'Connection: mysql']],
+    'PostgreSQL detail' => ["SQLSTATE[23505]: unique constraint violation\nDETAIL: Key (name, phone)=(Sample Person,\n555 010 1234) already exists.", ['Sample Person', '555 010 1234'], ['SQLSTATE[23505]', 'DETAIL: [masked]']],
+    'MySQL double quotes' => ['SQLSTATE[HY000]: Incorrect integer value: "Sample Person" for column name', ['Sample Person'], ['SQLSTATE[HY000]', 'Incorrect integer value: ?']],
+    'MySQL double quotes inside value' => ['SQLSTATE[HY000]: Incorrect integer value: "Sample "Nickname" Person"', ['Sample', 'Nickname', 'Person'], ['SQLSTATE[HY000]', 'Incorrect integer value: ?']],
     'PHP array dump' => ["Login failed for ['password' => 'hunter2', 'token' => \"tok-123\"]", ['hunter2', 'tok-123'], ["'password' => '[masked]'", "'token' => \"[masked]\""]],
     'quoted value with spaces' => ['Vault rejected secret="correct horse battery" and password: \'two words\'', ['correct', 'horse', 'battery', 'two words'], ['secret="[masked]"', "password: '[masked]'"]],
     'unterminated quoted value' => ["Bad config passphrase='half-written-secret", ['half-written-secret'], ["passphrase='[masked]"]],
@@ -134,6 +137,16 @@ it('truncates long messages', function () {
     expect(mb_strlen(ExceptionPayloadService::mask(str_repeat('word ', 1000), PAYLOAD_PROJECT_ROOT)))->toBe(ExceptionPayloadService::MAX_MESSAGE_LENGTH);
 });
 
+it('discards a 140 KiB message within the exception handler budget', function () {
+    $message = str_pad('Background task failed. ', 140 * 1024, 'Processing a record. ');
+    $startedAt = hrtime(true);
+    $masked = ExceptionPayloadService::mask($message, PAYLOAD_PROJECT_ROOT);
+    $elapsedNanoseconds = hrtime(true) - $startedAt;
+
+    expect($masked)->toBe(ExceptionPayloadService::MASKED)
+        ->and($elapsedNanoseconds)->toBeLessThan(250_000_000);
+});
+
 it('rebuilds query errors from the SQL without bindings and without connection details', function () {
     $exception = new QueryException('mysql', 'select * from users where email = ? and token = ?', ['anna@example.test', 'binding-secret'], new PDOException('SQLSTATE[HY000]: General error'));
 
@@ -146,6 +159,16 @@ it('masks inline literals in the SQL of query errors', function () {
     $exception = new QueryException('pgsql', 'select * from orders where user_id = 1234 and token = 0x5f3a9c and note = $$inline-secret$$', [], new PDOException('SQLSTATE[HY000]: General error'));
 
     expect(capturedGroup($exception)['message'])->toBe('SQLSTATE[HY000]: General error (Connection: pgsql, SQL: select * from orders where user_id = ? and token = ? and note = ?)');
+});
+
+it('keeps binding values out of the message when multiple exceptions wrap a query failure', function () {
+    $query = new QueryException('mysql', 'insert into users (name, phone) values (?, ?)', ['Sample Person', '555 010 1234'], new PDOException('SQLSTATE[HY000]: General error'));
+    $import = new RuntimeException('Import failed: '.$query->getMessage(), previous: $query);
+    $exception = new RuntimeException('Sync failed: '.$import->getMessage(), previous: $import);
+    $group = capturedGroup($exception);
+
+    expect($group['message'])->toBe('SQLSTATE[HY000]: General error (Connection: mysql, SQL: insert into users (name, phone) values (?, ?))')
+        ->and($group['previous'])->toBe([RuntimeException::class, QueryException::class, PDOException::class]);
 });
 
 it('keeps the fingerprint across line-number changes in the same code path', function () {
