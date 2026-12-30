@@ -11,9 +11,11 @@ namespace Qiick\Excubia\Services;
  */
 final class ReportTextService
 {
-    /** Strip terminal control characters and Unicode line separators. */
+    /** Remove characters that can change the line layout or display order. */
     public static function plain(string $text): string
     {
+        $text = preg_replace('/[\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', '', $text) ?? '';
+
         return trim(preg_replace('/[\p{Cc}\p{Zl}\p{Zp}]+/u', ' ', $text) ?? '');
     }
 

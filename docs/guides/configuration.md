@@ -9,7 +9,7 @@ Excubia reads one optional file, `excubia.json`, at the root of the scanned proj
 
 ## Full example
 
-Every key with its default value, except `$schema`, `ignore` and `app`, which have no default:
+The example shows the defaults and includes `$schema` and an example `ignore` rule. To enable push, set `EXCUBIA_APP_URL` and `EXCUBIA_APP_TOKEN` together in the process environment.
 
 ```json
 {
@@ -46,7 +46,6 @@ Every key with its default value, except `$schema`, `ignore` and `app`, which ha
   ],
   "cache": { "directory": null, "ttlHours": 24 },
   "privacy": { "skipPackages": [] },
-  "app": { "url": "https://excubia.example.com" },
   "healthEndpoint": { "enabled": false, "path": "excubia/health" },
   "schedule": { "heartbeatMinutes": 15, "pushRuntimeMinutes": 15 },
   "runtime": {
@@ -249,7 +248,7 @@ The target of `excubia push`, `excubia:push` and `excubia:push-runtime`. See the
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `app` | object | | Your own `excubia-app`. |
-| `app.url` | string | — | Base URL of the app, for example `https://excubia.example.com`. HTTPS, or plain HTTP to `localhost`, `127.0.0.1` or `[::1]` only. `EXCUBIA_APP_URL` wins. |
+| `app.url` | string | — | Base URL of the app, for example `https://excubia.example.com`. HTTPS, or plain HTTP to `localhost`, `127.0.0.1` or `[::1]` only. Pair with `app.token` for file-based configuration. Set `EXCUBIA_APP_URL` whenever `EXCUBIA_APP_TOKEN` is set. |
 | `app.token` | string | — | Project push token from the app. `EXCUBIA_APP_TOKEN` wins. Prefer the environment variable so the token is not committed; `check`, `push`, `excubia:check`, `excubia:push` and `excubia:push-runtime` print a warning on stderr when it is set. |
 
 ## Health endpoint

@@ -103,7 +103,7 @@ it('masks a corpus of real-looking messages so no secret survives', function (st
     'AWS secret with slash' => ['key rejected wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY after retry', ['wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'], ['[token]']],
     'quoted host and user' => ['could not translate host name "pg.internal"; connection to server at "pg.internal"; password authentication failed for user "alice"', ['pg.internal', 'alice'], ['[host]', 'user "[masked]"']],
     'host and port' => ['dial tcp redis.internal.corp:6379 failed', ['redis.internal.corp', '6379'], ['[host]']],
-    'SQL quotes around an apostrophe' => ["SQLSTATE[HY000]: \"it's\" as x where email = 'alice@x.com'", ['alice@x.com'], ["\"it's\" as x where email = ?"]],
+    'double-quoted text in a diagnostic without trusted SQL' => ["SQLSTATE[HY000]: \"it's\" as x where email = 'alice@x.com'", ["it's", 'alice@x.com'], ['SQLSTATE[HY000]: ?']],
     'SQL backslash path then email' => ["SQLSTATE[HY000]: path = 'C:\\' and email = 'alice@x.com'", ['alice@x.com', 'C:\\'], ['path = ?']],
     'diagnostic words after token and password' => ['Parse failed: unexpected token SELECT; password authentication failed', [], ['unexpected token SELECT', 'password authentication failed']],
     'single-label host and port' => ['dial tcp redis:6379 failed', ['redis:6379'], ['[host]']],
@@ -161,6 +161,31 @@ it('masks inline literals in the SQL of query errors', function () {
     expect(capturedGroup($exception)['message'])->toBe('SQLSTATE[HY000]: General error (Connection: pgsql, SQL: select * from orders where user_id = ? and token = ? and note = ?)');
 });
 
+it('preserves quoted SQL identifiers after redacting the driver diagnostic', function (string $driverName) {
+    config(['database.connections.reporting' => ['driver' => $driverName]]);
+    $sql = 'select * from "users" where "email" = ?';
+    $driver = new PDOException('SQLSTATE[HY000]: Invalid input: "Sample Person"');
+    $exception = new QueryException('reporting', $sql, ['sample@example.test'], $driver);
+
+    expect(capturedGroup($exception)['message'])->toBe('SQLSTATE[HY000]: Invalid input: ? (Connection: reporting, SQL: '.$sql.')');
+})->with(['pgsql', 'sqlite']);
+
+it('uses the configured MySQL modes when rebuilding SQL from a query exception', function (array $modes, string $expectedSql) {
+    config(['database.connections.reporting' => ['driver' => 'mysql', 'modes' => $modes]]);
+    $exception = new QueryException('reporting', 'select "display_name" from users', [], new PDOException('SQLSTATE[HY000]: General error'));
+
+    expect(capturedGroup($exception)['message'])->toContain('SQL: '.$expectedSql.')');
+})->with([
+    'default quoting' => [[], 'select ? from users'],
+    'ANSI_QUOTES' => [['ANSI_QUOTES'], 'select "display_name" from users'],
+]);
+
+it('discards ambiguous quoted SQL when the query connection has no known driver', function () {
+    $exception = new QueryException('unknown', 'select "Sample Person"', [], new PDOException('SQLSTATE[HY000]: General error'));
+
+    expect(capturedGroup($exception)['message'])->toBe('SQLSTATE[HY000]: General error (Connection: unknown, SQL: [masked])');
+});
+
 it('keeps binding values out of the message when multiple exceptions wrap a query failure', function () {
     $query = new QueryException('mysql', 'insert into users (name, phone) values (?, ?)', ['Sample Person', '555 010 1234'], new PDOException('SQLSTATE[HY000]: General error'));
     $import = new RuntimeException('Import failed: '.$query->getMessage(), previous: $query);
@@ -169,6 +194,13 @@ it('keeps binding values out of the message when multiple exceptions wrap a quer
 
     expect($group['message'])->toBe('SQLSTATE[HY000]: General error (Connection: mysql, SQL: insert into users (name, phone) values (?, ?))')
         ->and($group['previous'])->toBe([RuntimeException::class, QueryException::class, PDOException::class]);
+});
+
+it('redacts copied SQL when the wrapper has no underlying query exception', function () {
+    $query = new QueryException('mysql', 'insert into users (name) values (?)', ['Sample Person'], new PDOException('SQLSTATE[HY000]: General error'));
+    $exception = new RuntimeException('Import failed: '.$query->getMessage());
+
+    expect(capturedGroup($exception)['message'])->toBe('Import failed: SQLSTATE[HY000]: General error (Connection: mysql, SQL: [masked]');
 });
 
 it('keeps the fingerprint across line-number changes in the same code path', function () {

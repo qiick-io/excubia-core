@@ -15,15 +15,9 @@ EXCUBIA_APP_URL=https://excubia.example.com
 EXCUBIA_APP_TOKEN=your-project-token
 ```
 
-Or put the URL in `excubia.json` and keep only the token in the environment:
-
-```json
-{ "app": { "url": "https://excubia.example.com" } }
-```
-
 Set `EXCUBIA_APP_URL` whenever you set `EXCUBIA_APP_TOKEN`. An attempted push exits with code `2` if the environment URL is missing or blank. Excubia reads both variables with `getenv()`. Set them in the PHP-FPM pool, container, systemd unit, or CI job so they are available with `php artisan config:cache`.
 
-Keep the token out of committed files. If you use `app.token` in `excubia.json`, `check`, `push`, `excubia:check`, `excubia:push` and `excubia:push-runtime` print a warning on stderr.
+For file-based configuration, set `app.url` and `app.token` together in an untracked `excubia.json`. If you use `app.token`, `check`, `push`, `excubia:check`, `excubia:push` and `excubia:push-runtime` print a reminder on stderr to keep the token out of committed files.
 
 The scheduler runs each command in its own process, so the variables must also be set where `schedule:run` runs (the cron or `schedule:work` environment), not only for the web server. A scheduled push without a token exits `2` and shows as failed in the scheduler.
 

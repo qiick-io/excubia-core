@@ -7,14 +7,13 @@ It does not replace your error tracker: your own reporting (log channels, Sentry
 ## Prerequisites
 
 - The package installed without `--dev`: `composer require qiick/excubia-core`.
-- An `excubia-app` URL and project token, set up as in [Push to excubia-app](./excubia-app.md#2-configure).
+- An `excubia-app` URL and project token. Set `EXCUBIA_APP_URL` and `EXCUBIA_APP_TOKEN` together in the scheduler's environment for the example below. See [Push to excubia-app](./excubia-app.md#2-configure).
 - The Laravel scheduler running (`schedule:run` from cron, or `schedule:work`).
 
 ## 1. Turn it on
 
 ```json
 {
-  "app": { "url": "https://excubia.example.com" },
   "exceptions": { "enabled": true }
 }
 ```
