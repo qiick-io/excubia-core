@@ -156,6 +156,14 @@ final class ExceptionPayloadService
             $message = RuntimeCollectorService::maskSqlQuotes($message);
         }
 
+        // A file URI carries a filesystem path. Remove its authority and
+        // normalize separators before applying the ordinary path rules.
+        $message = preg_replace_callback(
+            '#\bfile:(?://(?:(?!%2f|%5c)[^\\\\/\s?\#\'"])*+)?+(?<path>(?:[a-z]:)?(?:[\\\\/]|%2f|%5c)[^\s?\#\'"]*)(?<suffix>[?\#][^\s\'"]*)?#i',
+            static fn (array $matches): string => ltrim(self::relativePaths(str_ireplace(['%2f', '%5c', '\\'], '/', $matches['path']), $basePath), '/')
+                .(isset($matches['suffix']) ? '?[query]' : ''),
+            $message,
+        ) ?? self::MASKED;
         $message = self::relativePaths($message, $basePath);
         $message = str_ireplace(['%3D', '%40'], ['=', '@'], $message);
         $message = preg_replace_callback(
@@ -419,7 +427,6 @@ final class ExceptionPayloadService
     /**
      * The host and port of a URL become `[host]`, so internal host names
      * never leave the project; the scheme and the path stay for debugging.
-     * `file:///…` has no host and is left alone.
      *
      * @internal
      */
@@ -433,20 +440,24 @@ final class ExceptionPayloadService
 
     /**
      * The project root is removed; any other absolute path becomes its file
-     * name: `/…` paths, Windows drive paths (`C:\…`, `C:/…`) and UNC paths
-     * (`\\server\share\…`). Slashes after a scheme (`https://`) or a host are
-     * left alone, and so are namespaces such as `App\Models\User`.
+     * name. A single POSIX segment like `/login` is ambiguous without a
+     * known project root or file scheme. Web URL paths and PHP namespaces
+     * are left alone.
      *
      * @internal
      */
     private static function relativePaths(string $message, string $basePath): string
     {
         $base = rtrim($basePath, '/\\');
-        $withoutBasePath = $base === '' ? $message : str_replace([$base.DIRECTORY_SEPARATOR, $base], '', $message);
+        $withoutBasePath = $base === '' ? $message : (preg_replace(
+            '#'.preg_quote($base, '#').'(?:[\\\\/]|(?=[\s\'")\],;]|\z))#',
+            '',
+            $message,
+        ) ?? self::MASKED);
 
         return preg_replace(
             [
-                '#(?<![\w.:/-])/(?:[^\s\'"/]+/)+([^\s\'"/]+)#',
+                '#(?<![\w.:\]/-])/+(?:[^\s\'"/]+/)+([^\s\'"/]+)#',
                 '#(?<![\w\\\\])[a-z]:[\\\\/](?:[^\s\'"\\\\/]+[\\\\/])*([^\s\'"\\\\/]+)#i',
                 '#(?<![\w\\\\])\\\\\\\\[^\s\'"\\\\/]+(?:\\\\[^\s\'"\\\\/]+)*\\\\([^\s\'"\\\\/]+)#',
             ],
