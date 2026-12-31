@@ -26,6 +26,7 @@ use Qiick\Excubia\Services\HealthCheckRunnerService;
 use Qiick\Excubia\Services\NotifyingHttpClientService;
 use Qiick\Excubia\Services\ProjectSnapshotService;
 use Qiick\Excubia\Services\ReleaseService;
+use Qiick\Excubia\Services\ReportTextService;
 use Qiick\Excubia\Services\SymfonyHttpClientService;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -478,18 +479,17 @@ final class CheckCommand extends Command
 
     /**
      * Prefer stderr when the output supports it so report stdout stays clean.
+     * Messages can quote the scanned project's own text (config keys, paths),
+     * so each line is stripped of control characters and written raw, never
+     * through Symfony's tag formatter.
      *
      * @internal
      */
     public static function writeError(OutputInterface $output, string $message): void
     {
-        if ($output instanceof ConsoleOutputInterface) {
-            $output->getErrorOutput()->writeln($message);
-
-            return;
-        }
-
-        $output->writeln($message);
+        $plainMessage = implode("\n", array_map(ReportTextService::plain(...), explode("\n", $message)));
+        $target = $output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output;
+        $target->writeln($plainMessage, OutputInterface::OUTPUT_RAW);
     }
 
     /**

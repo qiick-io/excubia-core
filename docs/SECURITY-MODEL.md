@@ -2,7 +2,7 @@
 
 This document lists every path where data leaves a project that uses `qiick/excubia-core` or is stored by it. For each path it says what is sent or stored, where it goes, which trust boundary it crosses, what protects it, and how to turn it off. It ends with the threats considered and the risks that remain.
 
-It describes `develop` as reviewed for #82 (November 2026). Released `0.1.x` contains only the standalone CLI paths (sections 1 and 2). Report a vulnerability as described in [`SECURITY.md`](../SECURITY.md).
+It describes 1.0 as reviewed for #82 (November 2026), hardened in 1.0.0-rc.7 and rc.8 (see the [published security advisories](https://github.com/qiick-io/excubia-core/security/advisories)), and reviewed again before 1.0.0 (December 2026). Released `0.1.x` contains only the standalone CLI paths (sections 1 and 2). Report a vulnerability as described in [`SECURITY.md`](../SECURITY.md).
 
 ## Principles
 
@@ -122,7 +122,7 @@ Every request carries `User-Agent: qiick-excubia` and `Accept: application/json`
 
 - Inputs reach the shell only through `env:`; no `${{ }}` expression is interpolated inside a `run:` script, so an input cannot inject shell code.
 - Third-party actions are pinned to full commit SHAs: `shivammathur/setup-php` (2.40.0) and `github/codeql-action/upload-sarif` (v4.39.2); the repository's workflows pin `actions/checkout` (v7.0.1). Dependabot updates them weekly.
-- Excubia is installed from the action's own checkout in `$RUNNER_TEMP`, outside the scanned project, with the dependency versions of the committed `.github/action-install/composer.lock` (resolved for PHP 8.2, kept in sync with `composer.json` by `tests/Feature/ActionInstallLockTest.php`) and `--no-plugins --no-scripts`, so a SHA-pinned action runs exactly the reviewed code. The scanned project's code, dependencies and Composer scripts are never installed or executed, so a hostile pull request can only change the data Excubia reads.
+- Excubia is installed from the action's own checkout in `$RUNNER_TEMP`, outside the scanned project, with the dependency versions of the committed `.github/action-install/composer.lock` (resolved for PHP 8.4, kept in sync with `composer.json` by `tests/Feature/ActionInstallLockTest.php`) and `--no-plugins --no-scripts`, so a SHA-pinned action runs exactly the reviewed code. The scanned project's code, dependencies and Composer scripts are never installed or executed, so a hostile pull request can only change the data Excubia reads.
 - Composite actions cannot declare permissions. The README example grants `contents: read` and `security-events: write` (the latter only for the SARIF upload).
 - On `pull_request` from a fork the token is read-only and secrets are absent; the SARIF upload is skipped there. `github-token` is optional and only raises the GitHub API rate limit.
 
@@ -162,7 +162,7 @@ Every request carries `User-Agent: qiick-excubia` and `Accept: application/json`
 
 ## Dependencies
 
-`composer audit` reports no advisories for `composer.lock` (checked for #82, November 2026). Runtime dependencies are `symfony/console`, `symfony/http-client` and `composer/semver`; `illuminate/*` is only suggested. CI runs Excubia on itself (dogfood), and Dependabot watches Composer and GitHub Actions weekly.
+`composer audit` reports no advisories for `composer.lock` (checked again before 1.0.0, December 2026). Runtime dependencies are `symfony/console`, `symfony/http-client` and `composer/semver`; `illuminate/*` is only suggested. CI runs Excubia on itself (dogfood), and Dependabot watches Composer and GitHub Actions weekly.
 
 ## Residual risks and follow-ups
 

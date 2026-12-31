@@ -203,7 +203,7 @@ Rules: every `ignore` entry needs a `reason`; an expired `until` makes the findi
 
 ## 6. Supported versions
 
-- Runtime of the tool: PHP **^8.2** so it installs as a dev dependency in Laravel 12 and 13 apps (D3; the qiick app skeleton is PHP 8.4/8.5, but a CLI must reach older projects). Pest and the CI test jobs run on PHP 8.3 and newer only. There is no PHP 8.2 Pest job.
+- Runtime of the tool: PHP **^8.4** since 1.0.0-rc.3 (#293; D3 originally chose ^8.2). Pest and the CI test jobs run on PHP 8.4 and 8.5.
 - Artisan integration: Laravel 12, 13 (D19). Scanning Laravel 11 projects with the standalone CLI keeps working; they are reported as end of life.
 - Scanned projects: any Composer project; Laravel-specific checks are `skipped` when `laravel/framework` is not locked.
 - Lockfiles: `composer.lock` (Composer 2), and one JavaScript lockfile: `package-lock.json` lockfileVersion 2 and 3, `yarn.lock` from Yarn classic (v1) and Yarn Berry (v2+), `pnpm-lock.yaml` lockfileVersion 6 and 9 (#21, beta.2; no longer a non-goal, D20). When several exist, the one matching the `packageManager` field of `package.json` is read, else the first present of `pnpm-lock.yaml`, `yarn.lock`, `package-lock.json`; the report names it in the optional top-level `javascriptLockfile` and `npm-advisories` in its messages and `details.lockfile`. The Yarn Berry and pnpm YAML is read by a small dedicated parser for the subset both tools write (no YAML dependency). Yarn and pnpm record no licenses: `dependency-licenses` leaves those packages out of its rows and inventory and adds one `skipped` row (`not-applicable`, subject the lockfile) with their count.
@@ -269,7 +269,7 @@ Rules: every `ignore` entry needs a `reason`; an expired `until` makes the findi
 - Fixtures: sample `composer.lock` / `composer.json` / `package-lock.json` sets in `tests/Fixtures/Projects/*` (healthy Laravel 13 app, outdated Laravel 10 app, abandoned/archived packages incl. `jenssegers/agent`, npm vulnerable lockfile, Yarn v1, Yarn Berry, pnpm 6 and pnpm 9 projects with one vulnerable and one private package each (#21), non-Laravel PHP project, broken lockfile).
 - No real network in tests: recorded API responses in `tests/Fixtures/Responses/*`, an HTTP client contract with a fake.
 - Static analysis: Larastan/PHPStan level max, Pint (`laravel` preset), Rector dry-run optional.
-- CI (`.github/workflows/ci.yml`): Pest, Pint, and PHPStan on PHP 8.3–8.5 × lowest/stable deps. The package floor stays PHP ^8.2. No PHP 8.2 Pest job. Pest line coverage ≥ 90 % for `src/Checks` and ≥ 90 % for all of `src/` (Laravel integration tests included), enforced by `.github/assert-coverage.php`. The reusable workflow `qiick-io/.github/.github/workflows/php-package-ci.yml` remains the intended home; until that repository is available the jobs live in this repo. SHA-pinned actions.
+- CI (`.github/workflows/ci.yml`): Pest, Pint, and PHPStan on PHP 8.4–8.5 × lowest/stable deps. The package floor is PHP ^8.4. Pest line coverage ≥ 90 % for `src/Checks` and ≥ 90 % for all of `src/` (Laravel integration tests included), enforced by `.github/assert-coverage.php`. The reusable workflow `qiick-io/.github/.github/workflows/php-package-ci.yml` remains the intended home; until that repository is available the jobs live in this repo. SHA-pinned actions.
 - Dogfooding: CI runs `bin/excubia check --fail-on=critical` on the repo itself.
 - Versioning: SemVer, Conventional Commits, tags `v0.1.0`, GitHub Releases with notes; Packagist `qiick/excubia-core` (D5: vendor `qiick` must be claimed on Packagist).
 - Branches: `main` (releases), `develop` (integration), feature branches `<type>/<issue>-<slug>`; squash merges only.
@@ -290,7 +290,7 @@ Roadmap Step 1 includes "CLI + free zero-signup web scanner". Proposed as the ne
 
 1. **D1 CLI form:** standalone `vendor/bin/excubia` + Artisan alias `excubia:check`, or Artisan only? **Decided:** both, one engine (works in CI and non-Laravel projects; KB says "Artisan command or Composer binary").
 2. **D2 Web scanner:** v0.2.0 after the CLI, and where (`qiick.io/excubia` vs `qiick.io/tools/laravel-health`)? **Decided:** v0.2.0, at `qiick.io/excubia` (product routes live inside qiick.io).
-3. **D3 Tool runtime PHP:** ^8.2 or ^8.4 (fleet skeleton)? **Decided:** ^8.2, to reach Laravel 11/12 apps.
+3. **D3 Tool runtime PHP:** ^8.2 or ^8.4 (fleet skeleton)? **Decided:** ^8.2, to reach Laravel 11/12 apps. **Superseded in 1.0.0-rc.3 (#293):** ^8.4.
 4. **D4 AI summary (KB check 7):** in v0.1.0? **Decided:** no; ship a deterministic upgrade plan now, add an opt-in AI summary later with the user's own key (no metered qiick service).
 5. **D5 Packagist vendor:** claim `qiick` on Packagist with LucaGiardi20? **Decided:** yes, before the first tag.
 6. **D6 SARIF output** (GitHub code scanning): v0.1.0 or later? **Decided:** later (v0.3.0 with the GitHub Action), JSON/Markdown first.
@@ -306,7 +306,7 @@ Roadmap Step 1 includes "CLI + free zero-signup web scanner". Proposed as the ne
 
 These five answers are final.
 
-1. The package floor stays PHP ^8.2. Pest and the CI test jobs run on PHP 8.3 and newer only. There is no PHP 8.2 Pest job.
+1. The package floor is PHP ^8.4 (#293). Pest and the CI test jobs run on PHP 8.4 and 8.5.
 2. Node version precedence is `.nvmrc`, then `.node-version`, then `package.json` `engines.node`.
 3. The next Laravel major is the locked `laravel/framework` major plus one. It is not a fixed `^13`.
 4. A broken or unparseable `composer.lock` is exit code 2, with a clear error message.

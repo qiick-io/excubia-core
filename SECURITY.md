@@ -30,9 +30,9 @@ Excubia sends only package names and versions to public data sources and never t
 For exploitable vulnerabilities of moderate severity or higher in released
 versions, we prepare the fix in a temporary private fork and ship it free of
 charge as a separate patch release on every supported line. The
-[changelog](CHANGELOG.md) records the fix under **Security**. Every published
-GitHub security advisory carries a CVE ID requested through GitHub before
-publication. Low-severity findings and hardening use public pull requests.
+[changelog](CHANGELOG.md) records the fix under **Security**. CVE IDs are
+requested through GitHub and added to the advisory once GitHub assigns
+them. Low-severity findings and hardening use public pull requests.
 Watch GitHub releases and security advisories, or enable Dependabot alerts
 for applications that install the package.
 

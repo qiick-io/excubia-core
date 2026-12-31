@@ -67,7 +67,7 @@ final class ExceptionPayloadService
         // Single-label `host:port` only after a connection word (`dial tcp redis:6379`, `connect to db:5432`), so `command:42` and `offset:42` stay readable.
         '/\b((?:tcp|udp|connect(?:ion|ing|ed)?(?:\s+(?:to|refused))?|server(?:\s+at)?|host|address|endpoint)\s+)(["\']?)[a-z][a-z0-9_-]*:\d{2,5}\b/i' => '$1$2[host]',
         // `key=value`, `key: value` and `'key' => 'value'`; a quoted value is masked whole, spaces included.
-        '/\b([\w-]*(?:pass|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|auth|signature|credentials?|cookie|session|dsn)[\w-]*)(["\']?\s*(?:=>|[=:])\s*)(?:(["\'])(?![\[?])[^"\'\n]*\3?|(?!(?:Bearer|Basic)\b|\[|\?|>)[^\s"\',;&)]+)/i' => '$1$2$3[masked]$3',
+        '/\b([\w-]*(?:pass|pwd|(?<![a-z])pw|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|auth|signature|credentials?|cookie|session|dsn)[\w-]*)(["\']?\s*(?:=>|[=:])\s*)(?:(["\'])(?![\[?])[^"\'\n]*\3?|(?!(?:Bearer|Basic)\b|\[|\?|>)[^\s"\',;&)]+)/i' => '$1$2$3[masked]$3',
         // Compound credential names followed by whitespace: any value, letters only too (`client_secret hunter`), unless it is a diagnostic word.
         '/\b((?:client|app|consumer|secret|api|access|private|auth|refresh|bearer)[_-]?(?:secret|key|token)\s+)(?!(?:is|was|are|not|missing|invalid|expired|required|must|cannot|has|have|for|and|or|the|of|in|on|to|from|with|without)\b)(?![\[=:])[^\s,;]+/i' => '$1[masked]',
         // Plain key words followed by whitespace and a value that looks like a secret (has a digit).
@@ -168,7 +168,7 @@ final class ExceptionPayloadService
         $message = str_ireplace(['%3D', '%40'], ['=', '@'], $message);
         $message = preg_replace_callback(
             '#\b([a-z][a-z0-9+.-]*://)(?:[^\s/@\'"]+@)?([^\s?\#\'"]*)([?\#][^\s\'"]*)?#i',
-            static fn (array $matches): string => $matches[1].self::withoutHost($matches[2]).(isset($matches[3]) && $matches[3] !== '' ? '?[query]' : ''),
+            static fn (array $matches): string => $matches[1].self::withoutPathSecrets(self::withoutHost($matches[2])).(isset($matches[3]) && $matches[3] !== '' ? '?[query]' : ''),
             $message,
         ) ?? self::MASKED;
 
@@ -436,6 +436,19 @@ final class ExceptionPayloadService
         $host = $slash === false ? $authorityAndPath : substr($authorityAndPath, 0, $slash);
 
         return $host === '' ? $authorityAndPath : '[host]'.substr($authorityAndPath, strlen($host));
+    }
+
+    /**
+     * Webhook and signed URLs carry their secret as a path segment
+     * (`/services/T000/B000/<secret>`, bot tokens with `-` and `_`). A long
+     * segment of letters, digits, `-` and `_` is masked, even when it is a
+     * readable slug: a lost route word costs less than a leaked secret.
+     *
+     * @internal
+     */
+    private static function withoutPathSecrets(string $path): string
+    {
+        return preg_replace('#(?<=/)[A-Za-z0-9_-]{16,}(?=[/?\#]|$)#', self::MASKED, $path) ?? self::MASKED;
     }
 
     /**

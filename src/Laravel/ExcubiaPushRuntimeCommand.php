@@ -97,7 +97,7 @@ final class ExcubiaPushRuntimeCommand extends Command
         try {
             $configuration = (new ExcubiaConfigurationLoader)->load($configPath, ExcubiaCheckCommand::applicationBasePath($this->getLaravel()));
         } catch (InvalidConfigurationException $exception) {
-            $this->error($exception->getMessage());
+            CheckCommand::writeError($this->output, $exception->getMessage());
 
             return ExitCodeEnum::UsageOrConfigurationError->value;
         }
@@ -139,7 +139,7 @@ final class ExcubiaPushRuntimeCommand extends Command
                 ) || $hasFailed;
             }
         } catch (InvalidConfigurationException $exception) {
-            $this->error($exception->getMessage());
+            CheckCommand::writeError($this->output, $exception->getMessage());
 
             return ExitCodeEnum::UsageOrConfigurationError->value;
         }
@@ -172,7 +172,7 @@ final class ExcubiaPushRuntimeCommand extends Command
             }
         } catch (DataSourceUnavailableException $exception) {
             $this->reportDropped($droppedCount, $nouns[3]);
-            $this->error($exception->getMessage());
+            CheckCommand::writeError($this->output, $exception->getMessage());
             $this->error('The '.$nouns[2].' is kept for the next run.');
 
             return false;

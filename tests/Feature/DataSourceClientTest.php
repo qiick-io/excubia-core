@@ -571,13 +571,13 @@ it('neither reads nor writes through a symlink at the cache entry path', functio
         ->and(file_get_contents($target))->toBe($planted);
 });
 
-it('still reads an untracked cache restore inside a git checkout', function () {
+it('still reads an untracked cache restore inside a git checkout', function (bool $isSha256) {
     $project = temporaryProject(['composer.json' => '{}']);
     $cache = $project.'/cache';
     mkdir($cache);
     $cacheKey = 'https://endoflife.date/api/php.json';
     $cacheFile = $cache.'/'.hash('sha256', $cacheKey).'.json';
-    writeGitIndex($project, ['composer.json']);
+    writeGitIndex($project, ['composer.json'], $isSha256);
     file_put_contents($cacheFile, json_encode(['storedAt' => gmdate(DATE_ATOM), 'body' => recorded('endoflife-php.json')], JSON_THROW_ON_ERROR));
 
     $client = new FakeHttpClient([]);
@@ -585,7 +585,26 @@ it('still reads an untracked cache restore inside a git checkout', function () {
 
     expect($client->calls)->toBe(0)
         ->and($cycles[0]->cycle)->toBe('8.3');
-});
+})->with(['SHA-1 object ids' => false, 'SHA-256 object ids' => true]);
+
+it('treats a tracked entry whose name differs only in case or normalisation as tracked', function (string $directoryName, string $indexedDirectoryName) {
+    $project = temporaryProject(['composer.json' => '{}']);
+    $cache = $project.'/'.$directoryName;
+    mkdir($cache);
+    $cacheKey = 'https://endoflife.date/api/php.json';
+    $entryName = hash('sha256', $cacheKey).'.json';
+    file_put_contents($cache.'/'.$entryName, json_encode(['storedAt' => gmdate(DATE_ATOM), 'body' => [['cycle' => 'planted']]], JSON_THROW_ON_ERROR));
+    writeGitIndex($project, [$indexedDirectoryName.'/'.strtoupper($entryName), 'composer.json']);
+
+    $client = new FakeHttpClient([$cacheKey => recorded('endoflife-php.json')]);
+    $cycles = (new EndOfLifeApiService($client, cacheIn($cache)))->cycles('php');
+
+    expect($client->calls)->toBe(1)
+        ->and($cycles[0]->cycle)->toBe('8.3');
+})->with([
+    'case' => ['cache', 'Cache'],
+    'decomposed accent' => ["caf\u{e9}", "Cafe\u{301}"],
+]);
 
 it('refuses a live redirect to a non-loopback HTTP URL before that host is contacted', function () {
     $disallowedHost = firstNonLoopbackIpv4();
