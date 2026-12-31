@@ -2,6 +2,20 @@
 
 See the [general 1.0 upgrade guide](docs/guides/upgrading.md) when moving from 0.x. The [changelog](CHANGELOG.md) records changes in earlier pre-releases.
 
+## 1.0.0-rc.8 to 1.0.0-rc.9
+
+With the package already constrained to `^1.0@rc`, run `composer update qiick/excubia-core`. This upgrade requires no database migration or configuration changes. The report, configuration, push, runtime and exception schemas retain their versions.
+
+### Security and privacy
+
+- Error and warning messages on stderr are written as plain text: control characters are replaced and Symfony console tags are printed literally. Scripts that parse stderr see the same words.
+- A response cache entry is treated as committed to the scanned repository when its name matches a git index entry without regard to case or Unicode normalisation. Such an entry is neither read nor cleared; an untracked CI restore still works.
+- Exception messages now also mask URL path segments of 16 or more letters, digits, `-` and `_`, and `pw=` values. Update saved searches or dashboards that matched the previous message text. See the [privacy guide](docs/guides/privacy.md#exception-capture).
+
+### Fixed
+
+- In a git repository that uses SHA-256 object ids, an untracked cache entry inside the project is read again instead of being refused.
+
 ## 1.0.0-rc.7 to 1.0.0-rc.8
 
 With the package already constrained to `^1.0@rc`, run `composer update qiick/excubia-core`. This upgrade requires no database migration or configuration changes. The report, configuration, push, runtime and exception schemas retain their versions.

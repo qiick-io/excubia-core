@@ -117,6 +117,7 @@ Masking, applied before anything is written to the local buffer, in this order:
 | Absolute paths (`/…`, `C:\…`, `\\server\share\…`) and absolute paths in `file:` URLs (including percent-encoded `/`) | project root removed; other paths reduced to the file name |
 | URL credentials | removed |
 | URL hosts and ports | `[host]` (the scheme and path stay) |
+| URL path segments of 16 or more letters, digits, `-` and `_` (webhook and bot-token secrets) | `[masked]` |
 | URL query strings and fragments | `?[query]` |
 | Quoted SQL literals and comments, when the message carries SQL | `?` / `/*…*/` |
 | PEM private-key blocks | `[masked]` |
@@ -126,7 +127,7 @@ Masking, applied before anything is written to the local buffer, in this order:
 | Any other `Authorization` / `Proxy-Authorization` value (`Token`, `Digest`, `AWS4-HMAC-SHA256`…) | `[masked]` |
 | Host names after `host:`, `hostname=`, `resolve host`, `getaddrinfo for`, `translate host name` or `server at`, dotted `host:port` forms, and single-label `host:port` forms after a connection word (`tcp`, `connect to`) | `[host]` |
 | Quoted database user names | `[masked]` |
-| `password=`, `secret:`, `token=`, `api_key=` and similar values, the value after a compound credential name and whitespace (`client_secret hunter`), and the value after `password`, `secret` or `token` and whitespace when it contains a digit | `[masked]` |
+| `password=`, `pw=`, `secret:`, `token=`, `api_key=` and similar values, the value after a compound credential name and whitespace (`client_secret hunter`), and the value after `password`, `secret` or `token` and whitespace when it contains a digit | `[masked]` |
 | Emails, including non-ASCII local parts | `[email]` |
 | IPv4 and IPv6 addresses | `[ip]` |
 | UUIDs | `[uuid]` |
