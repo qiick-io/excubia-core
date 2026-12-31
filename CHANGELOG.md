@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-rc.9] - 2026-12-31
+
+### Changed
+
+- **Documentation.** The docs state the PHP 8.4 floor everywhere, the roadmap lists rc.4 to rc.8, and `SECURITY.md` says CVE IDs are added to an advisory once GitHub assigns them.
+
+### Fixed
+
+- **Response cache in SHA-256 repositories.** An untracked cache entry inside a git repository that uses SHA-256 object ids is read again.
+
+### Security
+
+- **Error output.** Error and warning messages are written as plain text without terminal control characters, so text from the scanned project's configuration cannot change how the terminal or CI log displays them. This also covers the error messages of `excubia:push-runtime`.
+- **Response cache.** A cache entry counts as tracked by the scanned repository when its name differs from the git index only in case or Unicode normalisation, so it is not read on case-insensitive file systems.
+- **Exception masking.** Long URL path segments of letters, digits, `-` and `_` (as in webhook and bot URLs) and `pw=` values are masked.
+
+### Upgrade notes
+
+- Run `composer update qiick/excubia-core` for an existing `^1.0@rc` install. See the [rc.8 to rc.9 upgrade guide](UPGRADING.md#100-rc8-to-100-rc9).
+
 ## [1.0.0-rc.8] - 2026-12-31
 
 ### Security
@@ -301,7 +321,8 @@ First beta of 1.0. Every 1.0 feature is in, and the public contracts listed in [
 
 - Initial `qiick/excubia-core` release: standalone `vendor/bin/excubia check` CLI, optional Artisan alias `excubia:check`, nine health checks, `table` / `json` / `markdown` formats, `excubia.json` config, and local response cache.
 
-[Unreleased]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.8...HEAD
+[Unreleased]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.9...HEAD
+[1.0.0-rc.9]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.8...v1.0.0-rc.9
 [1.0.0-rc.8]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.7...v1.0.0-rc.8
 [1.0.0-rc.7]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.6...v1.0.0-rc.7
 [1.0.0-rc.6]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.5...v1.0.0-rc.6
