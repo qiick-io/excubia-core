@@ -151,3 +151,34 @@ it('skips health lines with an unknown status or severity, or fingerprints that 
     'fingerprints' => [['fingerprints' => [1]]],
     'fingerprints not a list' => [['fingerprints' => 'abc']],
 ]);
+
+it('runs a health check when exactly its budget remains', function () {
+    $sampler = new HealthSampleService(100, 250, static fn (): float => 160.0);
+    $aggregates = $sampler->aggregates(
+        ['ready'],
+        static fn (string $checkId): CheckResultData => CheckResultData::fromFindings($checkId, $checkId, []),
+        10.0,
+        'web-1',
+        1.0,
+        0,
+    );
+
+    expect(array_column($aggregates, 'status', 'checkId'))->toBe(['ready' => 'pass']);
+});
+
+it('counts duplicate findings once per occurrence and keeps unique fingerprints in a sorted list', function () {
+    $first = healthSampleFinding('first', FindingStatusEnum::Warn, SeverityEnum::Medium);
+    $second = healthSampleFinding('second', FindingStatusEnum::Fail, SeverityEnum::High);
+    $fingerprints = [$first->fingerprint(), $second->fingerprint()];
+    sort($fingerprints, SORT_STRING);
+    $findings = $first->fingerprint() === $fingerprints[0] ? [$second, $second, $first] : [$first, $first, $second];
+    $result = CheckResultData::fromFindings('laravel-queue-backlog', 'Queue backlog', [
+        healthSampleFinding('healthy', FindingStatusEnum::Pass, SeverityEnum::Info),
+        ...$findings,
+    ]);
+
+    $aggregate = HealthSampleService::aggregate('laravel-queue-backlog', $result, 'web-1', 1.0, 0);
+
+    expect($aggregate['findingCount'])->toBe(3)
+        ->and($aggregate['fingerprints'])->toBe($fingerprints);
+});

@@ -66,3 +66,11 @@ it('documents the exceptions envelope in push-schema.json and the payload in exc
         ->and($exceptions['required'])->toBe(['groups'])
         ->and($exceptions['$defs']['group']['required'])->toBe(['class', 'fingerprint', 'message', 'frames', 'previous', 'context', 'environment', 'count', 'firstSeen', 'lastSeen']);
 });
+
+it('accepts an exception buffer at its documented minimum', function () {
+    $configuration = (new ExcubiaConfigurationLoader)->load(null, temporaryProject([
+        'excubia.json' => '{"exceptions":{"bufferMaxBytes":4096}}',
+    ]));
+
+    expect($configuration->exceptions->bufferMaxBytes)->toBe(4096);
+});

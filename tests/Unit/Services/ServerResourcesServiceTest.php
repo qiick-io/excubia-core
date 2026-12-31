@@ -125,3 +125,17 @@ it('parses cgroup limits and treats nonsense or a limit at or above the host mem
         ->and(ServerResourcesService::parseCgroupMemory('1000', '', null, null))->toBeNull()
         ->and(ServerResourcesService::parseCgroupMemory('max', '400', null, null))->toBeNull();
 });
+
+it('reads a trimmed positive quota and period and rejects each invalid half separately', function () {
+    expect(ServerResourcesService::parseCpuLimit(" 1\n", " 3\t"))->toBe(0.33)
+        ->and(ServerResourcesService::parseCpuLimit('0', '1'))->toBeNull()
+        ->and(ServerResourcesService::parseCpuLimit('1', '0'))->toBeNull()
+        ->and(ServerResourcesService::parseCpuLimit('1', 'invalid'))->toBeNull()
+        ->and(ServerResourcesService::parseCpuLimit('invalid', '1'))->toBeNull();
+});
+
+it('reads immediately below the host memory limit and gives the v1 total inactive count precedence', function () {
+    expect(ServerResourcesService::parseCgroupMemory(" 999\n", " 600\t", "inactive_file 100\ntotal_inactive_file 200\n", 1000))
+        ->toBe(['usedBytes' => 400, 'totalBytes' => 999])
+        ->and(ServerResourcesService::parseCgroupMemory('999', '600', null, 999))->toBeNull();
+});

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Qiick\Excubia\Data\CheckResultData;
 use Qiick\Excubia\Data\FindingData;
 use Qiick\Excubia\Data\HealthReportData;
+use Qiick\Excubia\Data\ReportComparisonData;
 use Qiick\Excubia\Data\UpgradeStepData;
 use Qiick\Excubia\Data\UpgradeStepPackageData;
 use Qiick\Excubia\Enums\FindingStatusEnum;
@@ -74,4 +75,34 @@ it('colours a severity heading only when asked', function () {
 
     expect((new TableReportRenderer(true))->render($report))->toContain("\033[31mCritical\033[0m")
         ->and((new TableReportRenderer(false))->render($report))->not->toContain("\033[");
+});
+
+it('separates the comparison line and keeps issues after a passed check in both text formats', function () {
+    $report = new HealthReportData(
+        checkResults: [
+            CheckResultData::fromFindings('composer-advisories', 'Known vulnerabilities', [
+                new FindingData('composer-advisories', SeverityEnum::High, FindingStatusEnum::Pass, 'vendor/supported', 'No advisory.', '', null),
+                new FindingData('composer-advisories', SeverityEnum::High, FindingStatusEnum::Warn, 'vendor/outdated', 'Advisory found.', 'Upgrade.', null),
+            ]),
+            CheckResultData::fromFindings('composer-stale', 'Stale packages', [
+                new FindingData('composer-stale', SeverityEnum::Medium, FindingStatusEnum::Warn, 'vendor/stale', 'Package is stale.', 'Replace it.', null),
+            ]),
+        ],
+        upgradeSteps: [],
+        comparison: new ReportComparisonData(false, 'revision', 14, null),
+    );
+
+    expect((new MarkdownReportRenderer)->render($report))->toBe(
+        "# Excubia\n\n0 critical · 1 high · 1 medium · 0 low\n\n"
+        ."includeDev=false · Collector revision revision · Next Laravel major 14 · Oldest Packagist fetch unavailable\n\n"
+        ."## High\n\n- **vendor/outdated** — Advisory found.\n  - Upgrade.\n\n"
+        ."## Medium\n\n- **vendor/stale** — Package is stale.\n  - Replace it.\n\n"
+        ."## Upgrade plan\n\nNone.\n",
+    )->and((new TableReportRenderer)->render($report))->toBe(
+        "0 critical · 1 high · 1 medium · 0 low\n\n"
+        ."includeDev=false · Collector revision revision · Next Laravel major 14 · Oldest Packagist fetch unavailable\n\n"
+        ."High\n\nvendor/outdated\n  Advisory found.\n  Upgrade.\n\n"
+        ."Medium\n\nvendor/stale\n  Package is stale.\n  Replace it.\n\n"
+        ."Upgrade plan\nNone.\n",
+    );
 });

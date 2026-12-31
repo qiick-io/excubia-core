@@ -53,7 +53,7 @@ describe('size', function () {
             'sizeMb' => 512.0,
             'largestTables' => [
                 ['table' => 'activity_log', 'sizeMb' => 300.0],
-                ['table' => str_repeat('t', DatabaseStatisticsService::TABLE_NAME_MAX_LENGTH), 'sizeMb' => 100.0],
+                ['table' => str_repeat('t', 64), 'sizeMb' => 100.0],
                 ['table' => 'users', 'sizeMb' => 1.5],
             ],
         ])
@@ -72,7 +72,8 @@ describe('size', function () {
 
         expect((new DatabaseStatisticsService)->size('pgsql', $database))->toBe(['sizeMb' => 8.0, 'largestTables' => [['table' => 'orders', 'sizeMb' => 4.0]]])
             ->and($database->queries[1])->toContain("n.nspname not in ('pg_catalog', 'information_schema')")
-            ->and($database->queries[1])->toContain("c.relkind in ('r', 'p')");
+            ->and($database->queries[1])->toContain("c.relkind in ('r', 'p')")
+            ->and($database->queries[1])->toEndWith('order by size_bytes desc limit 5');
     });
 
     it('keeps the total when the table list cannot be read, and is null when the total cannot', function () {

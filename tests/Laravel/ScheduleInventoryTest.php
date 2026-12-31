@@ -166,3 +166,8 @@ it('names a task the same way in the inventory and in the runtime aggregates', f
         ->and(ScheduledTaskIdentityService::id('artisan backup:run', '* * * * *'))->toBe(hash('sha256', "artisan backup:run\0* * * * *"))
         ->and(ScheduledTaskIdentityService::id('artisan backup:run', '* * * * *'))->toMatch('/^[0-9a-f]{64}$/');
 });
+
+it('keeps files in the project root relative in task labels', function () {
+    expect(ScheduledTaskIdentityService::relative('Run /srv/app/backup.php', '/srv/app'))
+        ->toBe('Run backup.php');
+});

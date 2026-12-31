@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Qiick\Excubia\Data\ExcubiaConfigurationData;
+use Qiick\Excubia\Data\ProjectSnapshotData;
 use Qiick\Excubia\Exceptions\InvalidConfigurationException;
 use Qiick\Excubia\Exceptions\LockfileNotFoundException;
 use Qiick\Excubia\Services\ProjectSnapshotService;
@@ -157,4 +158,42 @@ it('falls through to the lock platform when composer.json has no php constraint'
     $snapshot = (new ProjectSnapshotService)->snapshot($root, ExcubiaConfigurationData::defaults());
 
     expect($snapshot->phpVersion)->toBe('8.2.26.0');
+});
+
+it('does not imply a JavaScript lockfile when a snapshot omits the lockfile flag', function () {
+    $snapshot = new ProjectSnapshotData('8.4', 'v13.0.0', [], [], '22');
+
+    expect($snapshot->hasNpmLockfile)->toBeFalse()
+        ->and($snapshot->javascriptLockfileName())->toBeNull()
+        ->and($snapshot->nextLaravelMajor())->toBe(14);
+});
+
+it('uses a development Laravel version only when no production version is locked', function () {
+    $project = temporaryProject([
+        'composer.lock' => '{"packages":[],"packages-dev":[{"name":"laravel/framework","version":"v13.0.0"}]}',
+    ]);
+    $service = new ProjectSnapshotService;
+
+    expect($service->snapshot($project, ExcubiaConfigurationData::defaults())->laravelFrameworkVersion)->toBe('v13.0.0');
+});
+
+it('reads top-level config files in name order and skips a directory with a PHP extension', function () {
+    $project = temporaryProject([
+        'composer.lock' => '{"packages":[]}',
+        'config/zulu.php' => "<?php return env('SHARED_VALUE');",
+        'config/ignored.php/nested.php' => "<?php return env('NESTED_VALUE');",
+        'config/alpha.php' => "<?php return env('SHARED_VALUE');",
+    ]);
+    $snapshot = (new ProjectSnapshotService)->snapshot($project, ExcubiaConfigurationData::defaults());
+
+    expect($snapshot->environmentKeys?->configKeys)->toBe(['SHARED_VALUE' => ['config/alpha.php', 'config/zulu.php']]);
+});
+
+it('uses the package manager case-insensitively when selecting a lockfile', function () {
+    $project = temporaryProject([
+        'package-lock.json' => '{}',
+        'yarn.lock' => '',
+    ]);
+
+    expect((new ProjectSnapshotService)->javascriptLockfile($project, ['packageManager' => 'YARN@1.22']))->toBe('yarn.lock');
 });

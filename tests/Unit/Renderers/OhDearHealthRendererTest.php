@@ -70,10 +70,10 @@ it('maps pass, warn, fail and skipped to the Oh Dear statuses', function () use 
         ->and($payload['checkResults'][3]['notificationMessage'])->toBe('Skipped: the check does not apply to this project.');
 });
 
-it('names the skip reason and caps the listed subjects', function () use ($finishedAt) {
+it('names the skip reason and caps the listed subjects', function (int $problemCount, string $suffix) use ($finishedAt) {
     $findings = [];
 
-    foreach (range(1, 7) as $number) {
+    foreach (range(1, $problemCount) as $number) {
         $findings[] = healthFinding('composer-abandoned', FindingStatusEnum::Warn, SeverityEnum::Medium, 'vendor/package-'.$number);
     }
 
@@ -85,10 +85,13 @@ it('names the skip reason and caps the listed subjects', function () use ($finis
 
     $checkResults = ohDearPayload((new OhDearHealthRenderer($finishedAt))->render($report))['checkResults'];
 
-    expect($checkResults[0]['notificationMessage'])->toEndWith('vendor/package-5 and 2 more.')
+    expect($checkResults[0]['notificationMessage'])->toEndWith($suffix)
         ->and($checkResults[1]['notificationMessage'])->toBe('Skipped: a data source did not respond.')
         ->and($checkResults[2]['notificationMessage'])->toBe('Skipped: no cached data for an offline run.');
-});
+})->with([
+    'one hidden subject' => [6, 'vendor/package-5 and 1 more.'],
+    'two hidden subjects' => [7, 'vendor/package-5 and 2 more.'],
+]);
 
 it('never copies finding text, so paths and hostnames stay out', function () use ($finishedAt) {
     $report = new HealthReportData([
@@ -115,3 +118,21 @@ it('renders a crashed run and a missing result as one entry', function (string $
     'crashed' => ['renderCrashed', 'crashed'],
     'not run yet' => ['renderNotRunYet', 'skipped'],
 ]);
+
+it('counts all problems and lists each affected subject once', function () use ($finishedAt) {
+    $report = new HealthReportData([
+        CheckResultData::fromFindings('composer-advisories', 'Advisories – example', [
+            healthFinding('composer-advisories', FindingStatusEnum::Pass, SeverityEnum::Info, 'example/passed'),
+            healthFinding('composer-advisories', FindingStatusEnum::Warn, SeverityEnum::Medium, 'example/package'),
+            healthFinding('composer-advisories', FindingStatusEnum::Fail, SeverityEnum::High, 'example/package'),
+            healthFinding('composer-advisories', FindingStatusEnum::Warn, SeverityEnum::Low, 'example/other'),
+        ]),
+    ], []);
+    $json = (new OhDearHealthRenderer($finishedAt))->render($report);
+    $result = ohDearPayload($json)['checkResults'][0];
+
+    expect($result['notificationMessage'])->toBe('3 findings (highest severity: high): example/package, example/other.')
+        ->and($result['shortSummary'])->toBe('3 findings')
+        ->and($result['meta'])->toBe(['findingCount' => 3, 'highestSeverity' => 'high'])
+        ->and($json)->toContain('Advisories – example', 'example/package');
+});

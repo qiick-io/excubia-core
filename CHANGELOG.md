@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-rc.8] - 2026-12-31
+
+### Security
+
+- **Exception privacy (#366).** Mask absolute filesystem paths in `file:` URLs, including URLs that start with an encoded path separator, and standalone absolute paths in exception messages before they are buffered or sent. Keep project paths relative to the project root and reduce paths outside the project to their file names.
+
+### Upgrade notes
+
+- Run `composer update qiick/excubia-core` for an existing `^1.0@rc` install. See the [rc.7 to rc.8 upgrade guide](UPGRADING.md#100-rc7-to-100-rc8).
+
 ## [1.0.0-rc.7] - 2026-12-30
 
 ### Changed
@@ -291,7 +301,8 @@ First beta of 1.0. Every 1.0 feature is in, and the public contracts listed in [
 
 - Initial `qiick/excubia-core` release: standalone `vendor/bin/excubia check` CLI, optional Artisan alias `excubia:check`, nine health checks, `table` / `json` / `markdown` formats, `excubia.json` config, and local response cache.
 
-[Unreleased]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.7...HEAD
+[Unreleased]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.8...HEAD
+[1.0.0-rc.8]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.7...v1.0.0-rc.8
 [1.0.0-rc.7]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.6...v1.0.0-rc.7
 [1.0.0-rc.6]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.5...v1.0.0-rc.6
 [1.0.0-rc.5]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.4...v1.0.0-rc.5

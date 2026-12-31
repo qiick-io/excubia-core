@@ -6,6 +6,7 @@ use Qiick\Excubia\Exceptions\DataSourceUnavailableException;
 use Qiick\Excubia\Services\EndOfLifeApiService;
 use Qiick\Excubia\Services\GitHubRepositoryApiService;
 use Qiick\Excubia\Services\NotifyingHttpClientService;
+use Qiick\Excubia\Services\NpmRegistryService;
 use Qiick\Excubia\Services\OsvApiService;
 use Qiick\Excubia\Services\PackagistApiService;
 use Qiick\Excubia\Services\ResponseCacheService;
@@ -185,14 +186,11 @@ it('keeps the http status when a response is not successful', function () {
         new MockResponse('{"message":"Unauthenticated."}', ['http_code' => 401]),
     ]));
 
-    try {
-        $client->postJson('https://excubia.example.test/api/reports', ['protocolVersion' => 1]);
-        $status = null;
-    } catch (DataSourceUnavailableException $exception) {
-        $status = $exception->httpStatus;
-    }
-
-    expect($status)->toBe(401);
+    expect(fn () => $client->postJson('https://excubia.example.test/api/reports', ['protocolVersion' => 1]))
+        ->toThrow(function (DataSourceUnavailableException $exception): void {
+            expect($exception->httpStatus)->toBe(401)
+                ->and($exception->getCode())->toBe(0);
+        });
 });
 
 it('does not follow redirects when posting, so a 307 cannot resend the payload elsewhere', function () {
@@ -357,7 +355,7 @@ it('returns a 429 with a Retry-After longer than MAX_RETRY_AFTER_SECONDS at once
         ->and(microtime(true) - $startedAt)->toBeLessThan(1.0);
 })->with([
     'delay seconds' => ['60'],
-    'HTTP date' => [gmdate('D, d M Y H:i:s', time() + 120).' GMT'],
+    'HTTP date' => fn (): string => gmdate('D, d M Y H:i:s', time() + 120).' GMT',
 ]);
 
 it('still retries a 429 whose Retry-After fits in the request', function () {
@@ -752,3 +750,115 @@ function stopPhpServer(array $server): void
     fclose($server['pipes'][2]);
     proc_close($server['process']);
 }
+
+it('returns the upstream advisory response and announces a single-attempt post', function () {
+    $url = 'https://example.test/api/advisories';
+    $headers = ['Accept' => 'application/json'];
+    $payload = ['packages' => ['example/package']];
+    $upstream = new FakeHttpClient([$url => ['advisories' => []]]);
+    $notices = [];
+    $client = new NotifyingHttpClientService($upstream, function (string $notice) use (&$notices): void {
+        $notices[] = $notice;
+    });
+
+    expect($client->getJson($url, ['limit' => 5], $headers))->toBe(['advisories' => []])
+        ->and($upstream->lastQuery)->toBe(['limit' => 5])
+        ->and($upstream->lastHeaders)->toBe($headers)
+        ->and($client->postJsonOnce($url, $payload, $headers))->toBe(['advisories' => []])
+        ->and($upstream->postedPayloads)->toBe([$payload])
+        ->and($upstream->lastPostUrl)->toBe($url)
+        ->and($upstream->lastHeaders)->toBe($headers)
+        ->and($notices)->toBe(['GET '.$url, 'POST '.$url])
+        ->and($upstream->calls)->toBe(2);
+});
+
+it('skips malformed lifecycle rows and preserves typed fields in the rows that follow', function () {
+    $url = 'https://endoflife.date/api/nodejs.json';
+    $client = new FakeHttpClient([$url => [
+        'invalid row',
+        ['cycle' => 22],
+        ['cycle' => '24', 'releaseDate' => '2025-05-06', 'eol' => '2028-04-30', 'support' => '2026-10-20'],
+        ['cycle' => '25', 'releaseDate' => false, 'eol' => true, 'support' => 2026, 'lts' => 'yes'],
+        ['cycle' => '26', 'lts' => true],
+    ]]);
+    $service = new EndOfLifeApiService($client, cacheIn(temporaryProject([])));
+    $cycles = $service->cycles('nodejs');
+
+    expect(array_column($cycles, 'cycle'))->toBe(['24', '25', '26'])
+        ->and($cycles[0]->releaseDate)->toBe('2025-05-06')
+        ->and($cycles[0]->securitySupportEndsOn)->toBe('2028-04-30')
+        ->and($cycles[0]->activeSupportEndsOn)->toBe('2026-10-20')
+        ->and($cycles[0]->isLongTermSupport)->toBeFalse()
+        ->and($cycles[1]->releaseDate)->toBeNull()
+        ->and($cycles[1]->securitySupportEndsOn)->toBeNull()
+        ->and($cycles[1]->activeSupportEndsOn)->toBeNull()
+        ->and($cycles[1]->isLongTermSupport)->toBeFalse()
+        ->and($cycles[2]->isLongTermSupport)->toBeTrue()
+        ->and($client->requests)->toBe(['GET '.$url.' []']);
+});
+
+it('falls back to the requested GitHub repository name for partial data without sending an empty token', function (bool $hasEmptyToken) {
+    $previousToken = getenv('GITHUB_TOKEN');
+    $url = 'https://api.github.com/repos/example/package';
+    $client = new FakeHttpClient([$url => ['full_name' => 123, 'pushed_at' => false]]);
+    $service = new GitHubRepositoryApiService($client, cacheIn(temporaryProject([])));
+
+    try {
+        putenv($hasEmptyToken ? 'GITHUB_TOKEN=' : 'GITHUB_TOKEN');
+        $repository = $service->repository('example', 'package');
+
+        expect($repository->fullName)->toBe('example/package')
+            ->and($repository->pushedAt)->toBeNull()
+            ->and($repository->isArchived)->toBeFalse()
+            ->and($client->lastHeaders)->toBe([]);
+    } finally {
+        putenv($previousToken === false ? 'GITHUB_TOKEN' : 'GITHUB_TOKEN='.$previousToken);
+    }
+})->with(['empty token' => true, 'absent token' => false]);
+
+it('keeps Packagist advisory cache keys specific to the requested package list', function () {
+    $endpoint = 'https://packagist.org/api/security-advisories/';
+    $client = new FakeHttpClient([$endpoint => ['advisories' => [
+        'example/broken' => 'invalid group',
+        'example/package' => [
+            ['packageName' => 'example/package'],
+            ['advisoryId' => 'ONE', 'packageName' => 'example/package', 'affectedVersions' => false],
+        ],
+    ]]]);
+    $service = new PackagistApiService($client, cacheIn(temporaryProject([])));
+
+    $first = $service->securityAdvisories(['not-a-composer-package', 'example/package', 'example/package']);
+    $second = $service->securityAdvisories(['example/other']);
+    $repeat = $service->securityAdvisories(['example/package']);
+
+    expect(array_column($first, 'advisoryId'))->toBe(['ONE'])
+        ->and($first[0]->affectedVersions)->toBe('')
+        ->and(array_column($second, 'advisoryId'))->toBe(['ONE'])
+        ->and(array_column($repeat, 'advisoryId'))->toBe(['ONE'])
+        ->and($client->requests)->toBe([
+            'GET '.$endpoint.' {"packages":["example/package"]}',
+            'GET '.$endpoint.' {"packages":["example/other"]}',
+        ]);
+});
+
+it('returns no Packagist advisories when the upstream collection is not a map', function () {
+    $endpoint = 'https://packagist.org/api/security-advisories/';
+    $client = new FakeHttpClient([$endpoint => ['advisories' => 'unavailable']]);
+    $service = new PackagistApiService($client, cacheIn(temporaryProject([])));
+
+    expect($service->securityAdvisories(['example/package']))->toBe([])
+        ->and($client->calls)->toBe(1);
+});
+
+it('accepts npm names of exactly 214 characters and keeps numeric version keys as strings', function () {
+    $name = str_repeat('n', 214);
+    $endpoint = 'https://registry.npmjs.org/'.$name;
+    $client = new FakeHttpClient([$endpoint => ['versions' => [1 => [], '2.0.0' => []], 'dist-tags' => ['latest' => 2]]]);
+    $service = new NpmRegistryService($client, cacheIn(temporaryProject([])));
+    $metadata = $service->metadata($name);
+
+    expect($metadata->versions)->toBe(['1', '2.0.0'])
+        ->and($metadata->latestVersion)->toBeNull()
+        ->and(fn () => $service->metadata($name.'n'))->toThrow(DataSourceUnavailableException::class, 'Package name is not an npm package name.')
+        ->and($client->calls)->toBe(1);
+});

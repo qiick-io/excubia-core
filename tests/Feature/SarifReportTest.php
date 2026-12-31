@@ -222,3 +222,92 @@ it('names the file that declares the node version', function () {
     file_put_contents($project.'/.nvmrc', "20\n");
     expect($service->nodeVersionManifest($project))->toBe('.nvmrc');
 });
+
+it('emits a message without trailing whitespace when the finding has no fix', function () {
+    $finding = new FindingData(
+        'laravel-cache',
+        SeverityEnum::High,
+        FindingStatusEnum::Fail,
+        'cache',
+        'The cache did not respond.',
+        '',
+        null,
+    );
+    $report = new HealthReportData([CheckResultData::fromFindings('laravel-cache', 'Cache', [$finding])], []);
+
+    $result = (new SarifRenderer)->toArray($report)['runs'][0]['results'][0];
+
+    expect($result['message'])->toBe(['text' => 'cache: The cache did not respond.'])
+        ->and($result['locations'][0]['physicalLocation']['artifactLocation']['uri'])->toBe('config/cache.php');
+});
+
+it('points findings to the files where their configuration is managed', function () {
+    $manifests = [
+        'php-eol' => 'composer.json',
+        'laravel-debug-mode' => 'config/app.php',
+        'laravel-production-caches' => 'config/app.php',
+        'laravel-pending-migrations' => 'database/migrations',
+        'laravel-failed-jobs' => 'config/queue.php',
+        'laravel-scheduler-heartbeat' => 'routes/console.php',
+        'laravel-maintenance-mode' => 'config/app.php',
+        'laravel-app-key' => 'config/app.php',
+        'laravel-session-security' => 'config/session.php',
+        'laravel-cors-wildcard' => 'config/cors.php',
+        'laravel-production-drivers' => 'config/app.php',
+        'laravel-log-level' => 'config/logging.php',
+        'laravel-dev-packages' => 'composer.json',
+        'laravel-database' => 'config/database.php',
+        'laravel-cache' => 'config/cache.php',
+        'laravel-storage' => 'storage',
+        'laravel-disk-space' => 'storage',
+        'laravel-queue-backlog' => 'config/queue.php',
+        'env-example-sync' => '.env.example',
+        'laravel-queue-workers' => 'config/queue.php',
+        'laravel-backups' => 'config/backup.php',
+        'laravel-database-connections' => 'config/database.php',
+        'laravel-database-size' => 'config/database.php',
+        'laravel-redis-memory' => 'config/database.php',
+        'php-opcache' => 'composer.json',
+        'php-production-ini' => 'composer.json',
+        'laravel-octane-config' => 'config/octane.php',
+        'laravel-reverb' => 'config/broadcasting.php',
+        'laravel-cashier' => 'config/cashier.php',
+        'laravel-api-tokens' => 'config/auth.php',
+        'npm-advisories' => 'pnpm-lock.yaml',
+        'npm-outdated' => 'pnpm-lock.yaml',
+        'node-eol' => '.node-version',
+        'custom-check' => 'composer.lock',
+    ];
+    $checkResults = [];
+
+    foreach (array_keys($manifests) as $checkId) {
+        $checkResults[] = CheckResultData::fromFindings($checkId, $checkId, [
+            new FindingData($checkId, SeverityEnum::Medium, FindingStatusEnum::Warn, $checkId, 'Review the configuration.', '', null),
+        ]);
+    }
+
+    $report = new HealthReportData($checkResults, [], javascriptLockfile: 'pnpm-lock.yaml');
+    $results = (new SarifRenderer('.node-version'))->toArray($report)['runs'][0]['results'];
+    $renderedManifests = [];
+
+    foreach ($results as $result) {
+        $renderedManifests[$result['ruleId']] = $result['locations'][0]['physicalLocation']['artifactLocation']['uri'];
+    }
+
+    expect($renderedManifests)->toBe($manifests);
+});
+
+it('emits evidence only for valid HTTP or HTTPS URLs with safe display characters', function (?string $evidenceUrl, array $expectedEvidence) {
+    $finding = new FindingData('composer-advisories', SeverityEnum::High, FindingStatusEnum::Fail, 'vendor/package', 'Known vulnerability.', 'Update.', $evidenceUrl);
+    $report = new HealthReportData([CheckResultData::fromFindings('composer-advisories', 'Advisories', [$finding])], []);
+    $result = (new SarifRenderer)->toArray($report)['runs'][0]['results'][0];
+
+    expect($result['properties'])->toBe(['severity' => 'high', 'status' => 'fail', 'subject' => 'vendor/package', ...$expectedEvidence]);
+})->with([
+    'https' => ['https://example.test/advisory', ['evidenceUrl' => 'https://example.test/advisory']],
+    'http' => ['http://example.test/advisory', ['evidenceUrl' => 'http://example.test/advisory']],
+    'different scheme' => ['ftp://example.test/advisory', []],
+    'invalid URL' => ['https://', []],
+    'display punctuation' => ['https://example.test/{sample}', []],
+    'absent' => [null, []],
+]);
