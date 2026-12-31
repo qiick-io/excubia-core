@@ -11,7 +11,6 @@ src/Checks/NpmOutdatedCheck.php	41	46
 src/Checks/PhpOpcacheCheck.php	52	56
 src/Configuration/ExcubiaConfigurationLoader.php	501	672
 src/Console/CheckCommand.php	135	185
-src/Console/ClearCacheCommand.php	17	21
 src/Data/EnvExampleSyncConfigurationData.php	20	95
 src/Data/ExceptionConfigurationData.php	23	27
 src/Data/ExcubiaConfigurationData.php	278	352
@@ -23,7 +22,7 @@ src/Enums/LicenseVerdictEnum.php	0	8
 src/Enums/RuntimeTypeEnum.php	7	40
 src/Enums/SeverityEnum.php	10	12
 src/Laravel/ExceptionCollectorService.php	76	95
-src/Laravel/ExceptionPayloadService.php	278	368
+src/Laravel/ExceptionPayloadService.php	279	369
 src/Laravel/ExcubiaCheckCommand.php	26	50
 src/Laravel/ExcubiaPushCommand.php	11	12
 src/Laravel/ExcubiaPushRuntimeCommand.php	143	156
@@ -49,7 +48,6 @@ src/Services/DatabaseStatisticsService.php	88	105
 src/Services/DiskSpaceService.php	17	28
 src/Services/EndOfLifeApiService.php	29	35
 src/Services/HealthCheckRunnerService.php	62	71
-src/Services/HealthResultStoreService.php	40	47
 src/Services/HealthSampleService.php	44	48
 src/Services/OsvApiService.php	54	61
 src/Services/PackagistApiService.php	93	107
@@ -57,10 +55,9 @@ src/Services/PhpRuntimeService.php	72	88
 src/Services/ProjectSnapshotService.php	236	332
 src/Services/ReleaseService.php	160	182
 src/Services/ReportPushService.php	144	160
-src/Services/ResponseCacheService.php	274	545
+src/Services/ResponseCacheService.php	290	549
 src/Services/RuntimeBufferService.php	368	585
 src/Services/ServerMetricsService.php	70	78
 src/Services/ServerResourcesService.php	188	228
 src/Services/SpdxExpressionService.php	102	162
 src/Services/SymfonyHttpClientService.php	263	383
-src/Services/UpgradePlanService.php	193	209

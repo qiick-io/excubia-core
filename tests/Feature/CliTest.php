@@ -227,6 +227,22 @@ it('clears the cache selected by an explicit config in the working project', fun
     }
 })->with(['omitted path' => [null], 'empty path' => ['']]);
 
+it('reports when cache clear cannot resolve the working directory', function (?string $argument) {
+    $project = temporaryProject([]);
+    $originalDirectory = getcwd();
+    $tester = new CommandTester(new ClearCacheCommand);
+
+    try {
+        chdir($project);
+        rmdir($project);
+
+        expect($tester->execute($argument === null ? [] : ['path' => $argument], ['capture_stderr_separately' => true]))->toBe(2)
+            ->and($tester->getErrorOutput())->toBe("The working directory could not be read.\n");
+    } finally {
+        chdir($originalDirectory);
+    }
+})->with(['omitted path' => [null], 'empty path' => ['']]);
+
 it('reports an invalid cache-clear config on the available output stream', function (bool $hasSeparateOutput) {
     $project = temporaryProject([
         'broken.json' => '{"cache":{"ttlHours":-1}}',

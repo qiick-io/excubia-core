@@ -37,6 +37,10 @@ final class HealthStoreRecordingStreamWrapper
 {
     public static string $root = '';
 
+    public static bool $isWriteBlocked = false;
+
+    public static bool $isDirectoryCreatedByAnotherWriter = false;
+
     /** @var list<string> */
     public static array $openedPaths = [];
 
@@ -57,6 +61,11 @@ final class HealthStoreRecordingStreamWrapper
     public function stream_open(string $path, string $mode): bool
     {
         self::$openedPaths[] = $path;
+
+        if (self::$isWriteBlocked) {
+            return false;
+        }
+
         $this->handle = fopen(self::realPath($path), $mode);
 
         return $this->handle !== false;
@@ -83,7 +92,9 @@ final class HealthStoreRecordingStreamWrapper
 
     public function mkdir(string $path, int $mode, int $options): bool
     {
-        return mkdir(self::realPath($path), $mode, ($options & STREAM_MKDIR_RECURSIVE) !== 0);
+        $isCreated = mkdir(self::realPath($path), $mode, ($options & STREAM_MKDIR_RECURSIVE) !== 0);
+
+        return $isCreated && ! self::$isDirectoryCreatedByAnotherWriter;
     }
 
     public function unlink(string $path): bool
@@ -124,20 +135,58 @@ it('replaces the result atomically from a temporary file in the same directory',
     stream_wrapper_register('health-store-recording', HealthStoreRecordingStreamWrapper::class);
 
     try {
-        (new HealthResultStoreService($target))->write('{"finishedAt":1700000000,"checkResults":[]}');
+        $store = new HealthResultStoreService($target);
+        $store->write('{"finishedAt":1700000000,"checkResults":[]}');
+        $store->write('{"finishedAt":1800000000,"checkResults":[]}');
     } finally {
         stream_wrapper_unregister('health-store-recording');
     }
 
-    $temporaryPath = HealthStoreRecordingStreamWrapper::$openedPaths[0] ?? '';
+    [$firstTemporaryPath, $secondTemporaryPath] = HealthStoreRecordingStreamWrapper::$openedPaths;
 
-    // The old result is never opened for writing: readers see the old or the new file, never a partial one.
-    expect(HealthStoreRecordingStreamWrapper::$openedPaths)->toHaveCount(1)
-        ->and($temporaryPath)->not->toBe($target)
-        ->and(dirname($temporaryPath))->toBe(dirname($target))
-        ->and(HealthStoreRecordingStreamWrapper::$renames)->toBe([[$temporaryPath, $target]])
-        ->and(file_get_contents(HealthStoreRecordingStreamWrapper::$root.'/excubia/health.json'))->toBe('{"finishedAt":1700000000,"checkResults":[]}')
+    // Concurrent writers need separate staging files alongside the result for atomic rename.
+    expect(HealthStoreRecordingStreamWrapper::$openedPaths)->toHaveCount(2)
+        ->and($firstTemporaryPath)->toStartWith($target.'.')->toEndWith('.tmp')
+        ->and($secondTemporaryPath)->toStartWith($target.'.')->toEndWith('.tmp')->not->toBe($firstTemporaryPath)
+        ->and(HealthStoreRecordingStreamWrapper::$renames)->toBe([[$firstTemporaryPath, $target], [$secondTemporaryPath, $target]])
+        ->and(file_get_contents(HealthStoreRecordingStreamWrapper::$root.'/excubia/health.json'))->toBe('{"finishedAt":1800000000,"checkResults":[]}')
         ->and(glob(HealthStoreRecordingStreamWrapper::$root.'/excubia/*'))->toBe([HealthStoreRecordingStreamWrapper::$root.'/excubia/health.json']);
+});
+
+it('stores the result when another writer creates its directory first', function () {
+    $payload = '{"finishedAt":1700000000,"checkResults":[]}';
+    HealthStoreRecordingStreamWrapper::$root = temporaryProject([]);
+    HealthStoreRecordingStreamWrapper::$isDirectoryCreatedByAnotherWriter = true;
+    stream_wrapper_register('health-store-recording', HealthStoreRecordingStreamWrapper::class);
+
+    try {
+        (new HealthResultStoreService('health-store-recording:///excubia/health.json'))->write($payload);
+    } finally {
+        stream_wrapper_unregister('health-store-recording');
+        HealthStoreRecordingStreamWrapper::$isDirectoryCreatedByAnotherWriter = false;
+    }
+
+    expect(file_get_contents(HealthStoreRecordingStreamWrapper::$root.'/excubia/health.json'))->toBe($payload);
+});
+
+it('keeps the previous result when opening the staging file fails', function () {
+    $previousPayload = '{"finishedAt":1600000000,"checkResults":[]}';
+    HealthStoreRecordingStreamWrapper::$root = temporaryProject(['excubia/health.json' => $previousPayload]);
+    HealthStoreRecordingStreamWrapper::$renames = [];
+    HealthStoreRecordingStreamWrapper::$isWriteBlocked = true;
+    stream_wrapper_register('health-store-recording', HealthStoreRecordingStreamWrapper::class);
+
+    try {
+        $store = new HealthResultStoreService('health-store-recording:///excubia/health.json');
+
+        expect(fn () => withoutHealthStoreWarnings(fn () => $store->write('{"finishedAt":1700000000,"checkResults":[]}')))
+            ->toThrow(InvalidConfigurationException::class, 'The health result could not be stored.')
+            ->and(HealthStoreRecordingStreamWrapper::$renames)->toBe([])
+            ->and(file_get_contents(HealthStoreRecordingStreamWrapper::$root.'/excubia/health.json'))->toBe($previousPayload);
+    } finally {
+        stream_wrapper_unregister('health-store-recording');
+        HealthStoreRecordingStreamWrapper::$isWriteBlocked = false;
+    }
 });
 
 it('creates missing parent directories with group write access', function () {
