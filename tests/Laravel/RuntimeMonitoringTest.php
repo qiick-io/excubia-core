@@ -387,6 +387,15 @@ it('masks inline numeric, hex and dollar-quoted literals', function (string $sql
     'hex' => ["select * from tokens where token = 0x5f3a9c or hash = X'0aFF' or hash = x''", 'select * from tokens where token = ? or hash = ? or hash = ?'],
     'dollar-quoted' => ['select * from notes where note = $$secret$$ or body = $body$it\'s 42 $1$body$', 'select * from notes where note = ? or body = ?'],
     'placeholders and identifiers' => ['select t1.col_2, "Column 3" from t1 join t2 on t1.id = t2.t1_id where a = $1 and b = ? and c = :name1', 'select t1.col_2, "Column 3" from t1 join t2 on t1.id = t2.t1_id where a = $1 and b = ? and c = :name1'],
+    'line comment at end of input' => ['select 1 -- sample', 'select ? /*…*/'],
+    'open block comment at end of input' => ['select 1 /* sample', 'select ? /*…*/'],
+    'empty quoted identifier' => ['select "" from samples', 'select "" from samples'],
+    'doubled identifier delimiters' => ['select "sample""name", `sample``name`, 1 from samples', 'select "sample""name", `sample``name`, ? from samples'],
+    'open quoted identifier at end of input' => ['select "sample', 'select "sample'],
+    'hex literal at the start' => ["X'abcd'", '?'],
+    'hex literal without digits at end of input' => ['select 0x', 'select ?'],
+    'open hex quote at end of input' => ["select X'abcd", 'select ?'],
+    'backslash without a second character in an open string' => ["select 'sample\\", 'select ?'],
 ]);
 
 it('aggregates processed and failed jobs by class, queue and outcome without the exception message', function () {

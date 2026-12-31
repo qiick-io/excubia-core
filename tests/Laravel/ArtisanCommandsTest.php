@@ -5,6 +5,9 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Artisan;
 use Qiick\Excubia\Console\CheckCommand;
 use Qiick\Excubia\Enums\ReportFormatEnum;
+use Qiick\Excubia\Exceptions\InvalidConfigurationException;
+use Qiick\Excubia\Services\ReleaseService;
+use Qiick\Excubia\Services\ResponseCacheService;
 use Qiick\Excubia\Tests\Support\FakeHttpClient;
 use Symfony\Component\Console\Tester\CommandTester;
 
@@ -24,6 +27,25 @@ function cachedOutdatedProject(): string
         'https://endoflife.date/api/php.json' => phpCyclesWithRunningPhpEnded(),
     ])));
     $seed->execute(['path' => $project, '--only' => 'php-eol', '--fail-on' => 'none', '--no-banner' => true]);
+
+    return $project;
+}
+
+/**
+ * Artisan reports the running PHP version even with an empty manifest.
+ * Seed its data source locally so push can scan without an HTTP request.
+ *
+ * @param  list<array{name: string, version: string, 'notification-url': string}>  $packages
+ */
+function cachedArtisanPushProject(array $packages = []): string
+{
+    $project = temporaryProject([
+        'composer.json' => '{}',
+        'composer.lock' => json_encode(['packages' => $packages, 'packages-dev' => []], JSON_THROW_ON_ERROR),
+        'excubia.json' => '{"cache":{"directory":"cache"}}',
+    ]);
+    $cache = new ResponseCacheService($project.'/cache', 24, false, false);
+    $cache->remember('https://endoflife.date/api/php.json', static fn (): array => []);
 
     return $project;
 }
@@ -106,23 +128,69 @@ it('exits 2 when the application has no composer.lock', function () {
         ->assertExitCode(2);
 });
 
-it('exits 2 from excubia:push when no excubia-app is configured', function () {
-    putenv('EXCUBIA_APP_URL');
-    putenv('EXCUBIA_APP_TOKEN');
-    // No locked packages and no PHP constraint, so the scan makes no request.
-    $this->app->setBasePath(temporaryProject([
+it('uses the explicit push configuration and treats an empty config option as omitted', function () {
+    $project = temporaryProject([
         'composer.json' => '{}',
         'composer.lock' => '{"packages": [], "packages-dev": []}',
-    ]));
+        'excubia.json' => '{',
+        'custom.json' => '{',
+    ]);
+    $this->app->setBasePath($project);
 
-    $this->artisan('excubia:push')
-        ->expectsOutputToContain('No excubia-app URL')
+    $this->artisan('excubia:push', ['--config' => $project.'/custom.json'])
+        ->expectsOutputToContain('custom.json] is not valid JSON.')
         ->assertExitCode(2);
 
-    $this->artisan('excubia:push', ['--deploy' => true])
-        ->expectsOutputToContain('No excubia-app URL')
+    $this->artisan('excubia:push', ['--config' => ''])
+        ->expectsOutputToContain('excubia.json] is not valid JSON.')
         ->assertExitCode(2);
 });
+
+it('rejects a non-string config option when push is called from PHP', function () {
+    expect(fn () => Artisan::call('excubia:push', ['--config' => 42]))
+        ->toThrow(InvalidConfigurationException::class, '--config must be a string.');
+});
+
+it('exits 2 without a push destination and reports a missing release only for a deploy', function () {
+    $this->app->setBasePath(cachedArtisanPushProject());
+    $variables = ['EXCUBIA_APP_URL', 'EXCUBIA_APP_TOKEN', 'EXCUBIA_RELEASE', ...ReleaseService::PLATFORM_VARIABLES];
+    $originalValues = [];
+
+    foreach ($variables as $variable) {
+        $originalValues[$variable] = getenv($variable);
+        putenv($variable);
+    }
+
+    try {
+        $this->artisan('excubia:push')
+            ->expectsOutputToContain('No excubia-app URL')
+            ->doesntExpectOutputToContain('No release identifier was found')
+            ->assertExitCode(2);
+        $this->artisan('excubia:push', ['--deploy' => true])
+            ->expectsOutputToContain('No release identifier was found')
+            ->expectsOutputToContain('No excubia-app URL')
+            ->assertExitCode(2);
+    } finally {
+        foreach ($originalValues as $variable => $value) {
+            putenv($value === false ? $variable : $variable.'='.$value);
+        }
+    }
+});
+
+it('stops a strict Artisan push when a data source is unavailable', function (bool|int $strictOption) {
+    // Packagist rejects a package name without a vendor before making any request.
+    $this->app->setBasePath(cachedArtisanPushProject([
+        ['name' => 'missing-vendor', 'version' => '1.0.0', 'notification-url' => 'https://packagist.org/downloads/'],
+    ]));
+
+    $this->artisan('excubia:push', ['--strict' => $strictOption])
+        ->expectsOutputToContain('--strict: checks were skipped because a data source failed:')
+        ->expectsOutputToContain('The report was not sent.')
+        ->assertExitCode(3);
+})->with([
+    'console flag' => [true],
+    'truthy option passed from PHP' => [1],
+]);
 
 it('puts the Laravel environment in the excubia:check report and omits one that is not a short name', function () {
     $this->app->setBasePath(cachedOutdatedProject());
