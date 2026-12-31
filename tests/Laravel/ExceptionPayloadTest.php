@@ -94,6 +94,8 @@ it('masks a corpus of real-looking messages so no secret survives', function (st
     'unterminated quoted value' => ["Bad config passphrase='half-written-secret", ['half-written-secret'], ["passphrase='[masked]"]],
     'secret path segment in a URL' => ['cURL error 22 for https://hooks.example.test/services/TABCDEFG/BHIJKLMN/abcdefghijklmnopqrstuvwx', ['abcdefghijklmnopqrstuvwx', 'hooks.example.test'], ['https://[host]/services/TABCDEFG/BHIJKLMN/[masked]']],
     'pw key' => ['Login failed: pw=swordfish', ['swordfish'], ['pw=[masked]']],
+    'pw inside ordinary words stays' => ['Timer stopwatch=3 moved upward: 5', [], ['stopwatch=3', 'upward: 5']],
+    'secret path segment with dashes and underscores' => ['cURL error 22 for https://hooks.example.test/bot/abcd_efgh-ijkl_mnop-qrst/send', ['abcd_efgh-ijkl_mnop-qrst'], ['https://[host]/bot/[masked]/send']],
     'short key names' => ['SMTP auth failed: pass=hunter2, cookie: laravel_session=abc-session', ['hunter2', 'abc-session'], ['pass=[masked]', 'cookie: [masked]']],
     'absolute paths' => ['file_get_contents(/var/www/shop/storage/app/private/invoice.pdf): Failed to open stream; see /etc/ssl/private/server.key', ['/var/www/shop', '/etc/ssl/private'], ['storage/app/private/invoice.pdf', 'server.key']],
     'PEM private key' => ["login failed\n-----BEGIN RSA PRIVATE KEY-----\nMIIBOgIBAAJBAKj8\n-----END RSA PRIVATE KEY-----", ['BEGIN RSA PRIVATE KEY', 'MIIBOgIBAAJBAKj8'], ['[masked]']],
