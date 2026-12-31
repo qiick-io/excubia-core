@@ -36,6 +36,7 @@ After the beta, every change to the frozen contracts must be backwards compatibl
 | **v1.0.0-rc.6** | #349 telemetry option preflight (`LocalTelemetryService::validateOptions()`), additive | — |
 | **v1.0.0-rc.7** | Security hardening published as GitHub security advisories (push destinations, exception masking, report text), PHP API marked internal, mutation testing in CI | — |
 | **v1.0.0-rc.8** | #366 filesystem paths masked in exception messages | — |
+| **v1.0.0-rc.9** | #370 pre-stable hardening: plain error output, cache index matching without case, SHA-256 index names, two more exception masks; docs on the PHP 8.4 floor | — |
 | v1.0.0 — stable | #88 release checklist: no contract change since the beta, feedback triaged | Stable app |
 | v1.1.0 | Planned, additive: #243 sampled request traces (`trace`), #244 log entries (`logEntry`), #245 pseudonymous user counts (`users`), and opt-in personal data levels. Design (draft): [`docs/design/1.1-traces-logs-users.md`](design/1.1-traces-logs-users.md) | Traces viewer, log entries viewer, affected users (excubia-app#230, #231, #232) |
 
