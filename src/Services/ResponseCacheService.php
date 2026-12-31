@@ -37,8 +37,8 @@ final class ResponseCacheService
     public function __construct(
         private readonly ?string $directory,
         private readonly int $ttlHours,
-        private readonly bool $isOffline,
-        private readonly bool $isBypassed,
+        private readonly bool $isOffline = false,
+        private readonly bool $isBypassed = false,
         private readonly ?string $temporaryDirectory = null,
     ) {}
 
