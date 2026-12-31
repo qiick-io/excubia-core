@@ -77,6 +77,9 @@ final readonly class ExcubiaConfigurationData
      */
     public const INTERVAL_MINUTES = [1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30];
 
+    /** Thirty days: an older data-source answer, such as an advisory list, is too stale to report on. */
+    private const MAXIMUM_CACHE_TTL_HOURS = 720;
+
     /** @internal */
     private const PACKAGE_PATTERN_SYNTAX = '#^[A-Za-z0-9@/._~*?-]+$#';
 
@@ -205,6 +208,10 @@ final readonly class ExcubiaConfigurationData
 
         if ($this->cacheTtlHours < 0) {
             throw new InvalidConfigurationException('cache ttlHours must be zero or greater.');
+        }
+
+        if ($this->cacheTtlHours > self::MAXIMUM_CACHE_TTL_HOURS) {
+            throw new InvalidConfigurationException('cache ttlHours must be at most '.self::MAXIMUM_CACHE_TTL_HOURS.' (30 days).');
         }
 
         if (preg_match('#^[A-Za-z0-9._~-]+(/[A-Za-z0-9._~-]+)*$#', $this->healthEndpointPath) !== 1) {

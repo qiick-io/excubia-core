@@ -2,6 +2,12 @@
 
 See the [general 1.0 upgrade guide](docs/guides/upgrading.md) when moving from 0.x. The [changelog](CHANGELOG.md) records changes in earlier pre-releases.
 
+## Unreleased
+
+### Configuration
+
+- `cache.ttlHours` in `excubia.json` now accepts at most `720` (30 days). A larger value is a configuration error (exit code `2`). Configs above 720 must lower the value; the default of `24` is unchanged. See the [configuration reference](docs/guides/configuration.md#response-cache).
+
 ## 1.0.0-rc.8 to 1.0.0-rc.9
 
 With the package already constrained to `^1.0@rc`, run `composer update qiick/excubia-core`. This upgrade requires no database migration or configuration changes. The report, configuration, push, runtime and exception schemas retain their versions.
