@@ -60,6 +60,25 @@ it('rejects an unknown key', function () {
         ->toThrow(InvalidConfigurationException::class, 'Unknown excubia.json key [telemetry].');
 });
 
+it('accepts a cache lifetime of up to 30 days and keeps the 24-hour default', function () {
+    $configuration = (new ExcubiaConfigurationLoader)->load(null, temporaryProject([
+        'excubia.json' => '{"cache": {"ttlHours": 720}}',
+    ]));
+
+    expect($configuration->cacheTtlHours)->toBe(720)
+        ->and((new ExcubiaConfigurationLoader)->load(null, temporaryProject(['excubia.json' => '{}']))->cacheTtlHours)->toBe(24)
+        ->and(ExcubiaConfigurationData::defaults()->cacheTtlHours)->toBe(24);
+});
+
+it('rejects a cache lifetime longer than 30 days', function () {
+    $root = temporaryProject([
+        'excubia.json' => '{"cache": {"ttlHours": 721}}',
+    ]);
+
+    expect(fn () => (new ExcubiaConfigurationLoader)->load(null, $root))
+        ->toThrow(InvalidConfigurationException::class, 'cache ttlHours must be at most 720 (30 days).');
+});
+
 it('loads the posture thresholds and defaults them to 30 minutes and 24 hours', function () {
     $root = temporaryProject([
         'excubia.json' => '{"checks": {"laravel-scheduler-heartbeat": {"staleAfterMinutes": 30}, "laravel-failed-jobs": {"highSeverityAfterHours": 6}}}',

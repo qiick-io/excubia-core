@@ -98,7 +98,7 @@
         "excubia.schema.json": {
             "$id": "https://raw.githubusercontent.com/qiick-io/excubia-core/main/excubia.schema.json",
             "x-excubia-version": 1,
-            "sha256": "05100fa5bd2fc58863e2ad9c726b50dd2daa1ef68ef24688672ed0b784bf8f73"
+            "sha256": "3cd9c1c650667fca9ea7e1c34ab0f690f4e5200c45de95424742b8e8e74f0163"
         }
     },
     "checkIds": [

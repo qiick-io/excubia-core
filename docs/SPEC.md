@@ -199,6 +199,8 @@ Optional top-level `"strict": true` is the same as `--strict` (section 4); defau
 
 Optional `"privacy": { "skipPackages": ["acme/*", "@acme/*"] }` (#108): package name globs (`*` any characters including `/`, `?` exactly one, case-insensitive, whole name; no other glob syntax) that are never sent to a public data source, on top of the packages the lockfile already marks private (section 7). Default `[]`.
 
+`cache.ttlHours` is an integer from 0 to 720 (30 days), default 24; a larger value is a config error (exit 2).
+
 Rules: every `ignore` entry needs a `reason`; an expired `until` makes the finding active again and prints a warning. Unknown keys are a config error (exit 2).
 
 ## 6. Supported versions
