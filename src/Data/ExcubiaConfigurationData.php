@@ -77,7 +77,11 @@ final readonly class ExcubiaConfigurationData
      */
     public const INTERVAL_MINUTES = [1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30];
 
-    /** Thirty days: an older data-source answer, such as an advisory list, is too stale to report on. */
+    /**
+     * Thirty days: an older data-source answer, such as an advisory list, is too stale to report on.
+     *
+     * @internal
+     */
     private const MAXIMUM_CACHE_TTL_HOURS = 720;
 
     /** @internal */
