@@ -2,6 +2,14 @@
 
 See the [general 1.0 upgrade guide](docs/guides/upgrading.md) when moving from 0.x. The [changelog](CHANGELOG.md) records changes in earlier pre-releases.
 
+## 1.0.0-rc.7 to 1.0.0-rc.8
+
+With the package already constrained to `^1.0@rc`, run `composer update qiick/excubia-core`. This upgrade requires no database migration or configuration changes. The report, configuration, push, runtime and exception schemas retain their versions.
+
+### Security and privacy (#366)
+
+Exception payloads now mask `file:` URLs and standalone absolute paths in exception messages before they are written to the local buffer or pushed to your `excubia-app`, using the same rules as other path masking in those messages. Paths under the project root stay relative; paths outside the project are reduced to their file names. Whitespace still delimits paths in free-form text, so paths that contain spaces may be only partially masked. Update saved searches or dashboards that matched the previous message text. See the [privacy guide](docs/guides/privacy.md#exception-capture) for the full masking table.
+
 ## 1.0.0-rc.6 to 1.0.0-rc.7
 
 With the package already constrained to `^1.0@rc`, run `composer update qiick/excubia-core`. This upgrade requires no database migration. The report, configuration, push, runtime and exception schemas retain their versions.
