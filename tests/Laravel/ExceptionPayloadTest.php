@@ -92,6 +92,8 @@ it('masks a corpus of real-looking messages so no secret survives', function (st
     'PHP array dump' => ["Login failed for ['password' => 'hunter2', 'token' => \"tok-123\"]", ['hunter2', 'tok-123'], ["'password' => '[masked]'", "'token' => \"[masked]\""]],
     'quoted value with spaces' => ['Vault rejected secret="correct horse battery" and password: \'two words\'', ['correct', 'horse', 'battery', 'two words'], ['secret="[masked]"', "password: '[masked]'"]],
     'unterminated quoted value' => ["Bad config passphrase='half-written-secret", ['half-written-secret'], ["passphrase='[masked]"]],
+    'secret path segment in a URL' => ['cURL error 22 for https://hooks.example.test/services/TABCDEFG/BHIJKLMN/abcdefghijklmnopqrstuvwx', ['abcdefghijklmnopqrstuvwx', 'hooks.example.test'], ['https://[host]/services/TABCDEFG/BHIJKLMN/[masked]']],
+    'pw key' => ['Login failed: pw=swordfish', ['swordfish'], ['pw=[masked]']],
     'short key names' => ['SMTP auth failed: pass=hunter2, cookie: laravel_session=abc-session', ['hunter2', 'abc-session'], ['pass=[masked]', 'cookie: [masked]']],
     'absolute paths' => ['file_get_contents(/var/www/shop/storage/app/private/invoice.pdf): Failed to open stream; see /etc/ssl/private/server.key', ['/var/www/shop', '/etc/ssl/private'], ['storage/app/private/invoice.pdf', 'server.key']],
     'PEM private key' => ["login failed\n-----BEGIN RSA PRIVATE KEY-----\nMIIBOgIBAAJBAKj8\n-----END RSA PRIVATE KEY-----", ['BEGIN RSA PRIVATE KEY', 'MIIBOgIBAAJBAKj8'], ['[masked]']],

@@ -247,6 +247,19 @@ it('reports an invalid cache-clear config on the available output stream', funct
     }
 })->with(['separate stderr' => true, 'single stream' => false]);
 
+it('writes config text in error messages as plain text', function (bool $isDecorated) {
+    $project = temporaryProject([
+        'excubia.json' => json_encode(['<bg=red>tag</> '."\u{1b}[31mred\u{1b}]8;;https://example.test\u{7}link" => true]),
+    ]);
+    $tester = new CommandTester(new ClearCacheCommand);
+    $exitCode = $tester->execute(['path' => $project], ['decorated' => $isDecorated, 'capture_stderr_separately' => true]);
+
+    expect($exitCode)->toBe(2)
+        ->and($tester->getErrorOutput())->toContain('<bg=red>tag</>')
+        ->and($tester->getErrorOutput())->not->toContain("\u{1b}")
+        ->and($tester->getErrorOutput())->not->toContain("\u{7}");
+})->with(['decorated' => true, 'plain' => false]);
+
 it('names the artisan alias and prints the banner and version', function () {
     expect((new ExcubiaCheckCommand)->getName())->toBe('excubia:check');
 

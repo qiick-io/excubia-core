@@ -385,7 +385,7 @@ final class ResponseCacheService
 
         $offset = 12;
         $length = strlen($contents);
-        $relativePath = str_replace('\\', '/', $relativePath);
+        $relativePath = self::foldIndexName($relativePath);
         $previousName = '';
         // Each entry is 40 bytes of stat data, the object id, then 2 bytes of flags.
         $hashLength = $this->objectIdLength($gitDirectory);
@@ -402,7 +402,7 @@ final class ResponseCacheService
             $flagsValue = is_array($unpackedFlags) ? $unpackedFlags[1] : 0;
             $flags = is_int($flagsValue) ? $flagsValue : 0;
             $nameLength = $flags & 0x0FFF;
-            $nameStart = $offset + 62;
+            $nameStart = $offset + $flagsOffset + 2;
 
             if (($flags & 0x4000) !== 0) {
                 $nameStart += 2;
@@ -441,7 +441,7 @@ final class ResponseCacheService
                 $offset += (8 - (($offset - $entryStart) % 8)) % 8;
             }
 
-            if (str_replace('\\', '/', $name) === $relativePath) {
+            if (self::foldIndexName($name) === $relativePath) {
                 return true;
             }
 
@@ -449,6 +449,26 @@ final class ResponseCacheService
         }
 
         return $this->hasUnsupportedIndexExtension($contents, $offset, $hashLength);
+    }
+
+    /**
+     * Comparable form of an index path. Case-insensitive and
+     * normalisation-insensitive file systems (APFS, NTFS) open `Cache/x.json`
+     * for `cache/x.json`, so names are compared case-folded and in NFC: a
+     * near match counts as tracked, which fails closed.
+     *
+     * @internal
+     */
+    private static function foldIndexName(string $name): string
+    {
+        $name = str_replace('\\', '/', $name);
+
+        if (class_exists(\Normalizer::class)) {
+            $normalised = \Normalizer::normalize($name, \Normalizer::FORM_C);
+            $name = is_string($normalised) ? $normalised : $name;
+        }
+
+        return mb_convert_case($name, MB_CASE_FOLD, 'UTF-8');
     }
 
     /**

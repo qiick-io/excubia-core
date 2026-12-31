@@ -224,7 +224,7 @@ interface HealthCheckContract
 
 ## 4. Dependencies (runtime)
 
-`php ^8.2`, `symfony/console`, `symfony/http-client` (or `guzzlehttp/guzzle`; A2), `composer/semver` (constraint checks). Laravel integration uses only `illuminate/support` + `illuminate/console` as **suggested**, not required. No other runtime deps.
+`php ^8.4`, `symfony/console`, `symfony/http-client` (or `guzzlehttp/guzzle`; A2), `composer/semver` (constraint checks). Laravel integration uses only `illuminate/support` + `illuminate/console` as **suggested**, not required. No other runtime deps.
 
 ## 5. Testing architecture
 

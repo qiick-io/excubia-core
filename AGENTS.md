@@ -191,7 +191,7 @@ Excubia is the open-source (MIT) health check for Laravel apps in the qiick suit
 
 ## Stack
 
-- PHP `^8.2` package floor (installs in Laravel 12–13 apps; Laravel 11 dropped by D19); Pest and CI run on PHP 8.3+.
+- PHP `^8.4` package floor since 1.0.0-rc.3 (#293; installs in Laravel 12–13 apps; Laravel 11 dropped by D19); Pest and CI run on PHP 8.4 and 8.5.
 - `symfony/console`, `symfony/http-client`, `composer/semver`. No Guzzle, no Laravel runtime dependency (`illuminate/*` is only suggested).
 - Dev: Pest 4, Pint (pinned `<1.31`), PHPStan / Larastan. No npm, no Vitest, no `php artisan test`.
 
@@ -224,12 +224,12 @@ composer analyse   # PHPStan
 php bin/excubia check --no-banner        # dogfood on this repo
 ```
 
-Run all three before every push. CI (`.github/workflows/ci.yml`) runs PHP 8.3/8.4/8.5 × lowest/stable, Pint, PHPStan, Pest with coverage, a coverage gate (≥ 90 % on `src/Checks` and on all of `src/`) and a dogfood run.
+Run all three before every push. CI (`.github/workflows/ci.yml`) runs PHP 8.4/8.5 × lowest/stable, Pint, PHPStan, Pest with coverage, a coverage gate (≥ 90 % on `src/Checks` and on all of `src/`) and a dogfood run.
 
 ## Excubia package rules
 
 - This is a Composer package, not an app: no models, controllers, policies, jobs or actions. Its roles are `Check`, `Contract`, `Data` (readonly), `Enum`, `Service`, `Parser`, `Renderer`, `Registry`, `Loader`, `Command`, `Exception` (configured in `tests/Arch/naming-architecture.php`; package-only rules in `tests/Arch/PackageArchitectureTest.php`).
-- `declare(strict_types=1);` in every PHP file. The package floor is PHP `^8.2`; Pest runs on PHP 8.3+, there is no PHP 8.2 Pest job.
+- `declare(strict_types=1);` in every PHP file. The package floor is PHP `^8.4`; Pest runs on PHP 8.4 and 8.5.
 - Tests: no real network (fake `HttpClientContract` + recorded responses in `tests/Fixtures/Responses/`).
 - Privacy is a feature: only package names and versions leave the machine toward public data sources. The only other destination is the user's own `excubia-app`, through the opt-in push (`docs/SPEC.md` section 13). Never send file contents, absolute paths, hostnames or `.env` values. No telemetry to qiick or third parties.
 - Report JSON shape (`docs/report-schema.json`), check ids and exit codes are public contracts: change them only when the issue says so, and update schema and README and add a `changelog.d/` fragment together.

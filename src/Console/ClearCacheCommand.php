@@ -11,7 +11,6 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
-use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
@@ -43,22 +42,10 @@ final class ClearCacheCommand extends Command
 
             return 0;
         } catch (InvalidConfigurationException $exception) {
-            $this->writeError($output, $exception->getMessage());
+            CheckCommand::writeError($output, $exception->getMessage());
 
             return $exception->getCode();
         }
-    }
-
-    /** @internal */
-    private function writeError(OutputInterface $output, string $message): void
-    {
-        if ($output instanceof ConsoleOutputInterface) {
-            $output->getErrorOutput()->writeln($message);
-
-            return;
-        }
-
-        $output->writeln($message);
     }
 
     /** @internal */
