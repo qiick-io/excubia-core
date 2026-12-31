@@ -114,7 +114,7 @@ Masking, applied before anything is written to the local buffer, in this order:
 | What | Becomes |
 | --- | --- |
 | Matches of `exceptions.maskPatterns` | `[masked]` |
-| Absolute paths (`/…`, `C:\…`, `\\server\share\…`) | project root removed; other paths reduced to the file name |
+| Absolute paths (`/…`, `C:\…`, `\\server\share\…`) and absolute paths in `file:` URLs (including percent-encoded `/`) | project root removed; other paths reduced to the file name |
 | URL credentials | removed |
 | URL hosts and ports | `[host]` (the scheme and path stay) |
 | URL query strings and fragments | `?[query]` |
