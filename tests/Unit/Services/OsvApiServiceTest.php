@@ -85,7 +85,7 @@ it('treats results that are not a list as no vulnerabilities', function () {
 });
 
 it('reuses a cached batch offline only for the same queries', function () {
-    $directory = sys_get_temp_dir().'/excubia-osv-'.bin2hex(random_bytes(4));
+    $directory = temporaryProject([]).'/cache';
     $online = new OsvApiService(
         new FakeHttpClient([OSV_QUERY_BATCH_URL => ['results' => [['vulns' => [['id' => 'GHSA-cached']]]]]]),
         new ResponseCacheService($directory, 24, false, false),

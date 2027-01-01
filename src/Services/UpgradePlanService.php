@@ -253,10 +253,10 @@ final class UpgradePlanService
             );
         }
 
-        $stalePackages = $this->packagesFor(array_values(array_filter(
+        $stalePackages = $this->packagesFor(array_filter(
             $staleFindings,
             static fn (FindingData $finding): bool => ! in_array($finding->subject, $abandonedPackages, true),
-        )), 'composer');
+        ), 'composer');
 
         if ($stalePackages !== []) {
             $steps[] = $this->plannedStep(
@@ -322,20 +322,20 @@ final class UpgradePlanService
      */
     private function licenseReviewSteps(array $findings): array
     {
-        $deniedPackages = $this->licensePackagesFor(array_values(array_filter(
+        $deniedPackages = $this->licensePackagesFor(array_filter(
             $findings,
             static fn (FindingData $finding): bool => $finding->status === FindingStatusEnum::Fail,
-        )));
+        ));
 
         if ($deniedPackages === []) {
             return [];
         }
 
-        $copyleftPackages = $this->licensePackagesFor(array_values(array_filter(
+        $copyleftPackages = $this->licensePackagesFor(array_filter(
             $findings,
             static fn (FindingData $finding): bool => $finding->status === FindingStatusEnum::Warn
                 && $finding->severity === SeverityEnum::Medium,
-        )));
+        ));
         $message = 'Review dependency licenses: denied for '.$this->packageNames($deniedPackages);
 
         if ($copyleftPackages !== []) {
@@ -353,7 +353,7 @@ final class UpgradePlanService
      * `dependency-licenses` rows carry their ecosystem in `details`; a row
      * without it is a Composer package, the check's first lockfile.
      *
-     * @param  list<FindingData>  $findings
+     * @param  array<int, FindingData>  $findings
      * @return list<UpgradeStepPackageData>
      *
      * @internal
@@ -372,7 +372,7 @@ final class UpgradePlanService
     /**
      * One package per finding subject, first occurrence kept.
      *
-     * @param  list<FindingData>  $findings
+     * @param  array<int, FindingData>  $findings
      * @param  'composer'|'npm'  $ecosystem
      * @return list<UpgradeStepPackageData>
      *
@@ -404,7 +404,7 @@ final class UpgradePlanService
      * Drops a repeated package name, first occurrence kept, as the message
      * names each package once.
      *
-     * @param  list<UpgradeStepPackageData>  $packages
+     * @param  array<int, UpgradeStepPackageData>  $packages
      * @return list<UpgradeStepPackageData>
      *
      * @internal

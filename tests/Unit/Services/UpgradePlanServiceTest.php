@@ -296,10 +296,10 @@ it('builds every kind of step with its target major, packages and versions', fun
         ->and(array_map(static fn (UpgradeStepData $step): UpgradeStepKindEnum => $step->kind, $steps))->toBe(UpgradeStepKindEnum::cases());
 });
 
-it('names each package once and leaves versions null when the finding does not carry them', function () {
-    $steps = (new UpgradePlanService)->plan(new ProjectSnapshotData(null, null, [], [], null), [
+it('keeps the first blocker and uses a generic target without a numeric Laravel version', function (?string $laravelVersion) {
+    $steps = (new UpgradePlanService)->plan(new ProjectSnapshotData(null, $laravelVersion, [], [], null), [
         planFinding('laravel-next-blocker', FindingStatusEnum::Warn, 'No release supports it yet.', 'vendor/blocker'),
-        planFinding('laravel-next-blocker', FindingStatusEnum::Fail, 'No release supports it yet.', 'vendor/blocker'),
+        planFinding('laravel-next-blocker', FindingStatusEnum::Fail, 'No release supports it yet.', 'vendor/blocker', details: ['lockedVersion' => '1.0.0']),
         planFinding('php-eol', FindingStatusEnum::Fail, 'Upgrade PHP.', 'php'),
         planFinding('laravel-eol', FindingStatusEnum::Fail, 'Upgrade Laravel.', 'laravel/framework'),
     ]);
@@ -312,10 +312,29 @@ it('names each package once and leaves versions null when the finding does not c
         ->and($steps[1]->message)->toBe('The next Laravel major is blocked by vendor/blocker; no release supports it yet: watch, replace or fork.')
         ->and($steps[2]->kind)->toBe(UpgradeStepKindEnum::LaravelEol)
         ->and($steps[2]->targetMajor)->toBeNull()
-        ->and($steps[2]->packages)->toEqual([new UpgradeStepPackageData('laravel/framework', 'composer', null, null)]);
+        ->and($steps[2]->packages)->toEqual([new UpgradeStepPackageData('laravel/framework', 'composer', $laravelVersion, null)]);
+})->with(['no version' => [null], 'development branch' => ['dev-main']]);
+
+it('groups advisories by both package name and ecosystem', function () {
+    $snapshot = new ProjectSnapshotData(null, null, [], [], null);
+    $findings = [
+        planFinding('composer-advisories', FindingStatusEnum::Fail, 'Update the Composer package.', 'vendor/client', 'GHSA-a'),
+        planFinding('npm-advisories', FindingStatusEnum::Fail, 'Update the npm package.', 'vendor/client', 'GHSA-b'),
+    ];
+
+    $steps = (new UpgradePlanService)->plan($snapshot, $findings);
+
+    expect($steps)->toHaveCount(2)
+        ->and($steps[0]->kind)->toBe(UpgradeStepKindEnum::ComposerAdvisory)
+        ->and($steps[0]->message)->toBe('Update the Composer package.')
+        ->and($steps[1]->kind)->toBe(UpgradeStepKindEnum::NpmAdvisory)
+        ->and($steps[1]->message)->toBe('Update the npm package.');
 });
 
-function planFinding(string $checkId, FindingStatusEnum $status, string $fixHint, string $subject = 'subject', ?string $advisoryId = null): FindingData
+/**
+ * @param  array<string, string>  $details
+ */
+function planFinding(string $checkId, FindingStatusEnum $status, string $fixHint, string $subject = 'subject', ?string $advisoryId = null, array $details = []): FindingData
 {
     return new FindingData(
         checkId: $checkId,
@@ -326,6 +345,7 @@ function planFinding(string $checkId, FindingStatusEnum $status, string $fixHint
         fixHint: $fixHint,
         evidenceUrl: null,
         advisoryId: $advisoryId,
+        details: $details,
     );
 }
 

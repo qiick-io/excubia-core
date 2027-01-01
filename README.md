@@ -216,7 +216,7 @@ vendor/bin/excubia cache:clear [path] [--config=FILE]
 | `--only=IDS` | `check` | Comma-separated check ids to run. Unknown ids are an error |
 | `--skip=IDS` | `check` | Comma-separated check ids to skip. With `--only`, applied to that selection |
 | `--no-dev` | `check` | Ignore `require-dev` / `packages-dev`. Same as `"includeDev": false` |
-| `--offline` | `check` | Use cached data-source responses only; checks without a cached response are `skipped` |
+| `--offline` | `check` | Use cached data-source responses only; checks without a cached response are `skipped`. Cached responses expire after `cache.ttlHours` (default 24, at most 720) |
 | `--no-cache` | `check` | Do not read or write the response cache |
 | `--config=FILE` | all | Config file (default: `excubia.json` in the project, if present). A missing explicit file is an error |
 | `--no-banner` | `check` | Hide the ASCII banner. `json` and `sarif` never print it |

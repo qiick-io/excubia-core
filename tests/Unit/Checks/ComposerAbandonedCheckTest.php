@@ -14,7 +14,7 @@ use Qiick\Excubia\Tests\Support\FakeHttpClient;
 
 function abandonedCheck(array $documents, bool $offline = false): ComposerAbandonedCheck
 {
-    $directory = sys_get_temp_dir().'/excubia-abandoned-'.bin2hex(random_bytes(4));
+    $directory = temporaryProject([]).'/cache';
 
     return new ComposerAbandonedCheck(new PackagistApiService(
         new FakeHttpClient($documents),

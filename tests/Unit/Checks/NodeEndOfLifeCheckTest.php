@@ -14,7 +14,7 @@ use Qiick\Excubia\Tests\Support\FakeHttpClient;
 
 function nodeEndOfLifeCheck(bool $offline = false): NodeEndOfLifeCheck
 {
-    $directory = sys_get_temp_dir().'/excubia-node-eol-'.bin2hex(random_bytes(4));
+    $directory = temporaryProject([]).'/cache';
     $client = new FakeHttpClient([
         'https://endoflife.date/api/nodejs.json' => [
             ['cycle' => '22', 'eol' => '2028-04-30', 'support' => '2027-10-21', 'lts' => true],

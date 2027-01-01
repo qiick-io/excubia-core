@@ -52,8 +52,7 @@ function sarifHttpClient(): FakeHttpClient
  */
 function sarifCheck(string $fixture, array $extraOptions = []): array
 {
-    $outputFile = sys_get_temp_dir().'/excubia-sarif-'.bin2hex(random_bytes(4)).'/report.sarif';
-    mkdir(dirname($outputFile));
+    $outputFile = temporaryProject([]).'/report.sarif';
     $tester = new CommandTester(new CheckCommand(sarifHttpClient(), new DateTimeImmutable('2026-10-31', new DateTimeZone('UTC'))));
     $exitCode = $tester->execute([
         'path' => dirname(__DIR__).'/Fixtures/Projects/'.$fixture,
@@ -207,8 +206,7 @@ it('maps severities, keeps the excubia severity, and drops pass and skipped rows
 });
 
 it('names the file that declares the node version', function () {
-    $project = sys_get_temp_dir().'/excubia-node-manifest-'.bin2hex(random_bytes(4));
-    mkdir($project);
+    $project = temporaryProject([]);
     $service = new ProjectSnapshotService;
 
     expect($service->nodeVersionManifest($project))->toBe('package.json');

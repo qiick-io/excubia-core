@@ -37,7 +37,7 @@ final class ClearCacheCommand extends Command
             $projectRoot = is_string($path) && $path !== '' ? $path : $this->workingDirectory();
             $config = $input->getOption('config');
             $configuration = (new ExcubiaConfigurationLoader)->load(is_string($config) ? $config : null, $projectRoot);
-            (new ResponseCacheService($configuration->cacheDirectory, $configuration->cacheTtlHours, false, false))->clear();
+            (new ResponseCacheService($configuration->cacheDirectory, $configuration->cacheTtlHours))->clear();
             $output->writeln('Cache cleared.');
 
             return 0;

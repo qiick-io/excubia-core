@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-rc.10] - 2027-01-01
+
+### Changed
+
+- **Cache lifetime.** `cache.ttlHours` in `excubia.json` accepts at most `720` (30 days); a larger value is a configuration error. The default of `24` is unchanged.
+
+### Fixed
+
+- Clean up Laravel Cloud scheduler exit-code files when the task directory is unwritable or reading the result fails.
+
+### Upgrade notes
+
+- Run `composer update qiick/excubia-core` for an existing `^1.0@rc` install. Configs with `cache.ttlHours` above 720 must lower the value. See the [rc.9 to rc.10 upgrade guide](UPGRADING.md#100-rc9-to-100-rc10).
+
 ## [1.0.0-rc.9] - 2026-12-31
 
 ### Changed
@@ -321,7 +335,8 @@ First beta of 1.0. Every 1.0 feature is in, and the public contracts listed in [
 
 - Initial `qiick/excubia-core` release: standalone `vendor/bin/excubia check` CLI, optional Artisan alias `excubia:check`, nine health checks, `table` / `json` / `markdown` formats, `excubia.json` config, and local response cache.
 
-[Unreleased]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.9...HEAD
+[Unreleased]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.10...HEAD
+[1.0.0-rc.10]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.9...v1.0.0-rc.10
 [1.0.0-rc.9]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.8...v1.0.0-rc.9
 [1.0.0-rc.8]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.7...v1.0.0-rc.8
 [1.0.0-rc.7]: https://github.com/qiick-io/excubia-core/compare/v1.0.0-rc.6...v1.0.0-rc.7

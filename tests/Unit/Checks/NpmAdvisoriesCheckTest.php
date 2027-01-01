@@ -14,7 +14,7 @@ use Qiick\Excubia\Tests\Support\FakeHttpClient;
 
 function npmAdvisoriesCheck(array $document, bool $offline = false): NpmAdvisoriesCheck
 {
-    $directory = sys_get_temp_dir().'/excubia-npm-'.bin2hex(random_bytes(4));
+    $directory = temporaryProject([]).'/cache';
     $client = new FakeHttpClient([
         'https://api.osv.dev/v1/querybatch' => $document,
     ]);

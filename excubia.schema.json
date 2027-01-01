@@ -305,7 +305,9 @@
                 },
                 "ttlHours": {
                     "type": "integer",
-                    "minimum": 0
+                    "minimum": 0,
+                    "maximum": 720,
+                    "description": "Hours a cached data-source response stays valid. Default 24, at most 720 (30 days)."
                 }
             }
         },

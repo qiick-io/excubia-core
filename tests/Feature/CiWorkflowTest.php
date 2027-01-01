@@ -26,8 +26,7 @@ it('runs the Laravel integration tests on Laravel 12 and 13', function () {
 });
 
 it('passes the checks coverage gate when no check class exists', function () {
-    $emptyDirectory = sys_get_temp_dir().'/excubia-empty-checks-'.bin2hex(random_bytes(4));
-    mkdir($emptyDirectory);
+    $emptyDirectory = temporaryProject([]);
     [$exitCode, $output] = runCoverageGate('/does/not/exist.xml', $emptyDirectory, ['src/Checks=90']);
 
     expect($exitCode)->toBe(0)
@@ -114,11 +113,7 @@ it('rejects a coverage gate call without thresholds or with a malformed one', fu
 
 function temporaryProjectDirectory(): string
 {
-    $directory = sys_get_temp_dir().'/excubia-project-'.bin2hex(random_bytes(4));
-    mkdir($directory.'/src/Checks', 0777, true);
-    file_put_contents($directory.'/src/Checks/ExampleCheck.php', "<?php\ndeclare(strict_types=1);\n");
-
-    return $directory;
+    return temporaryProject(['src/Checks/ExampleCheck.php' => "<?php\ndeclare(strict_types=1);\n"]);
 }
 
 /**
@@ -140,7 +135,7 @@ function cloverReport(array $files): string
         $fileElements .= '<file name="/tmp/project/'.$relativePath.'">'.$rows.'</file>';
     }
 
-    $path = sys_get_temp_dir().'/excubia-clover-'.bin2hex(random_bytes(4)).'.xml';
+    $path = temporaryProject([]).'/clover.xml';
     file_put_contents($path, '<?xml version="1.0"?><coverage><project>'.$fileElements.'</project></coverage>');
 
     return $path;

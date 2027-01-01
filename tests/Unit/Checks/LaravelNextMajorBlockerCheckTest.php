@@ -15,7 +15,7 @@ use Qiick\Excubia\Tests\Support\FakeHttpClient;
 
 function blockerCheck(array $documents, bool $offline = false): LaravelNextMajorBlockerCheck
 {
-    $directory = sys_get_temp_dir().'/excubia-blocker-'.bin2hex(random_bytes(4));
+    $directory = temporaryProject([]).'/cache';
 
     return new LaravelNextMajorBlockerCheck(
         new PackagistApiService(new FakeHttpClient($documents), new ResponseCacheService($directory, 24, $offline, false)),

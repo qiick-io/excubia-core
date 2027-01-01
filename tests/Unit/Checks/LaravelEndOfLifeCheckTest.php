@@ -14,7 +14,7 @@ use Qiick\Excubia\Tests\Support\FakeHttpClient;
 
 function laravelEndOfLifeCheck(bool $offline = false): LaravelEndOfLifeCheck
 {
-    $directory = sys_get_temp_dir().'/excubia-laravel-eol-'.bin2hex(random_bytes(4));
+    $directory = temporaryProject([]).'/cache';
     $client = new FakeHttpClient([
         'https://endoflife.date/api/laravel.json' => [
             ['cycle' => '13', 'eol' => '2028-03-17', 'support' => '2027-09-17', 'lts' => false],

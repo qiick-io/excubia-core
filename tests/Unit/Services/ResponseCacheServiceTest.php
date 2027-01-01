@@ -35,7 +35,7 @@ it('uses hours for expiration and preserves the exact timestamp on a cache hit',
             'body' => ['cached' => true],
         ], JSON_THROW_ON_ERROR),
     ]);
-    $cache = new ResponseCacheService($directory, 10_000, false, false);
+    $cache = new ResponseCacheService($directory, 10_000);
     $response = $cache->rememberWithTimestamp($key, fn () => ['cached' => false]);
 
     expect($response->body)->toBe(['cached' => $isFresh]);
