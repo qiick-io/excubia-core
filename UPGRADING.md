@@ -2,7 +2,9 @@
 
 See the [general 1.0 upgrade guide](docs/guides/upgrading.md) when moving from 0.x. The [changelog](CHANGELOG.md) records changes in earlier pre-releases.
 
-## Unreleased
+## 1.0.0-rc.9 to 1.0.0-rc.10
+
+With the package already constrained to `^1.0@rc`, run `composer update qiick/excubia-core`. This upgrade requires no database migration. Review the cache setting below before updating.
 
 ### Configuration
 
