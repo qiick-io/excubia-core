@@ -1566,6 +1566,7 @@ final class RuntimeCollectorService
         }
 
         unset($this->taskExitFiles[$task]);
+
         try {
             self::setTaskExitFile($file['previous']);
             $written = $this->isTaskExitFile($file['path']) ? trim((string) file_get_contents($file['path'])) : '';

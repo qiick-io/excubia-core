@@ -20,6 +20,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Auth\User;
+use Illuminate\Foundation\Bootstrap\HandleExceptions;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
 use Illuminate\Foundation\Http\Events\RequestHandled;
@@ -491,6 +492,39 @@ it('creates the exit code file for the first Laravel Cloud task in fresh storage
             ->and(is_file($path))->toBeTrue();
         unlink($path);
     } finally {
+        unset($_SERVER['LARAVEL_CLOUD'], $_ENV[$variable]);
+        putenv($variable);
+    }
+});
+
+it('removes the Laravel Cloud task exit file when tempnam falls back to system temp', function () {
+    if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+        $this->markTestSkipped('root can write to a read-only task directory.');
+    }
+
+    bootRuntimeProject($this->app, ['enabled' => true]);
+    $task = $this->app->make(Schedule::class)->command('inspire');
+    $directory = $this->app->storagePath('excubia/tasks');
+    $variable = RuntimeCollectorService::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE;
+    $fallbackPattern = sys_get_temp_dir().DIRECTORY_SEPARATOR.'excubia-task-*';
+    $existingFiles = glob($fallbackPattern);
+    mkdir($directory, 0700, true);
+    $_SERVER['LARAVEL_CLOUD'] = '1';
+
+    // PHPUnit normally handles notices itself. Use Laravel's notice-to-exception behavior.
+    set_error_handler((new HandleExceptions)->handleError(...), E_NOTICE);
+
+    try {
+        chmod($directory, 0500);
+        expect(is_writable($directory))->toBeFalse();
+
+        event(new ScheduledTaskStarting($task));
+
+        expect(glob($fallbackPattern))->toBe($existingFiles)
+            ->and(getenv($variable))->toBeFalse();
+    } finally {
+        restore_error_handler();
+        chmod($directory, 0700);
         unset($_SERVER['LARAVEL_CLOUD'], $_ENV[$variable]);
         putenv($variable);
     }
