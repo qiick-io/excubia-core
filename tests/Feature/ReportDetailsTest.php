@@ -314,8 +314,7 @@ it('accepts every documented details shape and rejects one that does not fit its
  */
 function healthyJsonReport(array $responses, array $options = []): array
 {
-    $project = sys_get_temp_dir().'/excubia-healthy-'.bin2hex(random_bytes(4));
-    mkdir($project);
+    $project = temporaryProject([]);
 
     foreach (['composer.json', 'composer.lock', '.nvmrc'] as $file) {
         copy(dirname(__DIR__).'/Fixtures/Projects/healthy-laravel-13/'.$file, $project.'/'.$file);

@@ -6,6 +6,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Support\Collection;
 use Qiick\Excubia\Services\RuntimeBufferService;
 use Qiick\Excubia\Tests\Support\LaravelTestCase;
+use Qiick\Excubia\Tests\Support\TemporaryProjectService;
 
 // Clear host release variables before tests set their own. Keep the fixture
 // independent of package classes because Pest installs its mutation wrapper later.
@@ -20,24 +21,7 @@ foreach (['EXCUBIA_RELEASE', 'EXCUBIA_SERVER_NAME', ...TEST_RELEASE_PLATFORM_VAR
  */
 function temporaryProject(array $files): string
 {
-    $root = sys_get_temp_dir().DIRECTORY_SEPARATOR.'excubia-'.bin2hex(random_bytes(4));
-
-    if (! mkdir($root) && ! is_dir($root)) {
-        throw new RuntimeException('Could not create a temporary project.');
-    }
-
-    foreach ($files as $name => $contents) {
-        $path = $root.DIRECTORY_SEPARATOR.$name;
-        $directory = dirname($path);
-
-        if (! is_dir($directory) && ! mkdir($directory, 0777, true) && ! is_dir($directory)) {
-            throw new RuntimeException('Could not create '.$directory.'.');
-        }
-
-        file_put_contents($path, $contents);
-    }
-
-    return $root;
+    return TemporaryProjectService::create($files);
 }
 
 /**
@@ -130,5 +114,9 @@ function runFailureCount(Closure $run): int
 }
 
 pest()->extend(LaravelTestCase::class)->in('Laravel');
+pest()->afterEach(fn () => TemporaryProjectService::cleanUp());
+
+// Cover an interrupted teardown, such as a failure in a test's own afterEach.
+register_shutdown_function(TemporaryProjectService::cleanUp(...));
 
 require __DIR__.'/mutant-process.php';

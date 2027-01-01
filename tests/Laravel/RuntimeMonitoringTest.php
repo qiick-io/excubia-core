@@ -529,10 +529,12 @@ it('puts back the exit code file a scheduler inherited after its own task, for a
 });
 
 it('writes the exit code of the command that ends last to the scheduler file, and nothing outside its directory or through a link', function () {
+    $outsideDirectory = temporaryProject(['excubia-task-outside' => '']);
+    $outside = $outsideDirectory.'/excubia-task-outside';
+
     // The listener exists only in a Laravel Cloud process started with the variable.
     putenv(RuntimeCollectorService::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE.'=pending');
     $_SERVER['LARAVEL_CLOUD'] = '1';
-    $outside = tempnam(sys_get_temp_dir(), 'excubia-task-');
 
     try {
         bootRuntimeProject($this->app, ['enabled' => true]);
@@ -556,7 +558,6 @@ it('writes the exit code of the command that ends last to the scheduler file, an
     } finally {
         unset($_SERVER['LARAVEL_CLOUD']);
         putenv(RuntimeCollectorService::TASK_EXIT_FILE_ENVIRONMENT_VARIABLE);
-        unlink($outside);
     }
 });
 

@@ -14,7 +14,7 @@ use Qiick\Excubia\Tests\Support\FakeHttpClient;
 
 function phpEndOfLifeCheck(array $cycles, bool $offline = false): PhpEndOfLifeCheck
 {
-    $directory = sys_get_temp_dir().'/excubia-php-eol-'.bin2hex(random_bytes(4));
+    $directory = temporaryProject([]).'/cache';
     $client = new FakeHttpClient([
         'https://endoflife.date/api/php.json' => $cycles,
     ]);
