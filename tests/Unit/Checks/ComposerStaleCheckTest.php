@@ -15,7 +15,7 @@ use Qiick\Excubia\Tests\Support\FakeHttpClient;
 
 function staleCheck(array $documents, bool $offline = false): ComposerStaleCheck
 {
-    $directory = sys_get_temp_dir().'/excubia-stale-'.bin2hex(random_bytes(4));
+    $directory = temporaryProject([]).'/cache';
     $cache = new ResponseCacheService($directory, 24, $offline, false);
     $client = new FakeHttpClient($documents);
 

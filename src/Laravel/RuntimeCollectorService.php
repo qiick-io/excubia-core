@@ -1462,7 +1462,7 @@ final class RuntimeCollectorService
                 return;
             }
 
-            $path = tempnam($this->taskExitDirectory, self::TASK_EXIT_FILE_PREFIX);
+            $path = @tempnam($this->taskExitDirectory, self::TASK_EXIT_FILE_PREFIX);
 
             // tempnam() falls back to the system temporary directory when it cannot write here.
             if ($path === false || ! $this->isTaskExitFile($path)) {
@@ -1566,9 +1566,13 @@ final class RuntimeCollectorService
         }
 
         unset($this->taskExitFiles[$task]);
-        self::setTaskExitFile($file['previous']);
-        $written = $this->isTaskExitFile($file['path']) ? trim((string) file_get_contents($file['path'])) : '';
-        @unlink($file['path']);
+
+        try {
+            self::setTaskExitFile($file['previous']);
+            $written = $this->isTaskExitFile($file['path']) ? trim((string) file_get_contents($file['path'])) : '';
+        } finally {
+            @unlink($file['path']);
+        }
 
         return is_numeric($written) ? (int) $written : null;
     }

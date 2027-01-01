@@ -38,7 +38,7 @@ function cacheIn(string $directory, int $ttlHours = 24, bool $isOffline = false,
 }
 
 it('reads a recorded end-of-life cycle without a second http call', function () {
-    $directory = sys_get_temp_dir().'/excubia-cache-'.bin2hex(random_bytes(4));
+    $directory = temporaryProject([]).'/cache';
     $client = new FakeHttpClient([
         'https://endoflife.date/api/php.json' => recorded('endoflife-php.json'),
     ]);
@@ -54,7 +54,7 @@ it('reads a recorded end-of-life cycle without a second http call', function () 
 });
 
 it('skips the network when offline and the cache is empty', function () {
-    $directory = sys_get_temp_dir().'/excubia-cache-'.bin2hex(random_bytes(4));
+    $directory = temporaryProject([]).'/cache';
     $client = new FakeHttpClient([]);
     $service = new EndOfLifeApiService($client, cacheIn($directory, isOffline: true));
 
@@ -63,7 +63,7 @@ it('skips the network when offline and the cache is empty', function () {
 });
 
 it('asks Packagist for every package in one request', function () {
-    $directory = sys_get_temp_dir().'/excubia-cache-'.bin2hex(random_bytes(4));
+    $directory = temporaryProject([]).'/cache';
     $client = new FakeHttpClient([
         'https://packagist.org/api/security-advisories/' => recorded('packagist-advisories.json'),
         'https://repo.packagist.org/p2/swiftmailer/swiftmailer.json' => recorded('packagist-p2-swiftmailer.json'),
@@ -99,7 +99,7 @@ it('reconstructs Packagist requirements in response order with replacement and d
 });
 
 it('reads an OSV batch result', function () {
-    $directory = sys_get_temp_dir().'/excubia-cache-'.bin2hex(random_bytes(4));
+    $directory = temporaryProject([]).'/cache';
     $client = new FakeHttpClient([
         'https://api.osv.dev/v1/querybatch' => recorded('osv-querybatch.json'),
     ]);
@@ -113,7 +113,7 @@ it('reads an OSV batch result', function () {
 });
 
 it('sends the GitHub token as a header and does not cache it', function () {
-    $directory = sys_get_temp_dir().'/excubia-cache-'.bin2hex(random_bytes(4));
+    $directory = temporaryProject([]).'/cache';
     mkdir($directory);
     putenv('GITHUB_TOKEN=super-secret-token');
     $client = new FakeHttpClient([
@@ -401,7 +401,7 @@ it('lists requests without URL credentials', function () {
 
 it('refuses GitHub owners and names that walk the API path', function (string $owner, string $name) {
     $client = new FakeHttpClient([]);
-    $service = new GitHubRepositoryApiService($client, cacheIn(sys_get_temp_dir().'/excubia-cache-'.bin2hex(random_bytes(4))));
+    $service = new GitHubRepositoryApiService($client, cacheIn(temporaryProject([]).'/cache'));
 
     expect(fn () => $service->repository($owner, $name))->toThrow(DataSourceUnavailableException::class, 'not a GitHub owner')
         ->and($client->calls)->toBe(0);
@@ -469,7 +469,7 @@ it('skips a default cache directory that is a symlink and never clears its targe
 });
 
 it('ignores a cache entry whose storedAt is in the future', function () {
-    $directory = sys_get_temp_dir().'/excubia-cache-'.bin2hex(random_bytes(4));
+    $directory = temporaryProject([]).'/cache';
     mkdir($directory);
     $client = new FakeHttpClient(['https://endoflife.date/api/php.json' => recorded('endoflife-php.json')]);
     $cacheKey = 'https://endoflife.date/api/php.json';
@@ -608,8 +608,9 @@ it('treats a tracked entry whose name differs only in case or normalisation as t
 
 it('refuses a live redirect to a non-loopback HTTP URL before that host is contacted', function () {
     $disallowedHost = firstNonLoopbackIpv4();
-    $disallowedHits = sys_get_temp_dir().'/excubia-hits-'.bin2hex(random_bytes(4));
-    $disallowedRouter = sys_get_temp_dir().'/excubia-disallowed-'.bin2hex(random_bytes(4)).'.php';
+    $project = temporaryProject([]);
+    $disallowedHits = $project.'/disallowed-hits';
+    $disallowedRouter = $project.'/disallowed.php';
     file_put_contents($disallowedRouter, '<?php
 file_put_contents('.var_export($disallowedHits, true).', "hit\n", FILE_APPEND);
 header("Content-Type: application/json");
@@ -617,7 +618,7 @@ echo \'{"ok":true}\';
 return true;
 ');
     $disallowed = startPhpServer('0.0.0.0', $disallowedRouter);
-    $originRouter = sys_get_temp_dir().'/excubia-origin-'.bin2hex(random_bytes(4)).'.php';
+    $originRouter = $project.'/origin.php';
     file_put_contents($originRouter, '<?php
 if (parse_url($_SERVER["REQUEST_URI"], PHP_URL_PATH) === "/redirect") {
     header("Location: http://'.$disallowedHost.':'.$disallowed['port'].'/secret");
@@ -639,12 +640,6 @@ return true;
     } finally {
         stopPhpServer($origin);
         stopPhpServer($disallowed);
-        @unlink($originRouter);
-        @unlink($disallowedRouter);
-
-        if (is_file($disallowedHits)) {
-            unlink($disallowedHits);
-        }
     }
 });
 
@@ -652,9 +647,10 @@ it('counts decoded response bytes from a live gzip body', function () {
     $plain = str_repeat('a', SymfonyHttpClientService::MAX_RESPONSE_BYTES + 1);
     $gzip = gzencode($plain, 9);
     expect($gzip)->not->toBeFalse();
-    $gzipPath = sys_get_temp_dir().'/excubia-gzip-'.bin2hex(random_bytes(4));
+    $project = temporaryProject([]);
+    $gzipPath = $project.'/response.gz';
     file_put_contents($gzipPath, $gzip);
-    $router = sys_get_temp_dir().'/excubia-gzip-router-'.bin2hex(random_bytes(4)).'.php';
+    $router = $project.'/router.php';
     file_put_contents($router, '<?php
 header("Content-Type: application/json");
 header("Content-Encoding: gzip");
@@ -668,8 +664,6 @@ return true;
             ->toThrow(DataSourceUnavailableException::class, 'too large');
     } finally {
         stopPhpServer($server);
-        @unlink($router);
-        @unlink($gzipPath);
     }
 });
 

@@ -15,7 +15,7 @@ use Qiick\Excubia\Tests\Support\FakeHttpClient;
 
 function composerAdvisoriesCheck(array $document, bool $offline = false): ComposerAdvisoriesCheck
 {
-    $directory = sys_get_temp_dir().'/excubia-adv-'.bin2hex(random_bytes(4));
+    $directory = temporaryProject([]).'/cache';
     $client = new FakeHttpClient([
         'https://packagist.org/api/security-advisories/' => $document,
     ]);

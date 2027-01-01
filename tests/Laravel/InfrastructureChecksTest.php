@@ -291,8 +291,12 @@ describe('laravel-storage', function () {
         unlink($project.'/bootstrap/cache/.gitkeep');
         rmdir($project.'/bootstrap/cache');
         chmod($project.'/storage', 0555);
-        $result = infrastructureResult(new LaravelStorageCheck);
-        chmod($project.'/storage', 0755);
+
+        try {
+            $result = infrastructureResult(new LaravelStorageCheck);
+        } finally {
+            chmod($project.'/storage', 0755);
+        }
 
         if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
             expect(array_map(fn ($finding) => $finding->subject, $result->findings))->toBe(['bootstrap/cache']);

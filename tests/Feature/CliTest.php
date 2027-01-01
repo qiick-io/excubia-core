@@ -42,7 +42,7 @@ it('fails a critical php end-of-life finding and can hide the banner', function 
 });
 
 it('returns zero when fail-on is none and writes json to a file', function () {
-    $output = sys_get_temp_dir().'/excubia-report-'.bin2hex(random_bytes(4)).'.json';
+    $output = temporaryProject([]).'/report.json';
     $tester = cliCheck(new FakeHttpClient([
         'https://endoflife.date/api/php.json' => [
             ['cycle' => '8.1', 'eol' => '2025-12-31', 'support' => '2023-11-25', 'lts' => false],
@@ -154,8 +154,7 @@ it('shows the effective scan scope and oldest cached Packagist fetch in human re
 });
 
 it('exits 2 for a missing lock, an unknown check, and a bad format', function () {
-    $empty = sys_get_temp_dir().'/excubia-empty-'.bin2hex(random_bytes(4));
-    mkdir($empty);
+    $empty = temporaryProject([]);
     $tester = cliCheck(new FakeHttpClient([]));
 
     expect($tester->execute(['path' => $empty, '--no-banner' => true], ['capture_stderr_separately' => true]))->toBe(2)
@@ -177,8 +176,7 @@ it('exits 2 for a missing lock, an unknown check, and a bad format', function ()
 });
 
 it('skips when offline and clears the cache directory from config', function () {
-    $project = sys_get_temp_dir().'/excubia-project-'.bin2hex(random_bytes(4));
-    mkdir($project);
+    $project = temporaryProject([]);
     $cache = $project.'/cache';
     mkdir($cache);
     file_put_contents($cache.'/'.hash('sha256', 'https://endoflife.date/api/php.json').'.json', '{}');
