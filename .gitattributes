@@ -1,5 +1,5 @@
 # Dist archive (#235): Packagist installs get runtime sources and Boost resources, plus LICENSE,
-# README, CHANGELOG, excubia.schema.json and the public payload schemas in
+# README, CHANGELOG, SECURITY, excubia.schema.json and the public payload schemas in
 # docs/*.json. Kept on purpose: src/, bin/, composer.json and
 # brand/excubia/cli/banner.txt (read by the CLI banner). Everything below is
 # for contributors, CI or the GitHub Action, which runs from a git checkout.
@@ -14,7 +14,6 @@
 /CLAUDE.md              export-ignore
 /CODE_OF_CONDUCT.md     export-ignore
 /CONTRIBUTING.md        export-ignore
-/SECURITY.md            export-ignore
 /action.yml             export-ignore
 /composer.lock          export-ignore
 /docs/*.md              export-ignore
